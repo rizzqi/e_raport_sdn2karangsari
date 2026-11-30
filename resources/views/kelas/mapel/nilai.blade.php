@@ -6,14 +6,14 @@
 <div class="space-y-6 pb-20">
 
     <!-- 1. HEADER KELAS & MAPEL (CLEAN & COMPACT) -->
-    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col gap-4 relative z-20">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start sm:items-center space-x-3.5">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col gap-3.5 relative z-20">
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0">
                 <a href="{{ route('kelas.show', $kelas->id) }}" class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition shrink-0" title="Kembali ke Kelas">
                     <i class="fa-solid fa-arrow-left"></i>
                 </a>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
                         @php
                             $badgeMap = [
                                 'pembiasaan' => ['bg-amber-100 text-amber-800 border-amber-200', 'Tab Pembiasaan & Kehadiran (SIA)'],
@@ -29,66 +29,80 @@
                             {{ $badgeLabel }}
                         </span>
                         @if(isset($kelasList) && $kelasList->count() > 1)
-                            <select aria-label="Ganti Kelas"
-                                    onchange="if(this.value) window.location.href = this.value"
-                                    class="bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-2.5 py-0.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                                @foreach($kelasList as $kOpt)
-                                    <option value="{{ route('kelas.input-nilai', ['kelas' => $kOpt->id, 'mapel_id' => $mapel->id ?? null, 'tab' => $tab, 'tahun' => $tahun]) }}"
-                                            {{ $kOpt->id === $kelas->id ? 'selected' : '' }}>
-                                        {{ $kOpt->nama }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <span class="text-xs font-semibold text-slate-500">
-                                &bull; Semester {{ ucfirst($semester) }} &bull; TP {{ $tahunAjaran->nama_lengkap ?? '-' }}
-                            </span>
+                            <div class="relative inline-block text-left"
+                                 :class="{ 'z-40': open }"
+                                 x-data="{
+                                     open: false,
+                                     id: 'dropdown_ganti_kelas',
+                                     toggle() {
+                                         this.open = !this.open;
+                                         if (this.open) {
+                                             window.dispatchEvent(new CustomEvent('close-dropdowns', { detail: { except: this.id } }));
+                                         }
+                                     }
+                                 }"
+                                 @close-dropdowns.window="if ($event.detail.except !== id) open = false"
+                                 @keydown.escape.window="open = false"
+                                 @click.outside="open = false">
+                                <button type="button" @click="toggle()" aria-label="Ganti Kelas"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200/90 shadow-2xs transition cursor-pointer">
+                                    <i class="fa-solid fa-layer-group text-blue-600 text-[10px]"></i>
+                                    <span>{{ $kelas->nama }}</span>
+                                    <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-150" :class="{ 'rotate-180': open }"></i>
+                                </button>
+
+                                <div x-show="open"
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                     x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
+                                     class="absolute left-0 mt-1.5 w-48 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 z-50"
+                                     style="display: none;">
+                                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
+                                        Pindah Kelas
+                                    </div>
+                                    <div class="max-h-60 overflow-y-auto px-1 space-y-0.5">
+                                        @foreach($kelasList as $kOpt)
+                                            @php $isActiveKelas = $kOpt->id === $kelas->id; @endphp
+                                            <a href="{{ route('kelas.input-nilai', ['kelas' => $kOpt->id, 'mapel_id' => $mapel->id ?? null, 'tab' => $tab, 'tahun' => $tahun]) }}"
+                                               class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition {{ $isActiveKelas ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-medium' }}">
+                                                <span class="flex items-center gap-2">
+                                                    <span class="w-1.5 h-1.5 rounded-full {{ $isActiveKelas ? 'bg-blue-600' : 'bg-slate-300' }}"></span>
+                                                    <span>{{ $kOpt->nama }}</span>
+                                                </span>
+                                                @if($isActiveKelas)
+                                                    <i class="fa-solid fa-check text-blue-600 text-[10px]"></i>
+                                                @endif
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
                         @else
-                            <span class="text-xs font-semibold text-slate-500">
-                                Kelas {{ $kelas->nama }} &bull; Semester {{ ucfirst($semester) }} &bull; TP {{ $tahunAjaran->nama_lengkap ?? '-' }}
-                            </span>
+                            <span class="font-bold text-slate-700">{{ $kelas->nama }}</span>
                         @endif
+                        <span class="text-slate-300">|</span>
+                        <span class="font-medium text-slate-500">
+                            {{ $tahunAjaran->nama_lengkap ?? ('Semester ' . ucfirst($semester) . ' • TP ' . $tahun) }}
+                        </span>
                     </div>
 
                     @if($tab === 'pembiasaan')
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1 flex flex-wrap items-center gap-2.5">
-                            <span>Pembiasaan Karakter & Absensi (SIA)</span>
-                            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-1.5 flex flex-wrap items-center gap-2">
+                            <span>Pembiasaan Karakter &amp; Absensi (SIA)</span>
+                            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                 Periode: {{ strtoupper($periodeSia) }}
                             </span>
                         </h1>
-                        <p class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
-                            <span>Wali Kelas: <strong class="text-slate-800">{{ $kelas->nama_wali }}</strong></span>
-                            @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                                <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs"
-                                        title="Ubah Nama atau NIP Wali Kelas">
-                                    <i class="fa-solid fa-user-pen text-amber-600 text-[10px]"></i>
-                                    <span>Edit Wali Kelas</span>
-                                </button>
-                            @endif
-                            <span>&bull; Total: <strong class="text-slate-800">{{ $totalSiswa }} Siswa</strong></span>
-                            <span>&bull; Catatan kehadiran dan karakter terhubung ke rapor siswa</span>
-                        </p>
                     @else
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1 flex flex-wrap items-center gap-2.5">
+                        <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-1.5 flex flex-wrap items-center gap-2">
                             <span>{{ $mapel->nama }}</span>
-                            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-purple-100 text-purple-800 border border-purple-200 font-mono">
-                                KKM: {{ $kkm }}
+                            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/80 font-mono">
+                                KKM {{ $kkm }}
                             </span>
                         </h1>
-                        <p class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
-                            <span>Guru Pengampu: <strong class="text-slate-800">{{ $guruPengampu ? $guruPengampu->nama : ($kelas->nama_wali ?? 'Belum ditentukan') }}</strong></span>
-                            <span>&bull; Wali Kelas: <strong class="text-slate-800">{{ $kelas->nama_wali }}</strong></span>
-                            @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                                <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs"
-                                        title="Ubah Nama atau NIP Wali Kelas">
-                                    <i class="fa-solid fa-user-pen text-amber-600 text-[10px]"></i>
-                                    <span>Edit Wali Kelas</span>
-                                </button>
-                            @endif
-                            <span>&bull; Rumus: <strong class="text-indigo-600 font-mono">Formatif ({{ $bobotFormatif }}%) + STS ({{ $bobotUts }}%) + SAS ({{ $bobotUas }}%)</strong></span>
-                        </p>
                     @endif
                 </div>
             </div>
@@ -268,6 +282,54 @@
                     </span>
                 @endif
             </div>
+        </div>
+
+        <!-- Baris Metadata Rapi (Tanpa bullet menggantung) -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-slate-600">
+            @if($tab === 'pembiasaan')
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-tie text-slate-400"></i>
+                        <span>Wali Kelas: <strong class="text-slate-800">{{ $kelas->nama_wali }}</strong></span>
+                        @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
+                            <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer"
+                                    title="Ubah Nama atau NIP Wali Kelas">
+                                <i class="fa-solid fa-user-pen text-amber-600 text-[10px]"></i>
+                                <span>Edit</span>
+                            </button>
+                        @endif
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-users text-slate-400"></i>
+                        <span>Total: <strong class="text-slate-800">{{ $totalSiswa }} Siswa</strong></span>
+                    </span>
+                </div>
+                <span class="text-[11px] text-slate-400">Catatan kehadiran dan karakter terhubung otomatis ke rapor siswa</span>
+            @else
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-chalkboard-user text-slate-400"></i>
+                        <span>Guru Pengampu: <strong class="text-slate-800">{{ $guruPengampu ? $guruPengampu->nama : ($kelas->nama_wali ?? 'Belum ditentukan') }}</strong></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-tie text-slate-400"></i>
+                        <span>Wali Kelas: <strong class="text-slate-800">{{ $kelas->nama_wali }}</strong></span>
+                        @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
+                            <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer"
+                                    title="Ubah Nama atau NIP Wali Kelas">
+                                <i class="fa-solid fa-user-pen text-amber-600 text-[10px]"></i>
+                                <span>Edit</span>
+                            </button>
+                        @endif
+                    </span>
+                </div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50/70 border border-indigo-100 text-[11px] font-semibold text-indigo-700 font-mono">
+                    <i class="fa-solid fa-calculator text-indigo-400"></i>
+                    <span>Formatif {{ $bobotFormatif }}% &middot; STS {{ $bobotUts }}% &middot; SAS {{ $bobotUas }}%</span>
+                </div>
+            @endif
         </div>
     </div>
 
