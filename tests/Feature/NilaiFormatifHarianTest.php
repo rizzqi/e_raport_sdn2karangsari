@@ -579,4 +579,37 @@ class NilaiFormatifHarianTest extends TestCase
             'jumlah_kolom' => 'Jumlah kolom sekaligus maksimal 10 kolom.',
         ]);
     }
+
+    public function test_tambah_penilaian_mengikuti_bulan_dari_tanggal_pelaksanaan(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        $response = $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.tambah-penilaian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'bulan' => 11,
+            'nama' => 'Harian Oktober',
+            'tanggal' => '2026-10-15',
+            'jenis' => 'teori',
+        ]);
+
+        $response->assertRedirect(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+        ]));
+
+        $this->assertDatabaseHas('penilaian_formatif_harian', [
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'nama' => 'Harian Oktober',
+            'tahun' => 2026,
+            'bulan' => 10,
+        ]);
+    }
 }

@@ -189,6 +189,11 @@ class NilaiFormatifHarianController extends Controller
             ? trim((string) $validated['lingkup_materi'])
             : null;
         $tanggal = filled($validated['tanggal'] ?? null) ? $validated['tanggal'] : null;
+        if ($tanggal !== null) {
+            $parsedTanggal = Carbon::parse($tanggal);
+            $tahun = (int) $parsedTanggal->year;
+            $bulan = (int) $parsedTanggal->month;
+        }
         $jenis = $validated['jenis'] ?? 'teori';
         $bobot = isset($validated['bobot']) && $validated['bobot'] !== ''
             ? (float) $validated['bobot']

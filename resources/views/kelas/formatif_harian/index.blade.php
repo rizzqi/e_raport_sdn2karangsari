@@ -647,12 +647,18 @@
                     <p class="text-[10px] text-slate-400 mt-1">Tampil sebagai judul kolom (maks. 150 karakter).</p>
                 </div>
 
+                @php
+                    $defaultTanggalTambah = ($tahun == now()->year && $bulan == now()->month)
+                        ? now()->format('Y-m-d')
+                        : \Carbon\Carbon::create($tahun, $bulan, 1)->format('Y-m-d');
+                @endphp
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Tanggal Pelaksanaan</label>
                         <input type="date" name="tanggal"
-                               value="{{ $isValidationErrorTambah ? old('tanggal', '') : now()->format('Y-m-d') }}"
+                               value="{{ $isValidationErrorTambah ? old('tanggal', $defaultTanggalTambah) : $defaultTanggalTambah }}"
                                class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-semibold text-xs">
+                        <p class="text-[10px] text-slate-400 mt-1">Bulan kolom otomatis mengikuti bulan pada tanggal ini.</p>
                     </div>
 
                     <div>
