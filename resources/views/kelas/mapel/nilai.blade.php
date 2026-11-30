@@ -781,7 +781,7 @@
     @endif
 
     <!-- ========================================================================================= -->
-    <!-- TAB 3: DETAIL FORMATIF BULANAN (1 BULAN PER LAYAR + TAB BULAN)                            -->
+    <!-- TAB 3: DETAIL FORMATIF BULANAN (1 BULAN PER LAYAR + TAMBAH KOLOM FORMATIF / PRAKTIKUM)    -->
     <!-- ========================================================================================= -->
     @if($tab === 'formatif')
         @php
@@ -791,26 +791,111 @@
                 $defaultTabBulan = $currMonthNum;
             }
             $harianBaseUrl = route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun]);
+
+            // Tentukan kolom apa saja yang sudah memiliki data pada tiap bulan
+            $kolomBulanInit = [];
+            foreach ($bulanSemester as $bNum => $bNama) {
+                $hasFmt = ($harianCountPerBulan[$bNum] ?? 0) > 0;
+                $hasPrak = false;
+                foreach ($kelasSiswaList as $ksItem) {
+                    $dItem = $siswaData[$ksItem->id] ?? null;
+                    if (($dItem['bulanNilai'][$bNum] ?? null) !== null && ($dItem['bulanNilai'][$bNum] ?? '') !== '') {
+                        $hasFmt = true;
+                    }
+                    if (($dItem['bulanPraktik'][$bNum] ?? null) !== null && ($dItem['bulanPraktik'][$bNum] ?? '') !== '') {
+                        $hasPrak = true;
+                    }
+                    if ($hasFmt && $hasPrak) {
+                        break;
+                    }
+                }
+                $kolomBulanInit[$bNum] = [
+                    'fmt' => $hasFmt,
+                    'prak' => $hasPrak,
+                ];
+            }
+
+            $hasPrak1Init = false;
+            $hasPrak2Init = false;
+            if ($isAgama) {
+                foreach ($kelasSiswaList as $ksItem) {
+                    $dItem = $siswaData[$ksItem->id] ?? null;
+                    if (($dItem['praktik_1'] ?? null) !== null && ($dItem['praktik_1'] ?? '') !== '') {
+                        $hasPrak1Init = true;
+                    }
+                    if (($dItem['praktik_2'] ?? null) !== null && ($dItem['praktik_2'] ?? '') !== '') {
+                        $hasPrak2Init = true;
+                    }
+                    if ($hasPrak1Init && $hasPrak2Init) {
+                        break;
+                    }
+                }
+            }
+            $bulanLabelsJson = collect($bulanSemester)->mapWithKeys(fn ($nama, $num) => [$num => $nama])->all();
         @endphp
-        <div class="space-y-3" x-data="{ activeBulan: {{ (int) $defaultTabBulan }}, openFormatifMenu: false }">
-            <!-- Header Ringkas (Judul Singkat, Petunjuk 1 Kalimat, Menu Titik Tiga) -->
+        <div class="space-y-3"
+             x-data="{
+                 activeBulan: {{ (int) $defaultTabBulan }},
+                 kolomBulan: {{ json_encode($kolomBulanInit) }},
+                 showPrak1: {{ $hasPrak1Init ? 'true' : 'false' }},
+                 showPrak2: {{ $hasPrak2Init ? 'true' : 'false' }},
+                 bulanLabels: {{ json_encode($bulanLabelsJson) }},
+                 modalTambahKolom: false,
+                 addFmt: true,
+                 addPrak: false,
+                 addPrak1: false,
+                 addPrak2: false,
+                 bukaModalTambahKolom() {
+                     const cur = this.kolomBulan[this.activeBulan] || { fmt: false, prak: false };
+                     this.addFmt = !cur.fmt ? true : true;
+                     this.addPrak = cur.prak || false;
+                     this.addPrak1 = this.showPrak1;
+                     this.addPrak2 = this.showPrak2;
+                     this.modalTambahKolom = true;
+                 },
+                 terapkanTambahKolom() {
+                     if (!this.addFmt && !this.addPrak && !this.addPrak1 && !this.addPrak2) return;
+                     if (!this.kolomBulan[this.activeBulan]) {
+                         this.kolomBulan[this.activeBulan] = { fmt: false, prak: false };
+                     }
+                     if (this.addFmt) this.kolomBulan[this.activeBulan].fmt = true;
+                     if (this.addPrak) this.kolomBulan[this.activeBulan].prak = true;
+                     if (this.addPrak1) this.showPrak1 = true;
+                     if (this.addPrak2) this.showPrak2 = true;
+                     this.modalTambahKolom = false;
+                 }
+             }"
+             @keydown.escape.window="modalTambahKolom = false">
+
+            <!-- Header Ringkas -->
             <div class="bg-white border border-slate-200/80 p-3.5 sm:p-4 rounded-2xl shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
                 <div class="min-w-0">
                     <h2 class="font-bold text-sm sm:text-base text-slate-900 truncate">
                         Formatif Bulanan — {{ $mapel->nama }}
                     </h2>
                     <p class="text-slate-500 mt-0.5">
-                        @if($isPjok)
-                            Isikan nilai Formatif Teori (FMT) dan Praktik (PRAK) per bulan (0–100); rata-rata dihitung otomatis.
-                        @elseif($isAgama)
-                            Isikan nilai formatif per bulan serta Praktik 1 &amp; 2 (0–100); rata-rata dihitung otomatis.
-                        @else
-                            Isikan nilai formatif per bulan (0–100); rata-rata semester dihitung otomatis dari nilai yang terisi.
-                        @endif
+                        Pilih bulan lalu tambahkan kolom Formatif atau Praktikum sesuai kebutuhan (0–100); rata-rata dihitung otomatis.
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    @if(! $isAnyLocked)
+                        <button type="button" @click="bukaModalTambahKolom()"
+                                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                                title="Tambah kolom Formatif atau Praktikum untuk bulan yang dipilih">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Tambah Kolom</span>
+                        </button>
+
+                        <button type="button"
+                                onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
+                                class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                                title="Kosongkan nilai formatif bulanan (per bulan atau semua bulan)">
+                            <i class="fa-solid fa-trash-can text-rose-600"></i>
+                            <span>Kosongkan Nilai</span>
+                        </button>
+                    @endif
+
                     <a :href="'{{ $harianBaseUrl }}&bulan=' + activeBulan"
                        class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition flex items-center gap-1.5"
                        title="Buka rincian penilaian harian untuk bulan yang dipilih">
@@ -824,34 +909,6 @@
                         <i class="fa-solid fa-arrow-left text-[10px]"></i>
                         <span>Kembali</span>
                     </a>
-
-                    @if(! $isAnyLocked)
-                        <!-- Menu Lainnya (Titik Tiga) -->
-                        <div class="relative" @click.outside="openFormatifMenu = false" @keydown.escape.window="openFormatifMenu = false">
-                            <button type="button" @click="openFormatifMenu = !openFormatifMenu"
-                                    class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition cursor-pointer"
-                                    title="Menu lainnya">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-
-                            <div x-show="openFormatifMenu"
-                                 x-transition:enter="transition ease-out duration-150"
-                                 x-transition:enter-start="opacity-0 scale-95"
-                                 x-transition:enter-end="opacity-100 scale-100"
-                                 x-transition:leave="transition ease-in duration-100"
-                                 x-transition:leave-start="opacity-100 scale-100"
-                                 x-transition:leave-end="opacity-0 scale-95"
-                                 class="absolute right-0 mt-1.5 w-52 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-30 text-xs"
-                                 style="display: none;">
-                                <button type="button"
-                                        @click="openFormatifMenu = false; document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
-                                        class="w-full text-left px-3.5 py-2.5 text-rose-700 hover:bg-rose-50 font-semibold transition flex items-center gap-2 cursor-pointer">
-                                    <i class="fa-solid fa-trash-can text-rose-600 w-4 text-center"></i>
-                                    <span>Kosongkan Nilai</span>
-                                </button>
-                            </div>
-                        </div>
-                    @endif
                 </div>
             </div>
 
@@ -865,6 +922,9 @@
                                 :class="activeBulan === {{ $bNum }} ? 'bg-white text-blue-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'"
                                 class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 cursor-pointer shrink-0">
                             <span>{{ strtoupper(substr($bNama, 0, 3)) }}</span>
+                            <span x-show="kolomBulan[{{ $bNum }}]?.fmt || kolomBulan[{{ $bNum }}]?.prak"
+                                  class="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                  title="Sudah memiliki kolom nilai"></span>
                             @if($cntHarian > 0)
                                 <span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold"
                                       :class="activeBulan === {{ $bNum }} ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'">
@@ -876,8 +936,31 @@
                 </div>
 
                 <span class="text-[11px] text-slate-400 hidden sm:inline shrink-0">
-                    Menampilkan 1 bulan agar pengisian lebih fokus
+                    Menampilkan 1 bulan (<span class="font-bold text-slate-600" x-text="bulanLabels[activeBulan]"></span>)
                 </span>
+            </div>
+
+            <!-- Empty State jika bulan ini belum ditambahkan kolom Formatif/Praktikum -->
+            <div x-show="!kolomBulan[activeBulan]?.fmt && !kolomBulan[activeBulan]?.prak && !showPrak1 && !showPrak2"
+                 class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center text-xl mb-3">
+                    <i class="fa-solid fa-table-columns"></i>
+                </div>
+                <p class="font-bold text-sm text-slate-800">
+                    Belum ada kolom nilai untuk bulan <span x-text="bulanLabels[activeBulan]"></span>
+                </p>
+                <p class="text-slate-500 mt-1 max-w-md mx-auto">
+                    Tambahkan kolom <strong>Formatif</strong> atau <strong>Praktikum</strong> untuk mulai mengisi nilai bulan ini.
+                </p>
+                @if(! $isAnyLocked)
+                    <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        <button type="button" @click="bukaModalTambahKolom()"
+                                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Tambah Kolom (<span x-text="bulanLabels[activeBulan]"></span>)</span>
+                        </button>
+                    </div>
+                @endif
             </div>
 
             <!-- Formulir Nilai Formatif Bulanan -->
@@ -886,7 +969,8 @@
                   method="POST"
                   data-autosave-url="{{ route('kelas.mapel.nilai.autosave-komponen', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
                   data-tahun="{{ $tahun }}"
-                  data-semester="{{ $semester }}">
+                  data-semester="{{ $semester }}"
+                  x-show="kolomBulan[activeBulan]?.fmt || kolomBulan[activeBulan]?.prak || showPrak1 || showPrak2">
                 @csrf
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
                 <input type="hidden" name="semester" value="{{ $semester }}">
@@ -901,41 +985,28 @@
                                         Nama Peserta Didik
                                     </th>
 
-                                    @if($isPjok)
-                                        @foreach($bulanSemester as $bNum => $bNama)
-                                            <th x-show="activeBulan === {{ $bNum }}"
-                                                class="py-3 px-3 text-center border-r border-slate-200 bg-blue-50/60 text-blue-900 w-24"
-                                                title="Formatif Teori {{ $bNama }}">
-                                                FMT ({{ strtoupper(substr($bNama, 0, 3)) }})
-                                            </th>
-                                            <th x-show="activeBulan === {{ $bNum }}"
-                                                class="py-3 px-3 text-center border-r border-slate-200 bg-emerald-50/60 text-emerald-900 w-24"
-                                                title="Praktikum Jasmani {{ $bNama }}">
-                                                PRAK ({{ strtoupper(substr($bNama, 0, 3)) }})
-                                            </th>
-                                        @endforeach
-                                    @elseif($isAgama)
-                                        @foreach($bulanSemester as $bNum => $bNama)
-                                            <th x-show="activeBulan === {{ $bNum }}"
-                                                class="py-3 px-3 text-center border-r border-slate-200 bg-blue-50/50 text-blue-900 w-28">
-                                                FMT ({{ strtoupper(substr($bNama, 0, 3)) }})
-                                            </th>
-                                        @endforeach
-                                        <th class="py-3 px-2.5 text-center border-r border-emerald-200 bg-emerald-50/70 text-emerald-900 w-24"
+                                    @foreach($bulanSemester as $bNum => $bNama)
+                                        <th x-show="activeBulan === {{ $bNum }} && kolomBulan[{{ $bNum }}]?.fmt"
+                                            class="py-3 px-3 text-center border-r border-slate-200 bg-blue-50/60 text-blue-900 w-28"
+                                            title="Formatif {{ $bNama }}">
+                                            FMT ({{ strtoupper(substr($bNama, 0, 3)) }})
+                                        </th>
+                                        <th x-show="activeBulan === {{ $bNum }} && kolomBulan[{{ $bNum }}]?.prak"
+                                            class="py-3 px-3 text-center border-r border-slate-200 bg-emerald-50/60 text-emerald-900 w-28"
+                                            title="Praktikum {{ $bNama }}">
+                                            PRAK ({{ strtoupper(substr($bNama, 0, 3)) }})
+                                        </th>
+                                    @endforeach
+
+                                    @if($isAgama)
+                                        <th x-show="showPrak1" class="py-3 px-2.5 text-center border-r border-emerald-200 bg-emerald-50/70 text-emerald-900 w-24"
                                             title="Praktik 1 (Pra-UTS)">
                                             Prak 1
                                         </th>
-                                        <th class="py-3 px-2.5 text-center border-r border-teal-200 bg-teal-50/70 text-teal-900 w-24"
+                                        <th x-show="showPrak2" class="py-3 px-2.5 text-center border-r border-teal-200 bg-teal-50/70 text-teal-900 w-24"
                                             title="Praktik 2 (Pra-UAS)">
                                             Prak 2
                                         </th>
-                                    @else
-                                        @foreach($bulanSemester as $bNum => $bNama)
-                                            <th x-show="activeBulan === {{ $bNum }}"
-                                                class="py-3 px-3 text-center border-r border-slate-200 bg-blue-50/50 text-blue-900 w-32">
-                                                Nilai ({{ strtoupper(substr($bNama, 0, 3)) }})
-                                            </th>
-                                        @endforeach
                                     @endif
 
                                     <th class="py-3 px-3 text-center border-r border-emerald-200 bg-emerald-50 text-emerald-950 font-black w-28">
@@ -957,11 +1028,9 @@
                                             if ($vFmt !== null && $vFmt !== '') {
                                                 $filledCount++;
                                             }
-                                            if ($isPjok) {
-                                                $vPrk = $d['bulanPraktik'][$bNum] ?? null;
-                                                if ($vPrk !== null && $vPrk !== '') {
-                                                    $filledCount++;
-                                                }
+                                            $vPrk = $d['bulanPraktik'][$bNum] ?? null;
+                                            if ($vPrk !== null && $vPrk !== '') {
+                                                $filledCount++;
                                             }
                                         }
                                         if ($isAgama) {
@@ -986,59 +1055,42 @@
                                             </div>
                                         </td>
 
-                                        @if($isPjok)
-                                            <!-- PJOK: 2 kolom (FMT & PRAK) untuk bulan aktif -->
-                                            @foreach($bulanSemester as $bNum => $bNama)
-                                                @php
-                                                    $valFmt = $d['bulanNilai'][$bNum] ?? '';
-                                                    $valPrak = $d['bulanPraktik'][$bNum] ?? '';
-                                                @endphp
-                                                <td x-show="activeBulan === {{ $bNum }}" class="py-2.5 px-2 text-center border-r border-slate-200 bg-blue-50/20">
-                                                    <input type="number" step="0.1" min="0" max="100"
-                                                           name="formatif[{{ $ks->id }}][{{ $bNum }}]"
-                                                           value="{{ old('formatif.' . $ks->id . '.' . $bNum, $valFmt) }}"
-                                                           placeholder=""
-                                                           {{ ($isFocusedFmt && $loop->first) ? 'autofocus' : '' }}
-                                                           title="Formatif Teori {{ $bNama }} (0–100) - {{ $namaSeragam }}"
-                                                           data-siswa-id="{{ $ks->id }}"
-                                                           data-bulan="{{ $bNum }}"
-                                                           data-jenis="teori"
-                                                           {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
-                                                           class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
-                                                </td>
-                                                <td x-show="activeBulan === {{ $bNum }}" class="py-2.5 px-2 text-center border-r border-slate-200 bg-emerald-50/20">
-                                                    <input type="number" step="0.1" min="0" max="100"
-                                                           name="praktik[{{ $ks->id }}][{{ $bNum }}]"
-                                                           value="{{ old('praktik.' . $ks->id . '.' . $bNum, $valPrak) }}"
-                                                           placeholder=""
-                                                           title="Praktik Jasmani {{ $bNama }} (0–100) - {{ $namaSeragam }}"
-                                                           data-siswa-id="{{ $ks->id }}"
-                                                           data-bulan="{{ $bNum }}"
-                                                           data-jenis="praktik"
-                                                           {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
-                                                           class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-emerald-50/30 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
-                                                </td>
-                                            @endforeach
+                                        @foreach($bulanSemester as $bNum => $bNama)
+                                            @php
+                                                $valFmt = $d['bulanNilai'][$bNum] ?? '';
+                                                $valPrak = $d['bulanPraktik'][$bNum] ?? '';
+                                            @endphp
+                                            <td x-show="activeBulan === {{ $bNum }} && kolomBulan[{{ $bNum }}]?.fmt"
+                                                class="py-2.5 px-2 text-center border-r border-slate-200 bg-blue-50/20">
+                                                <input type="number" step="0.1" min="0" max="100"
+                                                       name="formatif[{{ $ks->id }}][{{ $bNum }}]"
+                                                       value="{{ old('formatif.' . $ks->id . '.' . $bNum, $valFmt) }}"
+                                                       placeholder=""
+                                                       {{ ($isFocusedFmt && $loop->first) ? 'autofocus' : '' }}
+                                                       title="Formatif {{ $bNama }} (0–100) - {{ $namaSeragam }}"
+                                                       data-siswa-id="{{ $ks->id }}"
+                                                       data-bulan="{{ $bNum }}"
+                                                       data-jenis="teori"
+                                                       {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
+                                                       class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
+                                            </td>
+                                            <td x-show="activeBulan === {{ $bNum }} && kolomBulan[{{ $bNum }}]?.prak"
+                                                class="py-2.5 px-2 text-center border-r border-slate-200 bg-emerald-50/20">
+                                                <input type="number" step="0.1" min="0" max="100"
+                                                       name="praktik[{{ $ks->id }}][{{ $bNum }}]"
+                                                       value="{{ old('praktik.' . $ks->id . '.' . $bNum, $valPrak) }}"
+                                                       placeholder=""
+                                                       title="Praktikum {{ $bNama }} (0–100) - {{ $namaSeragam }}"
+                                                       data-siswa-id="{{ $ks->id }}"
+                                                       data-bulan="{{ $bNum }}"
+                                                       data-jenis="praktik"
+                                                       {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
+                                                       class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-emerald-50/30 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                                            </td>
+                                        @endforeach
 
-                                        @elseif($isAgama)
-                                            <!-- Agama: Nilai bulan aktif + Prak 1 & Prak 2 -->
-                                            @foreach($bulanSemester as $bNum => $bNama)
-                                                @php $val = $d['bulanNilai'][$bNum] ?? ''; @endphp
-                                                <td x-show="activeBulan === {{ $bNum }}" class="py-2.5 px-2 text-center border-r border-slate-200">
-                                                    <input type="number" step="0.1" min="0" max="100"
-                                                           name="formatif[{{ $ks->id }}][{{ $bNum }}]"
-                                                           value="{{ old('formatif.' . $ks->id . '.' . $bNum, $val) }}"
-                                                           placeholder=""
-                                                           {{ ($isFocusedFmt && $loop->first) ? 'autofocus' : '' }}
-                                                           title="Formatif {{ $bNama }} (0–100) - {{ $namaSeragam }}"
-                                                           data-siswa-id="{{ $ks->id }}"
-                                                           data-bulan="{{ $bNum }}"
-                                                           data-jenis="teori"
-                                                           {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
-                                                           class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
-                                                </td>
-                                            @endforeach
-                                            <td class="py-2.5 px-2 text-center border-r border-emerald-200 bg-emerald-50/40">
+                                        @if($isAgama)
+                                            <td x-show="showPrak1" class="py-2.5 px-2 text-center border-r border-emerald-200 bg-emerald-50/40">
                                                 <input type="number" step="0.1" min="0" max="100"
                                                        name="praktik_1[{{ $ks->id }}]"
                                                        value="{{ old('praktik_1.' . $ks->id, $d['praktik_1'] ?? '') }}"
@@ -1049,7 +1101,7 @@
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-white rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
                                             </td>
-                                            <td class="py-2.5 px-2 text-center border-r border-teal-200 bg-teal-50/40">
+                                            <td x-show="showPrak2" class="py-2.5 px-2 text-center border-r border-teal-200 bg-teal-50/40">
                                                 <input type="number" step="0.1" min="0" max="100"
                                                        name="praktik_2[{{ $ks->id }}]"
                                                        value="{{ old('praktik_2.' . $ks->id, $d['praktik_2'] ?? '') }}"
@@ -1060,25 +1112,6 @@
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-teal-300 bg-white rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none transition">
                                             </td>
-
-                                        @else
-                                            <!-- Mapel Reguler: 1 Nilai untuk bulan aktif -->
-                                            @foreach($bulanSemester as $bNum => $bNama)
-                                                @php $val = $d['bulanNilai'][$bNum] ?? ''; @endphp
-                                                <td x-show="activeBulan === {{ $bNum }}" class="py-2.5 px-2 text-center border-r border-slate-200">
-                                                    <input type="number" step="0.1" min="0" max="100"
-                                                           name="formatif[{{ $ks->id }}][{{ $bNum }}]"
-                                                           value="{{ old('formatif.' . $ks->id . '.' . $bNum, $val) }}"
-                                                           placeholder=""
-                                                           {{ ($isFocusedFmt && $loop->first) ? 'autofocus' : '' }}
-                                                           title="Formatif {{ $bNama }} (0–100) - {{ $namaSeragam }}"
-                                                           data-siswa-id="{{ $ks->id }}"
-                                                           data-bulan="{{ $bNum }}"
-                                                           data-jenis="teori"
-                                                           {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
-                                                           class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
-                                                </td>
-                                            @endforeach
                                         @endif
 
                                         <!-- Rata-rata + Keterangan Jumlah Nilai yang Dihitung -->
@@ -1134,6 +1167,77 @@
                     </div>
                 </div>
             </form>
+
+            <!-- Modal Tambah Kolom Formatif / Praktikum untuk Bulan Aktif -->
+            <div x-show="modalTambahKolom" x-cloak
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div @click.away="modalTambahKolom = false"
+                     class="bg-white rounded-3xl max-w-sm w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-black text-slate-900">Tambah Kolom Penilaian</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">
+                                {{ $mapel->nama }} &bull; Bulan <strong class="text-blue-700" x-text="bulanLabels[activeBulan]"></strong>
+                            </p>
+                        </div>
+                        <button type="button" @click="modalTambahKolom = false"
+                                class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-3">
+                        <p class="text-slate-600">Pilih jenis kolom yang ingin ditambahkan pada bulan <strong x-text="bulanLabels[activeBulan]"></strong>:</p>
+
+                        <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40">
+                            <input type="checkbox" x-model="addFmt" class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+                            <div>
+                                <span class="block font-bold text-slate-800">Formatif (FMT)</span>
+                                <span class="text-[10px] text-slate-500">Nilai ulangan / teori bulanan</span>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/40">
+                            <input type="checkbox" x-model="addPrak" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500">
+                            <div>
+                                <span class="block font-bold text-slate-800">Praktikum (PRAK)</span>
+                                <span class="text-[10px] text-slate-500">Nilai praktik / uji kinerja bulan ini</span>
+                            </div>
+                        </label>
+
+                        @if($isAgama)
+                            <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
+                                <input type="checkbox" x-model="addPrak1" class="mt-0.5 rounded text-teal-600 focus:ring-teal-500">
+                                <div>
+                                    <span class="block font-bold text-slate-800">Praktik 1 (Pra-UTS)</span>
+                                    <span class="text-[10px] text-slate-500">Praktikum Agama semester sebelum UTS</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
+                                <input type="checkbox" x-model="addPrak2" class="mt-0.5 rounded text-teal-600 focus:ring-teal-500">
+                                <div>
+                                    <span class="block font-bold text-slate-800">Praktik 2 (Pra-UAS)</span>
+                                    <span class="text-[10px] text-slate-500">Praktikum Agama semester sebelum UAS</span>
+                                </div>
+                            </label>
+                        @endif
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button type="button" @click="modalTambahKolom = false"
+                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="button" @click="terapkanTambahKolom()"
+                                    :disabled="!addFmt && !addPrak && !addPrak1 && !addPrak2"
+                                    class="px-4 py-2 rounded-xl font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Tambahkan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Modal Kosongkan Nilai Formatif Bulanan -->
             <div id="modalKosongkanFormatifBulanan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">

@@ -190,12 +190,10 @@ class NilaiMapelController extends Controller
                     $terisiFormatif[] = $val;
                 }
 
-                if ($isPjok) {
-                    $valPrak = ($rec && $rec->nilai_praktik !== null) ? (float) $rec->nilai_praktik : null;
-                    $bulanPraktik[$bNum] = $valPrak;
-                    if ($valPrak !== null) {
-                        $terisiFormatif[] = $valPrak;
-                    }
+                $valPrak = ($rec && $rec->nilai_praktik !== null) ? (float) $rec->nilai_praktik : null;
+                $bulanPraktik[$bNum] = $valPrak;
+                if ($valPrak !== null) {
+                    $terisiFormatif[] = $valPrak;
                 }
             }
 
@@ -1140,7 +1138,6 @@ class NilaiMapelController extends Controller
             $praktik2Data,
             $bulanSemester,
             $isAgama,
-            $isPjok,
             $mapel,
             $tahun,
             $semester,
@@ -1163,12 +1160,10 @@ class NilaiMapelController extends Controller
                     }
 
                     $valPrak = null;
-                    if ($isPjok) {
-                        $rawPrak = $prakBulans[$bNum] ?? null;
-                        if ($rawPrak !== null && trim((string) $rawPrak) !== '') {
-                            $valPrak = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawPrak))));
-                            $terisi[] = $valPrak;
-                        }
+                    $rawPrak = $prakBulans[$bNum] ?? null;
+                    if ($rawPrak !== null && trim((string) $rawPrak) !== '') {
+                        $valPrak = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawPrak))));
+                        $terisi[] = $valPrak;
                     }
 
                     NilaiFormatifBulanan::updateOrCreate([
@@ -1290,7 +1285,7 @@ class NilaiMapelController extends Controller
         $allKsIds = $kelas->kelasSiswa()->pluck('id');
         $deletedCount = 0;
 
-        DB::transaction(function () use ($kelas, $mapel, $tahun, $semester, $targetBulan, $allKsIds, &$deletedCount): void {
+        DB::transaction(function () use ($kelas, $mapel, $tahun, $semester, $bulanParam, $targetBulan, $allKsIds, &$deletedCount): void {
             $penilaianIds = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
                 ->where('mapel_id', $mapel->id)
                 ->where('tahun', $tahun)
@@ -1301,6 +1296,7 @@ class NilaiMapelController extends Controller
                 $deletedCount += NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)
                     ->whereIn('kelas_siswa_id', $allKsIds)
                     ->delete();
+                PenilaianFormatifHarian::whereIn('id', $penilaianIds)->delete();
             }
 
             $deletedCount += NilaiFormatifBulanan::whereIn('kelas_siswa_id', $allKsIds)
@@ -1308,6 +1304,17 @@ class NilaiMapelController extends Controller
                 ->where('tahun', $tahun)
                 ->whereIn('bulan', $targetBulan)
                 ->delete();
+
+            if ($bulanParam === 'semua' && $mapel->getJenisFormatif() === 'agama') {
+                NilaiRaporMapel::whereIn('kelas_siswa_id', $allKsIds)
+                    ->where('mapel_id', $mapel->id)
+                    ->where('tahun', $tahun)
+                    ->where('semester', $semester)
+                    ->update([
+                        'praktik_1' => null,
+                        'praktik_2' => null,
+                    ]);
+            }
 
             foreach ($allKsIds as $ksId) {
                 HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);

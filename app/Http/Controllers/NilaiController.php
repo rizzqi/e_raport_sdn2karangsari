@@ -1581,6 +1581,7 @@ class NilaiController extends Controller
                     $deletedNilaiCount += NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)
                         ->whereIn('kelas_siswa_id', $kelasSiswaIds)
                         ->delete();
+                    PenilaianFormatifHarian::whereIn('id', $penilaianIds)->delete();
                 }
 
                 $deletedNilaiCount += NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)
@@ -1589,6 +1590,11 @@ class NilaiController extends Controller
 
                 $raporQuery = NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)
                     ->when($targetMapelId !== null, fn ($q) => $q->where('mapel_id', $targetMapelId));
+
+                $raporQuery->update([
+                    'praktik_1' => null,
+                    'praktik_2' => null,
+                ]);
 
                 foreach ($raporQuery->get() as $rapor) {
                     HitungNilaiService::syncFormatifToRaporMapel(

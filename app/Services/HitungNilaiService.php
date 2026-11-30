@@ -1828,7 +1828,7 @@ class HitungNilaiService
             if ($r->nilai !== null) {
                 $terisi[] = (float) $r->nilai;
             }
-            if ($isPjok && $r->nilai_praktik !== null) {
+            if ($r->nilai_praktik !== null) {
                 $terisi[] = (float) $r->nilai_praktik;
             }
         }
