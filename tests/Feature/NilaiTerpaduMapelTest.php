@@ -912,4 +912,49 @@ class NilaiTerpaduMapelTest extends TestCase
             ])->assertStatus(404);
         }
     }
+
+    public function test_progress_mapel_sesuai_tab_aktif(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = MataPelajaran::first();
+        $tahun = $kelas->tahunAjaran->tahun_mulai ?? 2026;
+        $semester = $kelas->tahunAjaran->semester ?? 'ganjil';
+
+        // Buat atau update NilaiRaporMapel: nilai_uts ada, tapi rata_formatif null
+        $ks = $kelas->kelasSiswa()->first();
+        NilaiRaporMapel::updateOrCreate([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ], [
+            'rata_formatif' => null,
+            'nilai_uts' => 85.00,
+            'nilai_uas' => null,
+            'nilai_rapor' => null,
+        ]);
+
+        // Saat di tab formatif, progressMapel tidak boleh menghitung siswa yang formatifnya null
+        $responseFormatif = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => $tahun,
+        ]));
+        $responseFormatif->assertOk();
+        $progressFormatif = $responseFormatif->viewData('progressMapel');
+        $this->assertEquals(0, $progressFormatif[$mapel->id] ?? 0);
+
+        // Saat di tab sts, progressMapel menghitung siswa yang nilai_uts ada
+        $responseSts = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'sts',
+            'tahun' => $tahun,
+        ]));
+        $responseSts->assertOk();
+        $progressSts = $responseSts->viewData('progressMapel');
+        $this->assertGreaterThanOrEqual(1, $progressSts[$mapel->id] ?? 0);
+    }
 }

@@ -448,18 +448,36 @@ class NilaiMapelController extends Controller
             ->selectRaw('bulan, count(*) as total')
             ->pluck('total', 'bulan') : collect();
 
-        // Progres Pengisian per Mata Pelajaran (Jumlah siswa yang sudah memiliki nilai rapor / UTS / UAS)
-        $progressMapel = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
+        // Progres Pengisian per Mata Pelajaran (Disesuaikan dengan Tab Aktif: Formatif / STS / SAS / Rapor)
+        $progressMapelQuery = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
             ->where('tahun', $tahun)
-            ->where('semester', $semester)
-            ->where(function ($q) {
-                $q->whereNotNull('nilai_rapor')
-                    ->orWhereNotNull('nilai_uts')
-                    ->orWhereNotNull('nilai_uas');
-            })
+            ->where('semester', $semester);
+
+        if ($tab === 'formatif') {
+            $progressMapelQuery->whereNotNull('rata_formatif');
+        } elseif ($tab === 'sts') {
+            $progressMapelQuery->whereNotNull('nilai_uts');
+        } elseif ($tab === 'sas') {
+            $progressMapelQuery->whereNotNull('nilai_uas');
+        } else {
+            // Tab Rapor atau umum: nilai rapor akhir yang sudah lengkap/terhitung
+            $progressMapelQuery->whereNotNull('nilai_rapor');
+        }
+
+        $progressMapel = $progressMapelQuery
             ->selectRaw('mapel_id, count(DISTINCT kelas_siswa_id) as total')
             ->groupBy('mapel_id')
             ->pluck('total', 'mapel_id');
+
+        // Daftar kelas untuk pemilih ganti kelas cepat (Admin / Guru Mapel)
+        $user = auth()->user();
+        $queryKelas = Kelas::where('tahun_ajaran_id', $kelas->tahun_ajaran_id);
+        if ($user && $user->isWali()) {
+            $queryKelas->where('wali_id', $user->id);
+        }
+        $kelasList = $queryKelas->get()->sortBy(function (Kelas $k): int {
+            return $k->tingkat ?? 999;
+        })->values();
 
         // Data Tab Pembiasaan & Kehadiran (SIA)
         $periodeSia = $semester === 'genap' ? 'sas' : 'sts';
@@ -554,6 +572,7 @@ class NilaiMapelController extends Controller
             'harianCountPerBulan',
             'totalSiswa',
             'progressMapel',
+            'kelasList',
             'pembiasaans',
             'periodeSia',
             'kehadiranList',

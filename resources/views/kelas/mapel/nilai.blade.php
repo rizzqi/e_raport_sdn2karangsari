@@ -28,9 +28,25 @@
                         <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border {{ $badgeClass }}">
                             {{ $badgeLabel }}
                         </span>
-                        <span class="text-xs font-semibold text-slate-500">
-                            Kelas {{ $kelas->nama }} &bull; Semester {{ ucfirst($semester) }} &bull; TP {{ $tahunAjaran->nama_lengkap ?? '-' }}
-                        </span>
+                        @if(isset($kelasList) && $kelasList->count() > 1)
+                            <select aria-label="Ganti Kelas"
+                                    onchange="if(this.value) window.location.href = this.value"
+                                    class="bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-2.5 py-0.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                                @foreach($kelasList as $kOpt)
+                                    <option value="{{ route('kelas.input-nilai', ['kelas' => $kOpt->id, 'mapel_id' => $mapel->id ?? null, 'tab' => $tab, 'tahun' => $tahun]) }}"
+                                            {{ $kOpt->id === $kelas->id ? 'selected' : '' }}>
+                                        {{ $kOpt->nama }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span class="text-xs font-semibold text-slate-500">
+                                &bull; Semester {{ ucfirst($semester) }} &bull; TP {{ $tahunAjaran->nama_lengkap ?? '-' }}
+                            </span>
+                        @else
+                            <span class="text-xs font-semibold text-slate-500">
+                                Kelas {{ $kelas->nama }} &bull; Semester {{ ucfirst($semester) }} &bull; TP {{ $tahunAjaran->nama_lengkap ?? '-' }}
+                            </span>
+                        @endif
                     </div>
 
                     @if($tab === 'pembiasaan')
