@@ -10,8 +10,12 @@ use App\Models\KelasSiswa;
 use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\NilaiEkstrakurikuler;
+use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
+use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
+use App\Models\PenilaianFormatifHarian;
 use App\Models\Sekolah;
 use App\Services\ExcelReader;
 use App\Services\ExcelWriter;
@@ -1516,7 +1520,7 @@ class NilaiController extends Controller
         $this->authorizeAksesKelas($kelas);
 
         $request->validate([
-            'periode' => 'required|in:sts,sas,semua',
+            'periode' => 'required|in:sts,sas,formatif,semua',
             'mapel_id' => 'nullable|string',
             'kosongkan_kehadiran' => 'nullable|boolean',
             'kosongkan_pembiasaan' => 'nullable|boolean',
@@ -1533,15 +1537,17 @@ class NilaiController extends Controller
             return redirect()->back()->with('error', 'Tidak ada siswa yang terdaftar di kelas ini.');
         }
 
+        $targetMapelId = ($mapelId && $mapelId !== 'semua' && is_numeric($mapelId)) ? (int) $mapelId : null;
+
         $queryNilai = Nilai::whereIn('kelas_siswa_id', $kelasSiswaIds);
 
-        if ($periode !== 'semua') {
+        if (in_array($periode, ['sts', 'sas'], true)) {
             $queryNilai->where('periode', $periode);
         }
 
-        if ($mapelId && $mapelId !== 'semua' && is_numeric($mapelId)) {
-            $queryNilai->where('mapel_id', (int) $mapelId);
-            $namaMapel = MataPelajaran::find($mapelId)?->nama ?? 'Mapel Terpilih';
+        if ($targetMapelId !== null) {
+            $queryNilai->where('mapel_id', $targetMapelId);
+            $namaMapel = MataPelajaran::find($targetMapelId)?->nama ?? 'Mapel Terpilih';
             $scopeMapel = "mata pelajaran {$namaMapel}";
         } else {
             $scopeMapel = 'seluruh mata pelajaran';
@@ -1554,18 +1560,50 @@ class NilaiController extends Controller
         DB::transaction(function () use (
             $queryNilai,
             $request,
+            $kelas,
             $kelasSiswaIds,
+            $targetMapelId,
             $periode,
             &$deletedNilaiCount,
             &$deletedKehadiranCount,
             &$deletedPembiasaanCount
         ) {
-            $deletedNilaiCount = $queryNilai->delete();
+            if ($periode !== 'formatif') {
+                $deletedNilaiCount += $queryNilai->delete();
+            }
+
+            if (in_array($periode, ['formatif', 'semua'], true)) {
+                $penilaianIds = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+                    ->when($targetMapelId !== null, fn ($q) => $q->where('mapel_id', $targetMapelId))
+                    ->pluck('id');
+
+                if ($penilaianIds->isNotEmpty()) {
+                    $deletedNilaiCount += NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)
+                        ->whereIn('kelas_siswa_id', $kelasSiswaIds)
+                        ->delete();
+                }
+
+                $deletedNilaiCount += NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)
+                    ->when($targetMapelId !== null, fn ($q) => $q->where('mapel_id', $targetMapelId))
+                    ->delete();
+
+                $raporQuery = NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)
+                    ->when($targetMapelId !== null, fn ($q) => $q->where('mapel_id', $targetMapelId));
+
+                foreach ($raporQuery->get() as $rapor) {
+                    HitungNilaiService::syncFormatifToRaporMapel(
+                        $rapor->kelas_siswa_id,
+                        $rapor->mapel_id,
+                        (int) $rapor->tahun,
+                        (string) ($rapor->semester ?? 'ganjil')
+                    );
+                }
+            }
 
             // Opsi: Kosongkan Kehadiran jika dicentang
             if ($request->boolean('kosongkan_kehadiran')) {
                 $queryKehadiran = Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaIds);
-                if ($periode !== 'semua') {
+                if (in_array($periode, ['sts', 'sas'], true)) {
                     $queryKehadiran->where('periode', $periode);
                 }
                 $deletedKehadiranCount = $queryKehadiran->delete();
@@ -1574,14 +1612,18 @@ class NilaiController extends Controller
             // Opsi: Kosongkan Pembiasaan jika dicentang
             if ($request->boolean('kosongkan_pembiasaan')) {
                 $queryPembiasaan = NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaIds);
-                if ($periode !== 'semua') {
+                if (in_array($periode, ['sts', 'sas'], true)) {
                     $queryPembiasaan->where('periode', $periode);
                 }
                 $deletedPembiasaanCount = $queryPembiasaan->delete();
             }
         });
 
-        $periodeLabel = ($periode === 'semua') ? 'Semua Periode (STS & SAS)' : strtoupper($periode);
+        $periodeLabel = match ($periode) {
+            'semua' => 'Semua Periode (STS, SAS & Formatif)',
+            'formatif' => 'Formatif Harian & Bulanan',
+            default => strtoupper($periode),
+        };
         $extraMsg = [];
         if ($deletedKehadiranCount > 0) {
             $extraMsg[] = 'kehadiran';

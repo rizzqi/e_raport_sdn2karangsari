@@ -41,6 +41,8 @@
         return {
             modalTambah: Boolean(cfg.modalTambah),
             modalEdit: Boolean(cfg.modalEdit),
+            modalKosongkan: false,
+            kosongkanScope: 'semua',
             editActionTemplate: cfg.editActionTemplate,
             editData: cfg.editData,
             bukaModalTambah() {
@@ -75,7 +77,7 @@
         };
     }
 </script>
-<div class="space-y-5" x-data="formatifHarianModalState()" @keydown.escape.window="modalTambah = false; modalEdit = false">
+<div class="space-y-5" x-data="formatifHarianModalState()" @keydown.escape.window="modalTambah = false; modalEdit = false; modalKosongkan = false">
 
     <!-- 1. Header & Navigasi Terpadu -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -171,6 +173,16 @@
                 <i class="fa-solid fa-table-cells text-slate-500"></i>
                 <span>Tabel Bulanan</span>
             </a>
+
+            @if($penilaianList->isNotEmpty())
+                <!-- Tombol Kosongkan Nilai Harian -->
+                <button type="button" @click="modalKosongkan = true"
+                        class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs border border-rose-200 shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                        title="Kosongkan nilai harian per kolom atau seluruh bulan {{ $namaBulan }} jika terjadi salah input">
+                    <i class="fa-solid fa-trash-can text-rose-600"></i>
+                    <span>Kosongkan Nilai</span>
+                </button>
+            @endif
         </div>
 
         <div class="flex items-center gap-2 text-xs">
@@ -804,6 +816,88 @@
                             class="px-4 py-2 rounded-xl font-black text-white bg-blue-600 hover:bg-blue-700 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-check"></i>
                         <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODAL 3: KOSONGKAN NILAI FORMATIF HARIAN                       -->
+    <!-- ============================================================== -->
+    <div x-show="modalKosongkan" x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @click.away="modalKosongkan = false"
+             class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-xs">
+            <div class="flex items-center justify-between pb-3 border-b border-rose-100 mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-rose-950 text-sm">Kosongkan Nilai Harian</h3>
+                        <p class="text-[11px] text-rose-700">{{ $mapel->nama }} &bull; Bulan {{ $namaBulan }} {{ $tahun }}</p>
+                    </div>
+                </div>
+                <button type="button" @click="modalKosongkan = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <form action="{{ route('kelas.mapel.formatif-harian.kosongkan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}" method="POST" class="space-y-3.5">
+                @csrf
+                <input type="hidden" name="tahun" value="{{ $tahun }}">
+                <input type="hidden" name="bulan" value="{{ $bulan }}">
+
+                <div class="p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 leading-relaxed">
+                    <strong>Kolom penilaian tetap ada</strong>, hanya isian nilai siswa yang dikosongkan dan rata-rata bulanan otomatis dihitung ulang.
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block font-bold text-slate-700">Pilih Cakupan yang Dikosongkan:</label>
+
+                    <label class="flex items-start gap-2.5 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/40">
+                        <input type="radio" name="scope" value="semua" x-model="kosongkanScope" class="mt-0.5 text-rose-600 focus:ring-rose-500">
+                        <div>
+                            <span class="block font-bold text-slate-800">Semua Kolom Bulan {{ $namaBulan }}</span>
+                            <span class="text-[10px] text-slate-500">Mengosongkan seluruh isian nilai di {{ $penilaianList->count() }} kolom bulan ini.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/40">
+                        <input type="radio" name="scope" value="kolom" x-model="kosongkanScope" class="mt-0.5 text-rose-600 focus:ring-rose-500">
+                        <div class="flex-1">
+                            <span class="block font-bold text-slate-800">Hanya 1 Kolom Tertentu</span>
+                            <span class="text-[10px] text-slate-500">Kosongkan nilai pada satu kolom penilaian saja.</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div x-show="kosongkanScope === 'kolom'" class="pt-1">
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Kolom Penilaian:</label>
+                    <select name="penilaian_id" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none font-semibold text-xs">
+                        @foreach($penilaianList as $pOpt)
+                            <option value="{{ $pOpt->id }}">{{ $pOpt->nama }} @if($pOpt->tanggal) ({{ $pOpt->tanggal->format('d/m/Y') }}) @endif</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="p-3 bg-rose-50 border border-rose-200 rounded-xl">
+                    <label class="flex items-start gap-2 text-xs text-rose-950 cursor-pointer">
+                        <input type="checkbox" name="konfirmasi" value="1" required class="mt-0.5 rounded text-rose-600 focus:ring-rose-500 border-rose-300">
+                        <span class="font-bold">Saya yakin ingin mengosongkan nilai formatif harian sesuai pilihan di atas.</span>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" @click="modalKosongkan = false"
+                            class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-xl font-black text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Ya, Kosongkan Nilai</span>
                     </button>
                 </div>
             </form>

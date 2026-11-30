@@ -42,7 +42,7 @@
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                     Periode Penilaian yang Dikosongkan *
                 </label>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/50 has-[:checked]:text-rose-900">
                         <input type="radio" name="periode" value="sts" class="sr-only" {{ (isset($periode) && $periode === 'sts') || !isset($periode) ? 'checked' : '' }}>
                         <span class="block text-xs font-bold">STS</span>
@@ -54,9 +54,14 @@
                         <span class="block text-[10px] text-slate-500">Akhir Semester</span>
                     </label>
                     <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/50 has-[:checked]:text-rose-900">
+                        <input type="radio" name="periode" value="formatif" class="sr-only" {{ isset($periode) && $periode === 'formatif' ? 'checked' : '' }}>
+                        <span class="block text-xs font-bold">Formatif</span>
+                        <span class="block text-[10px] text-slate-500">Harian &amp; Bulanan</span>
+                    </label>
+                    <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/50 has-[:checked]:text-rose-900">
                         <input type="radio" name="periode" value="semua" class="sr-only">
                         <span class="block text-xs font-bold">Semua</span>
-                        <span class="block text-[10px] text-slate-500">STS & SAS</span>
+                        <span class="block text-[10px] text-slate-500">STS, SAS &amp; Fmt</span>
                     </label>
                 </div>
             </div>

@@ -810,6 +810,14 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Rincian Nilai Harian</span>
                         </a>
+                        @if(! $isAnyLocked)
+                            <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
+                                    class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Kosongkan nilai formatif bulanan (per bulan atau semua bulan)">
+                                <i class="fa-solid fa-trash-can text-rose-600"></i>
+                                <span>Kosongkan Nilai</span>
+                            </button>
+                        @endif
                         <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
                             <i class="fa-solid fa-arrow-left text-[10px]"></i>
@@ -841,6 +849,14 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Rincian Nilai Harian</span>
                         </a>
+                        @if(! $isAnyLocked)
+                            <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
+                                    class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Kosongkan nilai formatif bulanan (per bulan atau semua bulan)">
+                                <i class="fa-solid fa-trash-can text-rose-600"></i>
+                                <span>Kosongkan Nilai</span>
+                            </button>
+                        @endif
                         <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
                             <i class="fa-solid fa-arrow-left text-[10px]"></i>
@@ -869,6 +885,14 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Rincian Nilai Harian</span>
                         </a>
+                        @if(! $isAnyLocked)
+                            <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
+                                    class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Kosongkan nilai formatif bulanan (per bulan atau semua bulan)">
+                                <i class="fa-solid fa-trash-can text-rose-600"></i>
+                                <span>Kosongkan Nilai</span>
+                            </button>
+                        @endif
                         <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
                             <i class="fa-solid fa-arrow-left text-[10px]"></i>
@@ -1158,13 +1182,79 @@
                             Rata-rata otomatis terhubung ke perhitungan <strong>Nilai Rapor Terpadu</strong>.
                         </div>
                         @if(! $isAnyLocked)
-                            <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center">
-                                <i class="fa-solid fa-floppy-disk mr-2 text-amber-400"></i> Simpan Nilai Formatif
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.remove('hidden')"
+                                        class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs shadow-2xs transition flex items-center justify-center cursor-pointer">
+                                    <i class="fa-solid fa-trash-can mr-1.5 text-rose-600"></i> Kosongkan Nilai
+                                </button>
+                                <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk mr-2 text-amber-400"></i> Simpan Nilai Formatif
+                                </button>
+                            </div>
                         @endif
                     </div>
                 </div>
             </form>
+
+            <!-- Modal Kosongkan Nilai Formatif Bulanan -->
+            <div id="modalKosongkanFormatifBulanan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+                <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-black text-rose-950">Kosongkan Nilai Formatif</h3>
+                                <p class="text-[11px] text-rose-700 mt-0.5">{{ $mapel->nama }} &bull; {{ $kelas->nama }}</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.add('hidden')"
+                                class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center transition">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <form action="{{ route('kelas.mapel.nilai.formatif.kosongkan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}" method="POST" class="p-5 space-y-4">
+                        @csrf
+                        <input type="hidden" name="tahun" value="{{ $tahun }}">
+                        <input type="hidden" name="semester" value="{{ $semester }}">
+
+                        <div class="p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 leading-relaxed">
+                            Pilih bulan yang ingin dikosongkan. Nilai formatif bulanan dan rincian harian pada bulan terpilih akan dihapus, lalu rata-rata rapor otomatis diperbarui.
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Bulan yang Dikosongkan:</label>
+                            <select name="bulan" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                                <option value="semua">Semua Bulan ({{ $semester === 'genap' ? 'JAN – JUN' : 'JUL – DES' }})</option>
+                                @foreach($bulanSemester as $bNum => $bNama)
+                                    <option value="{{ $bNum }}">Hanya Bulan {{ $bNama }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="p-3 bg-rose-50 border border-rose-200 rounded-xl">
+                            <label class="flex items-start gap-2 text-xs text-rose-950 cursor-pointer">
+                                <input type="checkbox" name="konfirmasi" value="1" required class="mt-0.5 rounded text-rose-600 focus:ring-rose-500 border-rose-300">
+                                <span class="font-bold">Saya yakin ingin mengosongkan nilai formatif ini.</span>
+                            </label>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button type="button" onclick="document.getElementById('modalKosongkanFormatifBulanan').classList.add('hidden')"
+                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition">
+                                Batal
+                            </button>
+                            <button type="submit"
+                                    class="px-4 py-2 rounded-xl font-black text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Ya, Kosongkan</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     @endif
 

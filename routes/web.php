@@ -138,6 +138,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/ekstrakurikuler', [NilaiMapelController::class, 'simpanEkstrakurikuler'])->name('kelas.ekstrakurikuler.simpan');
         Route::post('/nilai/autosave-ekstrakurikuler', [NilaiMapelController::class, 'autosaveEkstrakurikuler'])->name('kelas.mapel.nilai.autosave-ekstrakurikuler');
         Route::post('/mapel/{mapel}/nilai/formatif', [NilaiMapelController::class, 'simpanFormatif'])->name('kelas.mapel.nilai.formatif');
+        Route::post('/mapel/{mapel}/nilai/formatif/kosongkan', [NilaiMapelController::class, 'kosongkanFormatif'])->name('kelas.mapel.nilai.formatif.kosongkan');
         Route::post('/mapel/{mapel}/nilai/uts', [NilaiMapelController::class, 'simpanUts'])->name('kelas.mapel.nilai.uts');
         Route::post('/mapel/{mapel}/nilai/uas', [NilaiMapelController::class, 'simpanUas'])->name('kelas.mapel.nilai.uas');
         Route::post('/mapel/{mapel}/nilai/rapor', [NilaiMapelController::class, 'simpanRapor'])->name('kelas.mapel.nilai.rapor');
@@ -155,6 +156,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/mapel/{mapel}/formatif-harian/penilaian/{penilaian}', [NilaiFormatifHarianController::class, 'updatePenilaian'])->name('kelas.mapel.formatif-harian.update-penilaian');
         Route::delete('/mapel/{mapel}/formatif-harian/penilaian/{penilaian}', [NilaiFormatifHarianController::class, 'hapusPenilaian'])->name('kelas.mapel.formatif-harian.hapus-penilaian');
         Route::post('/mapel/{mapel}/formatif-harian/simpan', [NilaiFormatifHarianController::class, 'simpan'])->name('kelas.mapel.formatif-harian.simpan');
+        Route::post('/mapel/{mapel}/formatif-harian/kosongkan', [NilaiFormatifHarianController::class, 'kosongkan'])->name('kelas.mapel.formatif-harian.kosongkan');
         Route::post('/mapel/{mapel}/formatif-harian/autosave', [NilaiFormatifHarianController::class, 'autosave'])->name('kelas.mapel.formatif-harian.autosave');
         Route::get('/mapel/{mapel}/formatif-harian/cetak', [NilaiFormatifHarianController::class, 'cetak'])->name('kelas.mapel.formatif-harian.cetak');
 

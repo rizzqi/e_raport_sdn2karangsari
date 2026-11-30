@@ -612,4 +612,151 @@ class NilaiFormatifHarianTest extends TestCase
             'bulan' => 10,
         ]);
     }
+
+    public function test_kosongkan_nilai_formatif_harian_per_kolom_dan_semua(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+        $ks = $kelas->kelasSiswa()->first();
+
+        $p1 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+
+        $p2 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nama' => 'Harian 2',
+            'jenis' => 'teori',
+            'urutan' => 2,
+        ]);
+
+        $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.simpan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nilai' => [
+                $p1->id => [$ks->id => 80],
+                $p2->id => [$ks->id => 90],
+            ],
+        ])->assertRedirect();
+
+        // 1. Kosongkan hanya kolom p1
+        $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.kosongkan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'bulan' => 10,
+            'scope' => 'kolom',
+            'penilaian_id' => $p1->id,
+            'konfirmasi' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseMissing('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p1->id,
+            'kelas_siswa_id' => $ks->id,
+        ]);
+        $this->assertDatabaseHas('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p2->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 90,
+        ]);
+        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nilai' => 90,
+        ]);
+
+        // 2. Kosongkan seluruh kolom bulan Oktober
+        $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.kosongkan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'bulan' => 10,
+            'scope' => 'semua',
+            'konfirmasi' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseMissing('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p2->id,
+            'kelas_siswa_id' => $ks->id,
+        ]);
+        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nilai' => null,
+        ]);
+    }
+
+    public function test_kosongkan_nilai_formatif_bulanan_dari_lembar_1(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+        $ks = $kelas->kelasSiswa()->first();
+
+        NilaiFormatifBulanan::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+            'nilai' => 85,
+        ]);
+
+        NilaiFormatifBulanan::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 11,
+            'nilai' => 90,
+        ]);
+
+        // Kosongkan hanya bulan Oktober
+        $this->actingAs($admin)->post(route('kelas.mapel.nilai.formatif.kosongkan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'semester' => 'ganjil',
+            'bulan' => '10',
+            'konfirmasi' => '1',
+        ])->assertRedirect(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => 2026,
+        ]));
+
+        $this->assertDatabaseMissing('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 10,
+        ]);
+
+        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 11,
+            'nilai' => 90,
+        ]);
+    }
 }

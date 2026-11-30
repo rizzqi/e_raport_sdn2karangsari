@@ -10,6 +10,7 @@ use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\NilaiEkstrakurikuler;
 use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
@@ -1246,6 +1247,79 @@ class NilaiMapelController extends Controller
             'tab' => 'formatif',
             'tahun' => $tahun,
         ])->with('success', 'Nilai Formatif Bulanan untuk '.$mapel->nama.' berhasil disimpan dan rata-rata otomatis diperbarui.');
+    }
+
+    /**
+     * Lembar 1: Kosongkan Nilai Formatif Bulanan (1 bulan tertentu atau seluruh bulan semester ini).
+     */
+    public function kosongkanFormatif(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
+    {
+        $this->authorizeAkses($kelas);
+
+        $validated = $request->validate([
+            'tahun' => ['required', 'integer', 'min:2020'],
+            'semester' => ['required', 'in:ganjil,genap'],
+            'bulan' => ['required', 'string'],
+            'konfirmasi' => ['required', 'accepted'],
+        ], [
+            'konfirmasi.accepted' => 'Harap centang kotak konfirmasi sebelum mengosongkan nilai formatif.',
+        ]);
+
+        $tahun = (int) $validated['tahun'];
+        $semester = strtolower($validated['semester']);
+        $bulanParam = $validated['bulan'];
+        $bulanSemester = $this->getBulanSemester($semester);
+
+        if ($bulanParam === 'semua') {
+            $targetBulan = array_keys($bulanSemester);
+            $labelBulan = 'semua bulan ('.($semester === 'genap' ? 'JAN – JUN' : 'JUL – DES').')';
+        } else {
+            $bulanNum = (int) $bulanParam;
+            if (! isset($bulanSemester[$bulanNum])) {
+                return redirect()->route('kelas.mapel.nilai', [
+                    'kelas' => $kelas->id,
+                    'mapel' => $mapel->id,
+                    'tab' => 'formatif',
+                    'tahun' => $tahun,
+                ])->with('error', 'Pilihan bulan tidak valid untuk semester ini.');
+            }
+            $targetBulan = [$bulanNum];
+            $labelBulan = 'Bulan '.$bulanSemester[$bulanNum];
+        }
+
+        $allKsIds = $kelas->kelasSiswa()->pluck('id');
+        $deletedCount = 0;
+
+        DB::transaction(function () use ($kelas, $mapel, $tahun, $semester, $targetBulan, $allKsIds, &$deletedCount): void {
+            $penilaianIds = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+                ->where('mapel_id', $mapel->id)
+                ->where('tahun', $tahun)
+                ->whereIn('bulan', $targetBulan)
+                ->pluck('id');
+
+            if ($penilaianIds->isNotEmpty()) {
+                $deletedCount += NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)
+                    ->whereIn('kelas_siswa_id', $allKsIds)
+                    ->delete();
+            }
+
+            $deletedCount += NilaiFormatifBulanan::whereIn('kelas_siswa_id', $allKsIds)
+                ->where('mapel_id', $mapel->id)
+                ->where('tahun', $tahun)
+                ->whereIn('bulan', $targetBulan)
+                ->delete();
+
+            foreach ($allKsIds as $ksId) {
+                HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
+            }
+        });
+
+        return redirect()->route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => $tahun,
+        ])->with('success', "Berhasil mengosongkan {$deletedCount} isian nilai formatif ({$labelBulan}) untuk {$mapel->nama}. Rata-rata rapor ikut diperbarui.");
     }
 
     /**

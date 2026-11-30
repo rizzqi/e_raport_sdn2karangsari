@@ -497,6 +497,71 @@ class NilaiFormatifHarianController extends Controller
     }
 
     /**
+     * Kosongkan seluruh nilai harian pada 1 kolom atau seluruh kolom dalam bulan ini,
+     * lalu sinkronkan ulang rata-rata formatif bulanan & nilai rapor.
+     */
+    public function kosongkan(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
+    {
+        $this->authorizeAkses($kelas);
+
+        $validated = $request->validate([
+            'tahun' => ['required', 'integer', 'min:2020'],
+            'bulan' => ['required', 'integer', 'between:1,12'],
+            'scope' => ['required', 'in:semua,kolom'],
+            'penilaian_id' => ['nullable', 'integer'],
+            'konfirmasi' => ['required', 'accepted'],
+        ], [
+            'konfirmasi.accepted' => 'Harap centang kotak konfirmasi sebelum mengosongkan nilai.',
+        ]);
+
+        $tahun = (int) $validated['tahun'];
+        $bulan = (int) $validated['bulan'];
+        $scope = $validated['scope'];
+
+        $penilaianQuery = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('bulan', $bulan);
+
+        if ($scope === 'kolom') {
+            $penilaianQuery->where('id', (int) ($validated['penilaian_id'] ?? 0));
+        }
+
+        $targetPenilaian = $penilaianQuery->get();
+        if ($targetPenilaian->isEmpty()) {
+            return redirect()->route('kelas.mapel.formatif-harian', [
+                'kelas' => $kelas->id,
+                'mapel' => $mapel->id,
+                'tahun' => $tahun,
+                'bulan' => $bulan,
+            ])->with('error', 'Kolom penilaian harian yang dipilih tidak ditemukan.');
+        }
+
+        $ksIds = $kelas->kelasSiswa()->pluck('id');
+        $deletedCount = 0;
+
+        DB::transaction(function () use ($targetPenilaian, $ksIds, $kelas, $mapel, $tahun, $bulan, &$deletedCount): void {
+            $deletedCount = NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $targetPenilaian->pluck('id'))
+                ->whereIn('kelas_siswa_id', $ksIds)
+                ->delete();
+
+            $this->sinkronisasiRataRataBulanan($kelas, $mapel, $tahun, $bulan);
+        });
+
+        $namaBulan = NilaiFormatifBulanan::NAMA_BULAN[$bulan] ?? "Bulan {$bulan}";
+        $targetDesc = $scope === 'kolom'
+            ? "kolom '{$targetPenilaian->first()->nama}'"
+            : "seluruh kolom penilaian Bulan {$namaBulan}";
+
+        return redirect()->route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+        ])->with('success', "Berhasil mengosongkan {$deletedCount} isian nilai pada {$targetDesc}. Rata-rata formatif ikut diperbarui.");
+    }
+
+    /**
      * AJAX Autosave Endpoint: Simpan satu sel nilai harian siswa lalu sinkronkan bulanan & rapor otomatis.
      */
     public function autosave(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
