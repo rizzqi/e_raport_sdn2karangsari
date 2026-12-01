@@ -330,12 +330,11 @@
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50/80 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
                     <tr>
-                        <th class="py-3 px-4 w-48">Rombel & Fase</th>
-                        <th class="py-3 px-4 min-w-[180px]">Wali Kelas</th>
-                        <th class="py-3 px-4 text-center w-28">Jumlah Siswa</th>
-                        <th class="py-3 px-4 min-w-[240px]">Progres Penilaian (FMT · STS · SAS)</th>
-                        <th class="py-3 px-4 text-center w-28">Rata-rata</th>
-                        <th class="py-3 px-4 text-right min-w-[280px]">Aksi Cepat</th>
+                        <th class="py-3 px-4 whitespace-nowrap">Rombel &amp; Siswa</th>
+                        <th class="py-3 px-4">Wali Kelas</th>
+                        <th class="py-3 px-4 min-w-[210px]">Progres Penilaian</th>
+                        <th class="py-3 px-4 text-center whitespace-nowrap">Rata-rata</th>
+                        <th class="py-3 px-4 text-right whitespace-nowrap">Aksi Cepat</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -350,18 +349,19 @@
                             $isKosong = ($pFmt <= 0 && $pSts <= 0 && $pSas <= 0);
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition duration-150">
-                            <!-- Rombel & Fase -->
-                            <td class="py-3.5 px-4 font-bold text-slate-900">
-                                <a href="{{ route('kelas.show', $k->id) }}" class="text-slate-900 hover:text-emerald-700 flex items-center gap-2 group transition">
-                                    <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center text-xs group-hover:bg-emerald-600 group-hover:text-white transition">
+                            <!-- Rombel, Fase & Jumlah Siswa -->
+                            <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+                                <a href="{{ route('kelas.show', $k->id) }}" class="text-slate-900 hover:text-emerald-700 inline-flex items-center gap-2 group transition">
+                                    <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center text-xs shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition">
                                         <i class="fa-solid fa-chalkboard"></i>
                                     </div>
                                     <span>{{ $k->nama }}</span>
                                 </a>
-                                <div class="mt-1 ml-9">
-                                    <span class="inline-block text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                                <div class="mt-1 ml-9 flex items-center gap-1.5">
+                                    <span class="inline-block text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded uppercase tracking-wider whitespace-nowrap">
                                         {{ $k->fase ?? 'Fase A' }}
                                     </span>
+                                    <span class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">&bull; {{ $item['total_siswa'] }} Siswa</span>
                                 </div>
                             </td>
 
@@ -371,7 +371,7 @@
                                     <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
                                         {{ substr($k->nama_wali, 0, 1) }}
                                     </div>
-                                    <div>
+                                    <div class="min-w-0">
                                         <div class="font-bold text-xs text-slate-800 leading-tight">{{ $k->nama_wali }}</div>
                                         @if($k->nip_wali !== '-')
                                             <div class="text-[10px] text-slate-400 font-mono mt-0.5">NIP: {{ $k->nip_wali }}</div>
@@ -380,13 +380,6 @@
                                         @endif
                                     </div>
                                 </div>
-                            </td>
-
-                            <!-- Jumlah Siswa -->
-                            <td class="py-3.5 px-4 text-center">
-                                <span class="inline-block font-extrabold text-xs text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
-                                    {{ $item['total_siswa'] }} Siswa
-                                </span>
                             </td>
 
                             <!-- Progres Pengisian Nilai -->
@@ -416,7 +409,7 @@
                                     <div class="h-2 rounded-full transition-all duration-500 {{ $isLengkap ? 'bg-emerald-600' : ($isKosong ? 'bg-slate-200' : 'bg-amber-500') }}"
                                          style="width: {{ $persen }}%"></div>
                                 </div>
-                                <div class="flex items-center gap-1.5 mt-1.5 text-[10px] font-bold">
+                                <div class="flex items-center gap-1.5 mt-1.5 text-[10px] font-bold whitespace-nowrap">
                                     <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pFmt >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pFmt > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">FMT {{ $pFmt }}%</span>
                                     <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pSts >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pSts > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">STS {{ $pSts }}%</span>
                                     <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pSas >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pSas > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">SAS {{ $pSas }}%</span>
@@ -449,29 +442,26 @@
                                     </a>
                                 @endif
 
-                                <!-- Tombol Sekunder: Siswa -->
+                                <!-- Tombol Sekunder Ikon: Siswa & Rekap -->
                                 <a href="{{ route('kelas.show', $k->id) }}"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition"
-                                    title="Lihat Daftar Siswa Kelas">
-                                    <i class="fa-solid fa-users text-slate-400"></i>
-                                    <span>Siswa</span>
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition"
+                                    title="Daftar Siswa {{ $k->nama }}">
+                                    <i class="fa-solid fa-users"></i>
                                 </a>
 
-                                <!-- Tombol Sekunder: Rekap -->
                                 <a href="{{ route('rekap.kelas', $k->id) }}"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 transition"
-                                    title="Rekapitulasi Nilai Kelas">
-                                    <i class="fa-solid fa-chart-column text-blue-500"></i>
-                                    <span>Rekap</span>
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-semibold bg-white hover:bg-blue-50 text-blue-600 border border-blue-200 transition"
+                                    title="Rekapitulasi &amp; Leger {{ $k->nama }}">
+                                    <i class="fa-solid fa-chart-column"></i>
                                 </a>
 
-                                <!-- Dropdown Cetak Raport Sekelas (STS / SAS) -->
+                                <!-- Dropdown Cetak Raport Sekelas (STS / SAS / Word) -->
                                 <div class="inline-block relative" x-data="{ openCetak: false }">
                                     <button @click="openCetak = !openCetak" type="button"
-                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition shadow-xs"
-                                        title="Pilih Cetak / Pratinjau Raport STS atau SAS">
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition shadow-xs cursor-pointer"
+                                        title="Pilih Cetak / Unduh Raport STS, SAS, atau Word">
                                         <i class="fa-solid fa-print text-amber-400"></i>
-                                        <span>Cetak Rapor</span>
+                                        <span>Cetak</span>
                                         <i class="fa-solid fa-chevron-down ml-0.5 text-[9px] opacity-75"></i>
                                     </button>
                                     <div x-show="openCetak" @click.outside="openCetak = false"
@@ -497,21 +487,17 @@
                                         <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $k->id, 'periode' => 'sas']) }}" class="flex items-center px-3 py-1.5 text-rose-700 hover:bg-rose-50 font-semibold">
                                             <i class="fa-solid fa-file-pdf w-4 text-rose-600 mr-2"></i> Unduh PDF SAS
                                         </a>
+                                        <div class="border-t border-slate-100 my-1"></div>
+                                        <a href="{{ route('raport.download.kelas.docx', ['kelas' => $k->id, 'periode' => 'sts']) }}" class="flex items-center px-3 py-1.5 text-indigo-700 hover:bg-indigo-50 font-semibold">
+                                            <i class="fa-solid fa-file-word w-4 text-indigo-600 mr-2"></i> Unduh Word (.docx)
+                                        </a>
                                     </div>
                                 </div>
-
-                                <!-- Tombol Sekunder: Unduh Word -->
-                                <a href="{{ route('raport.download.kelas.docx', ['kelas' => $k->id, 'periode' => 'sts']) }}"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 transition"
-                                    title="Unduh Raport Satu Kelas format Word (.docx)">
-                                    <i class="fa-solid fa-file-word text-indigo-500"></i>
-                                    <span>Word</span>
-                                </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-12 text-center text-slate-400">
+                            <td colspan="5" class="py-12 text-center text-slate-400">
                                 <i class="fa-solid fa-chalkboard text-4xl mb-3 block text-slate-300"></i>
                                 <p class="font-bold text-slate-700">Belum ada rombongan belajar terdaftar.</p>
                                 <p class="text-xs text-slate-400 mt-1">Silakan tambahkan data rombel di menu Kelas & Nilai.</p>

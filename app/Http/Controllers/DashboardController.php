@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kelas;
+use App\Models\Nilai;
+use App\Models\NilaiFormatifBulanan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Raport;
 use App\Models\Sekolah;
@@ -47,6 +49,7 @@ class DashboardController extends Controller
         $semesterAktif = strtolower($tahunAktif?->semester ?? 'ganjil');
 
         // Hitung kelengkapan menyeluruh tiap kelas (Formatif, STS, SAS)
+        $bulanSemester = $semesterAktif === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
         $rekapKelasOverview = [];
         foreach ($kelasList as $k) {
             $ksList = $k->kelasSiswa;
@@ -56,30 +59,80 @@ class DashboardController extends Controller
             $jumlahMapel = $mapelIds->count();
             $totalTarget = $jumlahSiswa * $jumlahMapel;
 
-            $raporRows = $totalTarget > 0
-                ? NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
+            $fmtPairs = [];
+            $stsPairs = [];
+            $sasPairs = [];
+
+            if ($totalTarget > 0) {
+                $raporRows = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
                     ->whereIn('mapel_id', $mapelIds)
                     ->where('tahun', $tahunMulai)
                     ->where('semester', $semesterAktif)
-                    ->get(['kelas_siswa_id', 'mapel_id', 'rata_formatif', 'nilai_uts', 'nilai_uas'])
-                : collect();
+                    ->get(['kelas_siswa_id', 'mapel_id', 'rata_formatif', 'nilai_uts', 'nilai_uas']);
 
-            $filledFmt = $raporRows->whereNotNull('rata_formatif')->count();
-            $filledSts = $raporRows->whereNotNull('nilai_uts')->count();
-            $filledSas = $raporRows->whereNotNull('nilai_uas')->count();
+                foreach ($raporRows as $r) {
+                    $pairKey = $r->kelas_siswa_id.'_'.$r->mapel_id;
+                    if ($r->rata_formatif !== null) {
+                        $fmtPairs[$pairKey] = true;
+                    }
+                    if ($r->nilai_uts !== null) {
+                        $stsPairs[$pairKey] = true;
+                    }
+                    if ($r->nilai_uas !== null) {
+                        $sasPairs[$pairKey] = true;
+                    }
+                }
 
-            $persenFmt = $totalTarget > 0 ? min(100, (int) round(($filledFmt / $totalTarget) * 100)) : 0;
-            $persenSts = $totalTarget > 0 ? min(100, (int) round(($filledSts / $totalTarget) * 100)) : 0;
-            $persenSas = $totalTarget > 0 ? min(100, (int) round(($filledSas / $totalTarget) * 100)) : 0;
+                // Gabungkan juga dari tabel legacy `nilai` (STS/SAS) jika belum tersinkron ke nilai_rapor_mapel
+                $nilaiLegacyRows = Nilai::whereIn('kelas_siswa_id', $ksIds)
+                    ->whereIn('mapel_id', $mapelIds)
+                    ->whereIn('periode', ['sts', 'sas'])
+                    ->whereNotNull('sumatif')
+                    ->get(['kelas_siswa_id', 'mapel_id', 'periode']);
+
+                foreach ($nilaiLegacyRows as $nl) {
+                    $pairKey = $nl->kelas_siswa_id.'_'.$nl->mapel_id;
+                    if ($nl->periode === 'sts') {
+                        $stsPairs[$pairKey] = true;
+                    } elseif ($nl->periode === 'sas') {
+                        $sasPairs[$pairKey] = true;
+                    }
+                }
+
+                // Gabungkan juga dari `nilai_formatif_bulanan`
+                $fmtBulananRows = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $ksIds)
+                    ->whereIn('mapel_id', $mapelIds)
+                    ->where('tahun', $tahunMulai)
+                    ->whereIn('bulan', $bulanSemester)
+                    ->where(function ($q) {
+                        $q->whereNotNull('nilai')->orWhereNotNull('nilai_praktik');
+                    })
+                    ->get(['kelas_siswa_id', 'mapel_id']);
+
+                foreach ($fmtBulananRows as $fb) {
+                    $fmtPairs[$fb->kelas_siswa_id.'_'.$fb->mapel_id] = true;
+                }
+            }
+
+            $persenFmt = $totalTarget > 0 ? min(100, (int) round((count($fmtPairs) / $totalTarget) * 100)) : 0;
+            $persenSts = $totalTarget > 0 ? min(100, (int) round((count($stsPairs) / $totalTarget) * 100)) : 0;
+            $persenSas = $totalTarget > 0 ? min(100, (int) round((count($sasPairs) / $totalTarget) * 100)) : 0;
             $persenTotal = (int) round(($persenFmt + $persenSts + $persenSas) / 3);
 
             $siswaLengkapSemua = 0;
-            if ($jumlahMapel > 0 && $raporRows->isNotEmpty()) {
-                $siswaLengkapSemua = $raporRows
-                    ->filter(fn ($r): bool => $r->rata_formatif !== null && $r->nilai_uts !== null && $r->nilai_uas !== null)
-                    ->groupBy('kelas_siswa_id')
-                    ->filter(fn ($rows): bool => $rows->count() >= $jumlahMapel)
-                    ->count();
+            if ($jumlahMapel > 0) {
+                foreach ($ksIds as $ksId) {
+                    $completeMapelCount = 0;
+                    foreach ($mapelIds as $mId) {
+                        $pk = $ksId.'_'.$mId;
+                        if (isset($fmtPairs[$pk], $stsPairs[$pk], $sasPairs[$pk])) {
+                            $completeMapelCount++;
+                        }
+                    }
+                    if ($completeMapelCount >= $jumlahMapel) {
+                        $siswaLengkapSemua++;
+                    }
+                }
             }
 
             $rekap = $hitungService->hitungRekapKelas($ksList, 'sts');
