@@ -94,11 +94,13 @@
                 <!-- Waktu Ujian -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Waktu Ujian</label>
-                    <input type="text" name="waktu" list="waktu-presets" value="{{ $waktu }}" placeholder="Contoh: 07.30 - 09.00 WIB" class="w-full text-xs rounded-xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
+                    <input type="text" id="input_waktu" name="waktu" list="waktu-presets" value="{{ $waktu }}" placeholder="Contoh: 07.00 - 09.00 WIB" class="w-full text-xs rounded-xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
                     <datalist id="waktu-presets">
-                        <option value="07.30 - 09.00 WIB">Jam Ke-1 (07.30 - 09.00 WIB)</option>
-                        <option value="09.30 - 11.00 WIB">Jam Ke-2 (09.30 - 11.00 WIB)</option>
-                        <option value="07.30 - 08.30 WIB">Jam Ke-1 Singkat (07.30 - 08.30 WIB)</option>
+                        <option value="07.00 - 09.00 WIB">Jam Ke-1 (120 Menit)</option>
+                        <option value="09.30 - 11.00 WIB">Jam Ke-2 (90 Menit)</option>
+                        <option value="07.00 - 08.45 WIB">Jam Ke-1 Kls 1-2 MTK (07.00 - 08.45)</option>
+                        <option value="09.00 - 10.30 WIB">Jam Ke-2 Khusus (90 Menit)</option>
+                        <option value="07.00 - 08.30 WIB">Jam Ke-1 Singkat (90 Menit)</option>
                     </datalist>
                 </div>
 
@@ -122,12 +124,9 @@
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Guru Pengawas</label>
                     <select name="pengawas" id="select_pengawas" class="w-full text-xs rounded-xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
                         <option value="">Otomatis (Sesuai Mapel)</option>
-                        <option value="{{ $kelas->nama_wali }}" {{ $pengawas === $kelas->nama_wali ? 'selected' : '' }}>
-                            Wali Kelas: {{ $kelas->nama_wali }}
-                        </option>
-                        @foreach($kelas->guruPengampu as $gp)
-                            <option value="{{ $gp->nama }}" {{ $pengawas === $gp->nama ? 'selected' : '' }}>
-                                {{ $gp->mapel ? $gp->mapel->nama : 'Guru Mapel' }}: {{ $gp->nama }}
+                        @foreach($semuaGuru ?? [] as $guruItem)
+                            <option value="{{ $guruItem['nama'] }}" {{ $pengawas === $guruItem['nama'] ? 'selected' : '' }}>
+                                {{ $guruItem['label'] }}
                             </option>
                         @endforeach
                     </select>
@@ -440,6 +439,50 @@
         @endforeach
     };
 
+    const tingkatKelas = {{ (int) ($kelas->tingkat ?? 1) }};
+    const periodeUjian = "{{ $periode }}";
+
+    // Jadwal SAS Ganjil TP 2025/2026 Kecamatan Sempu (per Kelompok Tingkat Kelas)
+    const jadwalUjianMap = (() => {
+        if (tingkatKelas <= 2) {
+            return {
+                'pendidikan pancasila': { tanggal: 'Senin, 7 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'pendidikan agama dan budi pekerti': { tanggal: 'Senin, 7 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'bahasa indonesia': { tanggal: 'Selasa, 8 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'bahasa jawa': { tanggal: 'Selasa, 8 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'matematika': { tanggal: 'Rabu, 9 Desember 2026', waktu: '07.00 - 08.45 WIB' },
+                'seni dan budaya': { tanggal: 'Rabu, 9 Desember 2026', waktu: '09.00 - 10.30 WIB' },
+                'pendidikan jasmani, olahraga, dan kesehatan (pjok)': { tanggal: 'Kamis, 10 Desember 2026', waktu: '07.00 - 08.30 WIB' },
+                'bahasa inggris': { tanggal: 'Kamis, 10 Desember 2026', waktu: '09.00 - 10.30 WIB' },
+            };
+        }
+        if (tingkatKelas === 3) {
+            return {
+                'pendidikan pancasila': { tanggal: 'Senin, 7 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'pendidikan agama dan budi pekerti': { tanggal: 'Senin, 7 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'bahasa indonesia': { tanggal: 'Selasa, 8 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'bahasa jawa': { tanggal: 'Selasa, 8 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'matematika': { tanggal: 'Rabu, 9 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'seni dan budaya': { tanggal: 'Rabu, 9 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'ilmu pengetahuan alam dan sosial (ipas)': { tanggal: 'Kamis, 10 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+                'pendidikan jasmani, olahraga, dan kesehatan (pjok)': { tanggal: 'Kamis, 10 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+                'bahasa inggris': { tanggal: 'Jumat, 11 Desember 2026', waktu: '07.00 - 08.30 WIB' },
+            };
+        }
+        return {
+            'pendidikan pancasila': { tanggal: 'Senin, 7 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+            'pendidikan agama dan budi pekerti': { tanggal: 'Senin, 7 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+            'bahasa indonesia': { tanggal: 'Selasa, 8 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+            'bahasa jawa': { tanggal: 'Selasa, 8 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+            'matematika': { tanggal: 'Rabu, 9 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+            'seni dan budaya': { tanggal: 'Rabu, 9 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+            'ilmu pengetahuan alam dan sosial (ipas)': { tanggal: 'Kamis, 10 Desember 2026', waktu: '07.00 - 09.00 WIB' },
+            'bahasa using': { tanggal: 'Kamis, 10 Desember 2026', waktu: '09.30 - 11.00 WIB' },
+            'pendidikan jasmani, olahraga, dan kesehatan (pjok)': { tanggal: 'Jumat, 11 Desember 2026', waktu: '07.00 - 08.30 WIB' },
+            'bahasa inggris': { tanggal: 'Jumat, 11 Desember 2026', waktu: '09.00 - 10.30 WIB' },
+        };
+    })();
+
     document.getElementById('select_mapel')?.addEventListener('change', function() {
         if (this.value === '__custom__') {
             const custom = prompt('Masukkan nama Mata Pelajaran:');
@@ -451,10 +494,29 @@
             } else {
                 this.value = '';
             }
-        } else if (this.value && mapelPengawasMap[this.value.toLowerCase().trim()]) {
+            return;
+        }
+
+        const key = this.value ? this.value.toLowerCase().trim() : '';
+
+        if (key && mapelPengawasMap[key]) {
             const selectPengawas = document.getElementById('select_pengawas');
             if (selectPengawas) {
-                selectPengawas.value = mapelPengawasMap[this.value.toLowerCase().trim()];
+                selectPengawas.value = mapelPengawasMap[key];
+            }
+        }
+
+        if (key && jadwalUjianMap[key]) {
+            const jadwal = jadwalUjianMap[key];
+            const inputWaktu = document.getElementById('input_waktu');
+            if (inputWaktu) {
+                inputWaktu.value = jadwal.waktu;
+            }
+            if (periodeUjian === 'sas') {
+                const inputTanggal = document.getElementById('input_tanggal');
+                if (inputTanggal) {
+                    inputTanggal.value = jadwal.tanggal;
+                }
             }
         }
     });

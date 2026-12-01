@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kelas;
+use App\Models\KelasGuru;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Models\User;
@@ -279,6 +280,7 @@ class KelasController extends Controller
         $sekolah = Sekolah::first() ?? $kelas->sekolah;
         $mapelList = $kelas->mataPelajaran();
         $pengawasInfo = $this->resolvePengawas($kelas, $mapel, $pengawas);
+        $semuaGuru = $this->getDaftarSemuaGuru($kelas);
 
         return view('kelas.daftar_hadir', compact(
             'kelas',
@@ -291,7 +293,8 @@ class KelasController extends Controller
             'waktu',
             'pengawas',
             'pengawasInfo',
-            'mapelList'
+            'mapelList',
+            'semuaGuru'
         ));
     }
 
@@ -362,12 +365,35 @@ class KelasController extends Controller
                     ];
                 }
             }
-            // Cek apakah wali
+            // Cek apakah wali kelas ini
             if ($pengawasQuery === $kelas->nama_wali) {
                 return [
                     'nama' => $kelas->nama_wali,
                     'nip' => $kelas->nip_wali,
                     'jabatan' => 'Wali Kelas / Pengawas',
+                ];
+            }
+
+            // Cek di seluruh guru pengampu & wali kelas sekolah (untuk pengawas silang)
+            $guruLain = KelasGuru::where('nama', $pengawasQuery)
+                ->orderByRaw("CASE WHEN nip IS NOT NULL AND nip != '' AND nip != '-' THEN 0 ELSE 1 END")
+                ->first();
+            if ($guruLain) {
+                return [
+                    'nama' => $guruLain->nama,
+                    'nip' => $guruLain->nip ?: '-',
+                    'jabatan' => 'Guru Pengawas',
+                ];
+            }
+
+            $waliLain = Kelas::where('wali_nama', $pengawasQuery)
+                ->orWhereHas('wali', fn ($q) => $q->where('name', $pengawasQuery))
+                ->first();
+            if ($waliLain) {
+                return [
+                    'nama' => $waliLain->nama_wali,
+                    'nip' => $waliLain->nip_wali,
+                    'jabatan' => 'Guru Pengawas',
                 ];
             }
 
@@ -388,5 +414,68 @@ class KelasController extends Controller
             'nip' => $kelas->nip_wali,
             'jabatan' => 'Wali Kelas / Pengawas',
         ];
+    }
+
+    /**
+     * Kumpulkan daftar seluruh nama guru & wali kelas di sekolah untuk pilihan pengawas ujian.
+     *
+     * @return array<int, array{nama: string, label: string}>
+     */
+    protected function getDaftarSemuaGuru(Kelas $kelas): array
+    {
+        $daftar = [];
+        $seen = [];
+
+        $addGuru = function (?string $nama, string $label) use (&$daftar, &$seen): void {
+            $trimmed = trim((string) $nama);
+            if ($trimmed === '' || $trimmed === '-') {
+                return;
+            }
+            $key = strtolower($trimmed);
+            if (isset($seen[$key])) {
+                return;
+            }
+            $seen[$key] = true;
+            $daftar[] = [
+                'nama' => $trimmed,
+                'label' => $label,
+            ];
+        };
+
+        // 1. Wali kelas & guru pengampu kelas aktif terlebih dahulu
+        $addGuru($kelas->nama_wali, 'Wali '.$kelas->nama.': '.$kelas->nama_wali);
+        foreach ($kelas->guruPengampu as $gp) {
+            $mapelLabel = $gp->mapel ? $gp->mapel->nama : 'Guru Mapel';
+            $addGuru($gp->nama, $mapelLabel.': '.$gp->nama);
+        }
+
+        // 2. Seluruh wali kelas lainnya di tahun ajaran yang sama
+        $semuaKelas = Kelas::with('wali')
+            ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->get()
+            ->sortBy(fn (Kelas $k): int => $k->tingkat ?? 999);
+        foreach ($semuaKelas as $k) {
+            $addGuru($k->nama_wali, 'Wali '.$k->nama.': '.$k->nama_wali);
+        }
+
+        // 3. Seluruh guru pengampu mapel lainnya
+        $semuaGuruMapel = KelasGuru::with('mapel')
+            ->orderByRaw("CASE WHEN nip IS NOT NULL AND nip != '' AND nip != '-' THEN 0 ELSE 1 END")
+            ->orderBy('nama')
+            ->get();
+        foreach ($semuaGuruMapel as $gm) {
+            $mapelLabel = $gm->mapel ? $gm->mapel->nama : 'Guru Mapel';
+            $addGuru($gm->nama, $mapelLabel.': '.$gm->nama);
+        }
+
+        // 4. Akun guru / wali lainnya di tabel users
+        $usersGuru = User::whereIn('role', ['wali', 'guru'])
+            ->orderBy('name')
+            ->get();
+        foreach ($usersGuru as $u) {
+            $addGuru($u->name, 'Guru: '.$u->name);
+        }
+
+        return $daftar;
     }
 }

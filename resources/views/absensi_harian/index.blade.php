@@ -138,7 +138,7 @@
                 </span>
             @endif
 
-            <div class="ml-auto flex items-center gap-2">
+            <div class="ml-auto flex flex-wrap items-center gap-2">
                 <!-- Cetak Harian -->
                 <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $kelas->id, 'tanggal' => $tanggal, 'mode' => 'harian', 'tipe' => $tipe]) }}"
                     target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-2xs">
@@ -151,6 +151,13 @@
                     target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 hover:bg-slate-50 text-blue-700 transition flex items-center gap-1.5 shadow-2xs">
                     <i class="fa-solid fa-calendar-days text-blue-600"></i>
                     <span>Cetak Rekap Bulan (F4)</span>
+                </a>
+
+                <!-- Absensi Ujian STS / SAS -->
+                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                    target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-800 transition flex items-center gap-1.5 shadow-2xs">
+                    <i class="fa-solid fa-clipboard-user text-indigo-600"></i>
+                    <span>Absen Ujian</span>
                 </a>
             </div>
         </div>
