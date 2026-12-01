@@ -50,6 +50,15 @@
                     <i class="fa-solid fa-user-graduate text-slate-300"></i>
                     <span>Data Siswa</span>
                 </a>
+            @elseif(auth()->user()->isKepsek())
+                <a href="{{ route('kelas.index') }}" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-950/40 transition-all duration-200">
+                    <i class="fa-solid fa-school"></i>
+                    <span>Semua Kelas</span>
+                </a>
+                <a href="{{ route('siswa.index') }}" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/20 font-bold text-xs rounded-xl transition-all duration-200 backdrop-blur-sm">
+                    <i class="fa-solid fa-user-graduate text-slate-300"></i>
+                    <span>Data Siswa</span>
+                </a>
             @else
                 <a href="{{ route('kelas.index') }}" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-950/40 transition-all duration-200">
                     <i class="fa-solid fa-chalkboard-user"></i>

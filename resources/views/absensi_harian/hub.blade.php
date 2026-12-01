@@ -168,8 +168,14 @@
         </div>
 
         <div class="text-[11px] text-slate-500 flex items-center gap-3">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Tombol Aktif = Berwenang Mengisi</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span> <i class="fa-solid fa-lock text-[10px] text-slate-400"></i> Terkunci = Pengampu Lain</span>
+            @if($user->isKepsek())
+                <span class="flex items-center gap-1.5 text-indigo-700 font-semibold">
+                    <i class="fa-solid fa-eye text-indigo-500"></i> Klik tombol <strong>Wali / Agama / PJOK</strong> pada tiap kelas untuk memantau &amp; mencetak presensi (Mode Pantau)
+                </span>
+            @else
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Tombol Aktif = Berwenang Mengisi</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span> <i class="fa-solid fa-lock text-[10px] text-slate-400"></i> Terkunci = Pengampu Lain</span>
+            @endif
         </div>
     </div>
 
@@ -211,7 +217,7 @@
                                 </div>
                                 <div>
                                     <h3 class="font-black text-slate-900 text-sm flex items-center gap-1.5">
-                                        <span>Kelas {{ $k->nama }}</span>
+                                        <span>{{ str_starts_with(strtolower($k->nama), 'kelas') ? $k->nama : 'Kelas ' . $k->nama }}</span>
                                         @if($isWaliUser)
                                             <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                                                 Kelas Anda
@@ -297,7 +303,7 @@
                         </div>
                     </div>
 
-                    <!-- Action Buttons: 3 Pintu Masuk Dibatasi Sesuai Penugasan -->
+                    <!-- Action Buttons: 3 Pintu Masuk Dibatasi Sesuai Penugasan (Kepsek = Mode Pantau) -->
                     <div class="p-4 pt-0 space-y-2">
                         <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
                             {{-- Tombol Wali --}}
@@ -306,6 +312,13 @@
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] transition shadow-xs text-center"
                                    title="Input Presensi Wali Kelas {{ $k->nama }}">
                                     <i class="fa-solid fa-chalkboard-user text-xs mb-0.5"></i>
+                                    <span>Wali</span>
+                                </a>
+                            @elseif($user->isKepsek())
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition text-center"
+                                   title="Pantau Presensi Wali {{ $k->nama }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-amber-600"></i>
                                     <span>Wali</span>
                                 </a>
                             @else
@@ -321,14 +334,21 @@
                             @if($canAgama)
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition shadow-xs text-center"
-                                   title="Input Presensi Agama Kelas {{ $k->nama }}">
+                                   title="Input Presensi Agama {{ $k->nama }}">
                                     <i class="fa-solid fa-book-quran text-xs mb-0.5"></i>
+                                    <span>Agama</span>
+                                </a>
+                            @elseif($user->isKepsek())
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] transition text-center"
+                                   title="Pantau Presensi Agama {{ $k->nama }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-emerald-600"></i>
                                     <span>Agama</span>
                                 </a>
                             @else
                                 <button type="button" disabled
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-400 font-semibold text-[11px] border border-slate-200/80 cursor-not-allowed text-center opacity-60"
-                                   title="Terkunci: Hanya untuk Guru Pengampu Agama di Kelas {{ $k->nama }}">
+                                   title="Terkunci: Hanya untuk Guru Pengampu Agama di {{ $k->nama }}">
                                     <i class="fa-solid fa-lock text-[10px] mb-0.5 text-slate-400"></i>
                                     <span>Agama</span>
                                 </button>
@@ -338,14 +358,21 @@
                             @if($canPjok)
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] transition shadow-xs text-center"
-                                   title="Input Presensi PJOK Kelas {{ $k->nama }}">
+                                   title="Input Presensi PJOK {{ $k->nama }}">
                                     <i class="fa-solid fa-person-running text-xs mb-0.5"></i>
+                                    <span>PJOK</span>
+                                </a>
+                            @elseif($user->isKepsek())
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition text-center"
+                                   title="Pantau Presensi PJOK {{ $k->nama }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-sky-600"></i>
                                     <span>PJOK</span>
                                 </a>
                             @else
                                 <button type="button" disabled
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-400 font-semibold text-[11px] border border-slate-200/80 cursor-not-allowed text-center opacity-60"
-                                   title="Terkunci: Hanya untuk Guru Pengampu PJOK di Kelas {{ $k->nama }}">
+                                   title="Terkunci: Hanya untuk Guru Pengampu PJOK di {{ $k->nama }}">
                                     <i class="fa-solid fa-lock text-[10px] mb-0.5 text-slate-400"></i>
                                     <span>PJOK</span>
                                 </button>
