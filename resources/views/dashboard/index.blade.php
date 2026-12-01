@@ -25,6 +25,12 @@
                     <i class="fa-solid fa-school text-[9px] text-amber-300"></i>
                     <span>Kurikulum Merdeka</span>
                 </span>
+                @if($user->isKepsek())
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 backdrop-blur-sm">
+                        <i class="fa-solid fa-user-tie text-[9px] text-indigo-300"></i>
+                        <span>Mode Monitoring Kepala Sekolah</span>
+                    </span>
+                @endif
             </div>
             <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
                 <span>Selamat Datang, {{ $user->name }}</span>
@@ -128,8 +134,12 @@
                 <i class="fa-solid fa-pen-to-square"></i>
             </div>
             <div class="min-w-0">
-                <p class="font-bold text-xs sm:text-sm text-slate-800 group-hover:text-emerald-800 truncate">Input Nilai</p>
-                <p class="text-[11px] text-slate-400 truncate">Formatif, STS, SAS &amp; Rapor</p>
+                <p class="font-bold text-xs sm:text-sm text-slate-800 group-hover:text-emerald-800 truncate">
+                    {{ $user->isKepsek() ? 'Pantau Nilai' : 'Input Nilai' }}
+                </p>
+                <p class="text-[11px] text-slate-400 truncate">
+                    {{ $user->isKepsek() ? 'Mode pantau (Read-Only)' : 'Formatif, STS, SAS & Rapor' }}
+                </p>
             </div>
         </a>
 

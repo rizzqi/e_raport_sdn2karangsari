@@ -283,7 +283,12 @@
                         <div class="text-left">
                             <span class="block text-xs font-bold leading-none text-white truncate max-w-[130px] group-hover:text-emerald-200 transition">{{ auth()->user()->name }}</span>
                             <span class="inline-block text-[9px] uppercase font-extrabold tracking-wider text-emerald-300 mt-0.5">
-                                {{ auth()->user()->role === 'admin' ? 'Administrator' : 'Wali Kelas' }}
+                                {{ match (auth()->user()->role) {
+                                    'admin' => 'Administrator',
+                                    'kepsek' => 'Kepala Sekolah',
+                                    'guru' => 'Guru Mapel',
+                                    default => 'Wali Kelas',
+                                } }}
                             </span>
                         </div>
                     </a>
@@ -323,7 +328,12 @@
                     <div class="min-w-0">
                         <span class="block text-xs font-bold text-white truncate">{{ auth()->user()->name }}</span>
                         <span class="inline-block text-[9px] uppercase font-extrabold tracking-wider text-emerald-300 mt-0.5">
-                            {{ auth()->user()->role === 'admin' ? 'Administrator' : 'Wali Kelas' }} &bull; Ubah Profil
+                            {{ match (auth()->user()->role) {
+                                'admin' => 'Administrator',
+                                'kepsek' => 'Kepala Sekolah',
+                                'guru' => 'Guru Mapel',
+                                default => 'Wali Kelas',
+                            } }} &bull; Ubah Profil
                         </span>
                     </div>
                 </a>

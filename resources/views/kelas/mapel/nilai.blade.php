@@ -333,6 +333,20 @@
         </div>
     </div>
 
+    @if(auth()->user()->isKepsek())
+        <div class="px-4 py-3 rounded-2xl bg-indigo-50 border border-indigo-200/80 text-indigo-900 text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-eye text-xs"></i>
+                </span>
+                <div>
+                    <span class="font-bold">Mode Pantau Kepala Sekolah (Read-Only)</span>
+                    <span class="text-indigo-700 block sm:inline sm:ml-1.5">&mdash; Anda dapat memantau seluruh kelas, mata pelajaran, progres guru, dan mencetak laporan tanpa mengubah data nilai.</span>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <!-- 2. TAB NAVIGASI UTAMA (MATA PELAJARAN + TAB PEMBIASAAN) -->
     <div class="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-2 overflow-x-auto scrollbar-thin">
         <div class="flex items-center gap-1.5 min-w-max">
@@ -1968,6 +1982,19 @@
             focusedInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             focusedInput.select();
         }
+
+        @if(auth()->user()->isKepsek())
+        // Mode Pantau Kepala Sekolah (Read-Only): kunci seluruh input & tombol simpan pada form nilai
+        document.querySelectorAll('form input:not([type="hidden"]), form select, form textarea').forEach(el => {
+            if (el.closest('.dropdown')) return;
+            el.setAttribute('disabled', 'disabled');
+            el.classList.add('cursor-not-allowed', 'bg-slate-50/80');
+        });
+        document.querySelectorAll('form button[type="submit"], [onclick*="modalKosongkan"], [onclick*="modalTambahKolom"]').forEach(btn => {
+            if (btn.closest('.dropdown')) return;
+            btn.classList.add('hidden');
+        });
+        @endif
     });
 </script>
 @endsection

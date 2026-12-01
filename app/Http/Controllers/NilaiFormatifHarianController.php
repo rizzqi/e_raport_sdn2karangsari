@@ -22,11 +22,18 @@ class NilaiFormatifHarianController extends Controller
     /**
      * Authorize akses kelas
      */
-    protected function authorizeAkses(Kelas $kelas): void
+    protected function authorizeAkses(Kelas $kelas, bool $allowKepsekReadOnly = true): void
     {
         $user = auth()->user();
         if (! $user) {
             abort(401);
+        }
+
+        if ($user->isKepsek()) {
+            if ($allowKepsekReadOnly) {
+                return;
+            }
+            abort(403, 'Akun Kepala Sekolah hanya memiliki akses pantau (Read-Only).');
         }
 
         if ($user->isAdmin() || ($user->isWali() && $kelas->wali_id === $user->id) || $user->isGuru()) {
@@ -169,7 +176,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function tambahPenilaian(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate(
             array_merge($this->penilaianFieldRules(), [
@@ -277,7 +284,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function updatePenilaian(Kelas $kelas, MataPelajaran $mapel, PenilaianFormatifHarian $penilaian, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         if ($penilaian->kelas_id !== $kelas->id || $penilaian->mapel_id !== $mapel->id) {
             abort(404);
@@ -412,7 +419,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function hapusPenilaian(Kelas $kelas, MataPelajaran $mapel, PenilaianFormatifHarian $penilaian): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         if ($penilaian->kelas_id !== $kelas->id || $penilaian->mapel_id !== $mapel->id) {
             abort(404);
@@ -440,7 +447,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function simpan(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $bulan = (int) $request->input('bulan', now()->month);
@@ -502,7 +509,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function kosongkan(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'tahun' => ['required', 'integer', 'min:2020'],
@@ -566,7 +573,7 @@ class NilaiFormatifHarianController extends Controller
      */
     public function autosave(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         if ($request->has('nilai')) {
             $raw = $request->input('nilai');

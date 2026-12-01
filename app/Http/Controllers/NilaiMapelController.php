@@ -592,7 +592,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanTerpadu(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -736,7 +736,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanCatatanAjax(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],
@@ -795,7 +795,7 @@ class NilaiMapelController extends Controller
      */
     public function autosaveKomponen(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         if ($request->has('nilai')) {
             $raw = $request->input('nilai');
@@ -912,7 +912,7 @@ class NilaiMapelController extends Controller
      */
     public function autosavePembiasaan(Kelas $kelas, Request $request): JsonResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],
@@ -990,7 +990,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanEkstrakurikuler(Request $request, Kelas $kelas): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'periode' => ['required', 'in:sts,sas'],
@@ -1059,7 +1059,7 @@ class NilaiMapelController extends Controller
         Kelas $kelas,
         HitungNilaiService $hitungNilaiService
     ): JsonResponse {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],
@@ -1127,7 +1127,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanFormatif(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -1268,7 +1268,7 @@ class NilaiMapelController extends Controller
      */
     public function kosongkanFormatif(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
             'tahun' => ['required', 'integer', 'min:2020'],
@@ -1353,7 +1353,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanUts(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -1377,7 +1377,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanUas(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -1491,7 +1491,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanRapor(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -1540,7 +1540,7 @@ class NilaiMapelController extends Controller
      */
     public function simpanRaporSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -1710,7 +1710,7 @@ class NilaiMapelController extends Controller
      */
     public function kunciNilai(Kelas $kelas, MataPelajaran $mapel, Request $request): RedirectResponse
     {
-        $this->authorizeAkses($kelas);
+        $this->authorizeAkses($kelas, false);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -2557,11 +2557,19 @@ class NilaiMapelController extends Controller
     /**
      * Otorisasi Hak Akses.
      */
-    protected function authorizeAkses(Kelas $kelas): void
+    protected function authorizeAkses(Kelas $kelas, bool $allowKepsekReadOnly = true): void
     {
         $user = auth()->user();
         if (! $user) {
             abort(401);
+        }
+
+        // Kepala Sekolah hanya diizinkan pada akses baca/pantau & cetak (Read-Only)
+        if ($user->isKepsek()) {
+            if ($allowKepsekReadOnly) {
+                return;
+            }
+            abort(403, 'Akun Kepala Sekolah hanya memiliki akses pantau (Read-Only).');
         }
 
         // Admin, Wali Kelas dari kelas ini, atau Guru di sekolah ini

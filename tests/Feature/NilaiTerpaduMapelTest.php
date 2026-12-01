@@ -957,4 +957,39 @@ class NilaiTerpaduMapelTest extends TestCase
         $progressSts = $responseSts->viewData('progressMapel');
         $this->assertGreaterThanOrEqual(1, $progressSts[$mapel->id] ?? 0);
     }
+
+    public function test_kepsek_memiliki_akses_pantau_read_only_dan_dilarang_mengubah_nilai(): void
+    {
+        $kepsek = User::factory()->create([
+            'name' => 'Kepala Sekolah Test',
+            'role' => 'kepsek',
+        ]);
+        $kelas = Kelas::first();
+        $mapel = MataPelajaran::first();
+        $ks = $kelas->kelasSiswa()->first();
+
+        // Kepsek bisa membuka dashboard dan halaman pantau nilai
+        $this->actingAs($kepsek)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Mode Monitoring Kepala Sekolah');
+
+        $this->actingAs($kepsek)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]))
+            ->assertOk()
+            ->assertSee('Mode Pantau Kepala Sekolah (Read-Only)');
+
+        // Kepsek dilarang menyimpan/mengubah nilai (403)
+        $this->actingAs($kepsek)->postJson(route('kelas.mapel.nilai.autosave-komponen', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'mode' => 'sts',
+            'kelas_siswa_id' => $ks->id,
+            'tahun' => $kelas->tahunAjaran->tahun_mulai ?? 2026,
+            'semester' => $kelas->tahunAjaran->semester ?? 'ganjil',
+            'nilai' => 90,
+        ])->assertStatus(403);
+    }
 }
