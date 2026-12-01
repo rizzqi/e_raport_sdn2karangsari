@@ -207,8 +207,11 @@
                 @php
                     $k = $item['kelas'];
                     $persen = (float) $item['persen_selesai'];
-                    $isLengkap = ($persen >= 100);
-                    $isKosong = ($persen <= 0);
+                    $pFmt = (int) ($item['persen_formatif'] ?? 0);
+                    $pSts = (int) ($item['persen_sts'] ?? 0);
+                    $pSas = (int) ($item['persen_sas'] ?? 0);
+                    $isLengkap = ($pFmt >= 100 && $pSts >= 100 && $pSas >= 100);
+                    $isKosong = ($pFmt <= 0 && $pSts <= 0 && $pSas <= 0);
                 @endphp
                 <div class="p-4 space-y-3">
                     <div class="flex items-start justify-between gap-2">
@@ -237,8 +240,8 @@
                         </div>
                     </div>
 
-                    <!-- Progres Pengisian Nilai STS -->
-                    <div class="space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <!-- Progres Pengisian Nilai (Formatif, STS, SAS) -->
+                    <div class="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                         <div class="flex items-center justify-between text-xs">
                             <div class="flex items-center gap-1.5">
                                 @if($isLengkap)
@@ -251,18 +254,23 @@
                                     </span>
                                 @else
                                     <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">
-                                        <i class="fa-solid fa-pen-clip text-[9px]"></i> Sedang Berjalan
+                                        <i class="fa-solid fa-pen-clip text-[9px]"></i> Sebagian
                                     </span>
                                 @endif
-                                <span class="text-[10px] text-slate-500 font-medium">{{ $item['siswa_selesai'] }}/{{ $item['total_siswa'] }} selesai</span>
+                                <span class="text-[10px] text-slate-500 font-medium">{{ $item['siswa_selesai'] }}/{{ $item['total_siswa'] }} tuntas</span>
                             </div>
                             <span class="font-black text-xs {{ $isLengkap ? 'text-emerald-700' : ($isKosong ? 'text-slate-400' : 'text-amber-700') }}">
                                 {{ $persen }}%
                             </span>
                         </div>
                         <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                            <div class="h-1.5 rounded-full transition-all duration-500 {{ $isLengkap ? 'bg-emerald-600' : ($isKosong ? 'bg-slate-300' : 'bg-emerald-500') }}"
+                            <div class="h-1.5 rounded-full transition-all duration-500 {{ $isLengkap ? 'bg-emerald-600' : ($isKosong ? 'bg-slate-300' : 'bg-amber-500') }}"
                                  style="width: {{ $persen }}%"></div>
+                        </div>
+                        <div class="flex items-center gap-1.5 pt-0.5 text-[10px] font-bold">
+                            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 {{ $pFmt >= 100 ? 'text-emerald-700' : ($pFmt > 0 ? 'text-amber-700' : 'text-slate-400') }}">FMT {{ $pFmt }}%</span>
+                            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 {{ $pSts >= 100 ? 'text-emerald-700' : ($pSts > 0 ? 'text-amber-700' : 'text-slate-400') }}">STS {{ $pSts }}%</span>
+                            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 {{ $pSas >= 100 ? 'text-emerald-700' : ($pSas > 0 ? 'text-amber-700' : 'text-slate-400') }}">SAS {{ $pSas }}%</span>
                         </div>
                     </div>
 
@@ -273,6 +281,12 @@
                                class="flex-1 min-w-[120px] py-2 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center justify-center gap-1.5 transition">
                                 <i class="fa-solid fa-pen-to-square"></i>
                                 <span>Input Nilai</span>
+                            </a>
+                        @elseif(auth()->user()->isKepsek())
+                            <a href="{{ route('kelas.input-nilai', $k->id) }}"
+                               class="flex-1 min-w-[120px] py-2 px-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-eye"></i>
+                                <span>Pantau Nilai</span>
                             </a>
                         @endif
 
@@ -319,7 +333,7 @@
                         <th class="py-3 px-4 w-48">Rombel & Fase</th>
                         <th class="py-3 px-4 min-w-[180px]">Wali Kelas</th>
                         <th class="py-3 px-4 text-center w-28">Jumlah Siswa</th>
-                        <th class="py-3 px-4 min-w-[220px]">Progres Nilai (STS)</th>
+                        <th class="py-3 px-4 min-w-[240px]">Progres Penilaian (FMT · STS · SAS)</th>
                         <th class="py-3 px-4 text-center w-28">Rata-rata</th>
                         <th class="py-3 px-4 text-right min-w-[280px]">Aksi Cepat</th>
                     </tr>
@@ -329,8 +343,11 @@
                         @php
                             $k = $item['kelas'];
                             $persen = (float) $item['persen_selesai'];
-                            $isLengkap = ($persen >= 100);
-                            $isKosong = ($persen <= 0);
+                            $pFmt = (int) ($item['persen_formatif'] ?? 0);
+                            $pSts = (int) ($item['persen_sts'] ?? 0);
+                            $pSas = (int) ($item['persen_sas'] ?? 0);
+                            $isLengkap = ($pFmt >= 100 && $pSts >= 100 && $pSas >= 100);
+                            $isKosong = ($pFmt <= 0 && $pSts <= 0 && $pSas <= 0);
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition duration-150">
                             <!-- Rombel & Fase -->
@@ -386,18 +403,23 @@
                                             </span>
                                         @else
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                                <i class="fa-solid fa-pen-clip text-[10px]"></i> Sedang Berjalan
+                                                <i class="fa-solid fa-pen-clip text-[10px]"></i> Sebagian
                                             </span>
                                         @endif
-                                        <span class="text-[11px] text-slate-500 font-medium">({{ $item['siswa_selesai'] }}/{{ $item['total_siswa'] }} selesai)</span>
+                                        <span class="text-[11px] text-slate-500 font-medium">({{ $item['siswa_selesai'] }}/{{ $item['total_siswa'] }} tuntas)</span>
                                     </div>
                                     <span class="font-black text-xs {{ $isLengkap ? 'text-emerald-700' : ($isKosong ? 'text-slate-400' : 'text-amber-700') }}">
                                         {{ $persen }}%
                                     </span>
                                 </div>
                                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/60">
-                                    <div class="h-2 rounded-full transition-all duration-500 {{ $isLengkap ? 'bg-emerald-600' : ($isKosong ? 'bg-slate-200' : 'bg-emerald-500') }}"
+                                    <div class="h-2 rounded-full transition-all duration-500 {{ $isLengkap ? 'bg-emerald-600' : ($isKosong ? 'bg-slate-200' : 'bg-amber-500') }}"
                                          style="width: {{ $persen }}%"></div>
+                                </div>
+                                <div class="flex items-center gap-1.5 mt-1.5 text-[10px] font-bold">
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pFmt >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pFmt > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">FMT {{ $pFmt }}%</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pSts >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pSts > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">STS {{ $pSts }}%</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 {{ $pSas >= 100 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : ($pSas > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-400') }}">SAS {{ $pSas }}%</span>
                                 </div>
                             </td>
 
@@ -417,6 +439,13 @@
                                         title="Buka Lembar Input Nilai & Rapor">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                         <span>Input Nilai</span>
+                                    </a>
+                                @elseif(auth()->user()->isKepsek())
+                                    <a href="{{ route('kelas.input-nilai', $k->id) }}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs hover:shadow transition"
+                                        title="Pantau Nilai & Rapor Kelas (Read-Only)">
+                                        <i class="fa-solid fa-eye"></i>
+                                        <span>Pantau Nilai</span>
                                     </a>
                                 @endif
 
