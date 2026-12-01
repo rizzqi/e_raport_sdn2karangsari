@@ -159,6 +159,13 @@
                     <i class="fa-solid fa-clipboard-user text-indigo-600"></i>
                     <span>Absen Ujian</span>
                 </a>
+
+                <!-- Kartu Peserta Ujian -->
+                <a href="{{ route('kelas.kartu-peserta', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                    target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-800 transition flex items-center gap-1.5 shadow-2xs">
+                    <i class="fa-solid fa-id-card text-purple-600"></i>
+                    <span>Kartu Ujian</span>
+                </a>
             </div>
         </div>
     </div>

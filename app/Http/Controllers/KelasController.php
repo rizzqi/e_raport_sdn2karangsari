@@ -259,8 +259,109 @@ class KelasController extends Controller
      */
     public function daftarHadir(Request $request, Kelas $kelas): View
     {
+        $data = $this->prepareDaftarHadirData($request, $kelas);
+        $data['mapelList'] = $kelas->mataPelajaran();
+        $data['semuaGuru'] = $this->getDaftarSemuaGuru($kelas);
+        $data['otherKelasList'] = Kelas::where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->where('id', '!=', $kelas->id)
+            ->get()
+            ->sortBy(fn (Kelas $k): int => $k->tingkat ?? 999)
+            ->values();
+
+        return view('kelas.daftar_hadir', $data);
+    }
+
+    /**
+     * Tampilkan lembar kartu peserta ujian (STS / SAS) siap cetak A4 (6 kartu per halaman).
+     */
+    public function kartuPeserta(Request $request, Kelas $kelas): View
+    {
         $periode = strtolower($request->query('periode', 'sts'));
-        if (! in_array($periode, ['sts', 'sas'])) {
+        if (! in_array($periode, ['sts', 'sas'], true)) {
+            $periode = 'sts';
+        }
+
+        $tingkatStr = str_pad((string) ($kelas->tingkat ?? 1), 2, '0', STR_PAD_LEFT);
+        $ruang = trim((string) $request->query('ruang', 'Ruang '.$tingkatStr));
+        if ($ruang === '') {
+            $ruang = 'Ruang '.$tingkatStr;
+        }
+
+        $prefix = (string) $request->query('prefix', $tingkatStr.'-');
+        $tanggal = trim((string) $request->query('tanggal', Carbon::now()->locale('id')->translatedFormat('d F Y')));
+        $tampilFoto = $request->query('tampil_foto', '1') !== '0';
+
+        $kelas->load(['wali', 'tahunAjaran', 'sekolah']);
+        $allSiswa = $kelas->kelasSiswa()
+            ->with('siswa')
+            ->get()
+            ->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        $totalSemua = $allSiswa->count();
+        $dari = $request->filled('dari') ? max(1, (int) $request->query('dari')) : null;
+        $sampai = $request->filled('sampai') ? max(1, (int) $request->query('sampai')) : null;
+
+        $siswaList = $allSiswa->map(function ($ks, int $idx) {
+            $ks->no_urut_asli = $idx + 1;
+
+            return $ks;
+        });
+
+        if ($dari !== null || $sampai !== null) {
+            $start = $dari ?? 1;
+            $end = $sampai ?? $totalSemua;
+            $siswaList = $siswaList->filter(fn ($ks): bool => $ks->no_urut_asli >= $start && $ks->no_urut_asli <= $end)->values();
+        }
+
+        $sekolah = Sekolah::first() ?? $kelas->sekolah;
+
+        return view('kelas.kartu_peserta', compact(
+            'kelas',
+            'siswaList',
+            'totalSemua',
+            'sekolah',
+            'periode',
+            'ruang',
+            'prefix',
+            'tanggal',
+            'tampilFoto',
+            'dari',
+            'sampai'
+        ));
+    }
+
+    /**
+     * Unduh lembar daftar hadir ujian dalam format Excel (.xls) siap pakai.
+     */
+    public function downloadDaftarHadirExcel(Request $request, Kelas $kelas): Response
+    {
+        $data = $this->prepareDaftarHadirData($request, $kelas);
+
+        $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));
+        if ($data['isMix'] && $data['mixKelas']) {
+            $namaFileLabel .= '_mix_'.strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $data['mixKelas']->nama));
+        }
+        $suffixMapel = $data['mapel'] ? '_'.strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $data['mapel'])) : '';
+        $filename = 'Daftar_Hadir_'.strtoupper($data['periode'])."_{$namaFileLabel}{$suffixMapel}.xls";
+
+        $html = view('kelas.daftar_hadir_excel', $data)->render();
+
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
+    /**
+     * Siapkan data daftar hadir ujian (mendukung mode tunggal maupun mix/gabung kelas).
+     *
+     * @return array<string, mixed>
+     */
+    protected function prepareDaftarHadirData(Request $request, Kelas $kelas): array
+    {
+        $periode = strtolower($request->query('periode', 'sts'));
+        if (! in_array($periode, ['sts', 'sas'], true)) {
             $periode = 'sts';
         }
 
@@ -270,19 +371,56 @@ class KelasController extends Controller
         $waktu = $request->query('waktu');
         $pengawas = $request->query('pengawas');
 
+        $mixKelasId = $request->filled('mix_kelas_id') ? (int) $request->query('mix_kelas_id') : null;
+        $dari1 = $request->filled('dari_1') ? max(1, (int) $request->query('dari_1')) : null;
+        $sampai1 = $request->filled('sampai_1') ? max(1, (int) $request->query('sampai_1')) : null;
+        $dari2 = $request->filled('dari_2') ? max(1, (int) $request->query('dari_2')) : null;
+        $sampai2 = $request->filled('sampai_2') ? max(1, (int) $request->query('sampai_2')) : null;
+
         $kelas->load(['wali', 'tahunAjaran', 'sekolah', 'guruPengampu.mapel']);
-        $siswaList = $kelas->kelasSiswa()
-            ->with('siswa')
+        $primaryList = $kelas->kelasSiswa()
+            ->with(['siswa', 'kelas'])
             ->get()
             ->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
-        $sekolah = Sekolah::first() ?? $kelas->sekolah;
-        $mapelList = $kelas->mataPelajaran();
-        $pengawasInfo = $this->resolvePengawas($kelas, $mapel, $pengawas);
-        $semuaGuru = $this->getDaftarSemuaGuru($kelas);
+        if ($dari1 !== null || $sampai1 !== null) {
+            $start1 = ($dari1 ?? 1) - 1;
+            $end1 = ($sampai1 ?? $primaryList->count()) - 1;
+            $primaryList = $primaryList->filter(fn ($ks, int $i): bool => $i >= $start1 && $i <= $end1)->values();
+        }
 
-        return view('kelas.daftar_hadir', compact(
+        $mixKelas = null;
+        $isMix = false;
+        $siswaList = $primaryList;
+
+        if ($mixKelasId && $mixKelasId !== $kelas->id) {
+            $mixKelas = Kelas::where('id', $mixKelasId)
+                ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+                ->first();
+
+            if ($mixKelas) {
+                $isMix = true;
+                $mixList = $mixKelas->kelasSiswa()
+                    ->with(['siswa', 'kelas'])
+                    ->get()
+                    ->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)
+                    ->values();
+
+                if ($dari2 !== null || $sampai2 !== null) {
+                    $start2 = ($dari2 ?? 1) - 1;
+                    $end2 = ($sampai2 ?? $mixList->count()) - 1;
+                    $mixList = $mixList->filter(fn ($ks, int $i): bool => $i >= $start2 && $i <= $end2)->values();
+                }
+
+                $siswaList = $primaryList->concat($mixList)->values();
+            }
+        }
+
+        $sekolah = Sekolah::first() ?? $kelas->sekolah;
+        $pengawasInfo = $this->resolvePengawas($kelas, $mapel, $pengawas);
+
+        return compact(
             'kelas',
             'siswaList',
             'sekolah',
@@ -293,58 +431,14 @@ class KelasController extends Controller
             'waktu',
             'pengawas',
             'pengawasInfo',
-            'mapelList',
-            'semuaGuru'
-        ));
-    }
-
-    /**
-     * Unduh lembar daftar hadir ujian dalam format Excel (.xls) siap pakai.
-     */
-    public function downloadDaftarHadirExcel(Request $request, Kelas $kelas): Response
-    {
-        $periode = strtolower($request->query('periode', 'sts'));
-        if (! in_array($periode, ['sts', 'sas'])) {
-            $periode = 'sts';
-        }
-
-        $mapel = $request->query('mapel');
-        $ruang = $request->query('ruang');
-        $tanggal = $request->query('tanggal');
-        $waktu = $request->query('waktu');
-        $pengawas = $request->query('pengawas');
-
-        $kelas->load(['wali', 'tahunAjaran', 'sekolah', 'guruPengampu.mapel']);
-        $siswaList = $kelas->kelasSiswa()
-            ->with('siswa')
-            ->get()
-            ->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
-
-        $sekolah = Sekolah::first() ?? $kelas->sekolah;
-        $pengawasInfo = $this->resolvePengawas($kelas, $mapel, $pengawas);
-
-        $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));
-        $suffixMapel = $mapel ? '_'.strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $mapel)) : '';
-        $filename = 'Daftar_Hadir_'.strtoupper($periode)."_{$namaFileLabel}{$suffixMapel}.xls";
-
-        $html = view('kelas.daftar_hadir_excel', compact(
-            'kelas',
-            'siswaList',
-            'sekolah',
-            'periode',
-            'mapel',
-            'ruang',
-            'tanggal',
-            'waktu',
-            'pengawas',
-            'pengawasInfo'
-        ))->render();
-
-        return response($html, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+            'isMix',
+            'mixKelas',
+            'mixKelasId',
+            'dari1',
+            'sampai1',
+            'dari2',
+            'sampai2'
+        );
     }
 
     /**

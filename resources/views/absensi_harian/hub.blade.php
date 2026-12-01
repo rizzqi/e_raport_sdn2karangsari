@@ -370,16 +370,29 @@
                         </div>
 
                         @if($hasAnyAccess || $user->isAdmin() || $user->isKepsek())
-                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-                                <span class="text-slate-400 font-semibold flex items-center gap-1">
-                                    <i class="fa-solid fa-clipboard-user"></i> Absen Ujian:
-                                </span>
+                            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                 <div class="flex items-center gap-1.5">
+                                    <span class="text-slate-400 font-semibold flex items-center gap-1">
+                                        <i class="fa-solid fa-clipboard-user"></i> Absen:
+                                    </span>
                                     <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-bold transition">
                                         STS
                                     </a>
                                     <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
+                                       class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 font-bold transition">
+                                        SAS
+                                    </a>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-slate-400 font-semibold flex items-center gap-1">
+                                        <i class="fa-solid fa-id-card"></i> Kartu:
+                                    </span>
+                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
+                                       class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-bold transition">
+                                        STS
+                                    </a>
+                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 font-bold transition">
                                         SAS
                                     </a>

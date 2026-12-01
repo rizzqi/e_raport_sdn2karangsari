@@ -62,7 +62,13 @@
         </tr>
         <tr>
             <td>Kelas / Fase</td>
-            <td>: <b>{{ $kelas->nama }} / {{ $kelas->fase ?? 'Fase A' }}</b></td>
+            <td>: <b>
+                @if(($isMix ?? false) && $mixKelas)
+                    {{ $kelas->nama }} &amp; {{ $mixKelas->nama }}
+                @else
+                    {{ $kelas->nama }} / {{ $kelas->fase ?? 'Fase A' }}
+                @endif
+            </b></td>
             <td>Waktu</td>
             <td colspan="4">: <b>{{ !empty($waktu) ? $waktu : '....................................................' }}</b></td>
         </tr>
@@ -81,7 +87,10 @@
                 <th style="width: 5%;">No.</th>
                 <th style="width: 12%;">NIS</th>
                 <th style="width: 15%;">NISN</th>
-                <th style="width: 36%;">Nama Lengkap Siswa</th>
+                <th style="width: {{ ($isMix ?? false) ? '28%' : '36%' }};">Nama Lengkap Siswa</th>
+                @if($isMix ?? false)
+                    <th style="width: 8%;">Kelas</th>
+                @endif
                 <th colspan="2" style="width: 24%;">Tanda Tangan / Kehadiran</th>
                 <th style="width: 8%;">Ket</th>
             </tr>
@@ -97,6 +106,9 @@
                     <td class="text-center" style="mso-number-format:'\@';">{{ $ks->siswa->nis }}</td>
                     <td class="text-center" style="mso-number-format:'\@';">{{ $ks->siswa->nisn ?? '-' }}</td>
                     <td style="text-transform: uppercase;">{{ $ks->siswa->nama }}</td>
+                    @if($isMix ?? false)
+                        <td class="text-center font-bold">{{ $ks->kelas->nama ?? $kelas->nama }}</td>
+                    @endif
                     
                     @if($isGanjil)
                         <td style="text-align: left;">{{ $nomor }}. ....................</td>

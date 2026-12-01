@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/lembar-sts-sas/siswa/{kelasSiswa}/pdf', [RaportController::class, 'lembarStsSasPdf'])->name('kelas.lembar-sts-sas.pdf-siswa');
         Route::get('/daftar-hadir', [KelasController::class, 'daftarHadir'])->name('kelas.daftar-hadir');
         Route::get('/daftar-hadir/excel', [KelasController::class, 'downloadDaftarHadirExcel'])->name('kelas.daftar-hadir.excel');
+        Route::get('/kartu-peserta', [KelasController::class, 'kartuPeserta'])->name('kelas.kartu-peserta');
 
         // Absensi Bulanan (Admin & Wali Kelas)
         Route::get('/absensi-bulanan', [AbsensiBulananController::class, 'index'])->name('kelas.absensi.index');

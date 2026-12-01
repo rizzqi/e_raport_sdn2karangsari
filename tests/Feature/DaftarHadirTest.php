@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Kelas;
+use App\Models\KelasSiswa;
+use App\Models\Siswa;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Tests\TestCase;
@@ -85,5 +87,103 @@ class DaftarHadirTest extends TestCase
         $this->assertStringContainsString('Selasa, 21 Oktober 2026', $content);
         $this->assertStringContainsString('09.30 - 11.00 WIB', $content);
         $this->assertStringContainsString('Daftar_Hadir_SAS_', $response->headers->get('content-disposition'));
+    }
+
+    public function test_user_can_view_kartu_peserta_ujian_for_class(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+
+        $response = $this->actingAs($admin)->get(route('kelas.kartu-peserta', [
+            'kelas' => $kelas->id,
+            'periode' => 'sas',
+            'ruang' => 'Ruang 01',
+            'prefix' => '01-',
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('KARTU PESERTA UJIAN');
+        $response->assertSee('SUMATIF AKHIR SEMESTER (SAS)');
+        $response->assertSee('01-001');
+        $response->assertSee('Ruang 01');
+    }
+
+    public function test_user_can_mix_two_classes_in_daftar_hadir_with_ranges(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelasA = Kelas::has('kelasSiswa')->first();
+        $kelasB = Kelas::where('id', '!=', $kelasA->id)->first();
+        if (! $kelasB) {
+            $kelasB = Kelas::create([
+                'nama' => 'Kelas 6',
+                'tahun_ajaran_id' => $kelasA->tahun_ajaran_id,
+                'sekolah_id' => $kelasA->sekolah_id,
+                'wali_id' => $admin->id,
+            ]);
+        }
+
+        if (! $kelasB->kelasSiswa()->exists()) {
+            $siswaB = Siswa::create([
+                'nama' => 'Siswa Kelas Enam',
+                'nis' => '999901',
+                'nisn' => '00999901',
+                'jenis_kelamin' => 'L',
+            ]);
+            KelasSiswa::create([
+                'kelas_id' => $kelasB->id,
+                'siswa_id' => $siswaB->id,
+            ]);
+        }
+
+        $response = $this->actingAs($admin)->get(route('kelas.daftar-hadir', [
+            'kelas' => $kelasA->id,
+            'periode' => 'sas',
+            'mix_kelas_id' => $kelasB->id,
+            'dari_1' => 1,
+            'sampai_1' => 1,
+            'dari_2' => 1,
+            'sampai_2' => 1,
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee($kelasA->nama);
+        $response->assertSee($kelasB->nama);
+        $response->assertSee('Jumlah Siswa Terdaftar');
+        $this->assertCount(2, $response->viewData('siswaList'));
+
+        $responseExcel = $this->actingAs($admin)->get(route('kelas.daftar-hadir.excel', [
+            'kelas' => $kelasA->id,
+            'periode' => 'sas',
+            'mix_kelas_id' => $kelasB->id,
+            'dari_1' => 1,
+            'sampai_1' => 1,
+            'dari_2' => 1,
+            'sampai_2' => 1,
+        ]));
+
+        $responseExcel->assertStatus(200);
+        $this->assertStringContainsString('_mix_', $responseExcel->headers->get('content-disposition'));
+    }
+
+    public function test_kartu_peserta_preserves_original_number_when_filtered_by_range(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::has('kelasSiswa')->first();
+
+        $response = $this->actingAs($admin)->get(route('kelas.kartu-peserta', [
+            'kelas' => $kelas->id,
+            'periode' => 'sas',
+            'ruang' => 'Ruang 06',
+            'prefix' => '05-',
+            'dari' => 2,
+            'sampai' => 2,
+        ]));
+
+        $response->assertStatus(200);
+        $siswaList = $response->viewData('siswaList');
+        $this->assertCount(1, $siswaList);
+        $this->assertEquals(2, $siswaList->first()->no_urut_asli);
+        $response->assertSee('05-002');
+        $response->assertSee('Ruang 06');
     }
 }

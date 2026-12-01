@@ -17,26 +17,48 @@
                         <i class="fa-solid fa-clipboard-user text-emerald-600 mr-2"></i> Lembar Daftar Hadir Ujian
                     </h1>
                     <p class="text-xs text-slate-500">
-                        {{ $kelas->nama }} &bull; TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }} &bull; Total {{ count($siswaList) }} Siswa
+                        {{ $isMix && $mixKelas ? $kelas->nama . ' & ' . $mixKelas->nama : $kelas->nama }} &bull; TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }} &bull; Total {{ count($siswaList) }} Siswa
                     </p>
                 </div>
             </div>
 
+            @php
+                $sharedParams = array_filter([
+                    'kelas' => $kelas->id,
+                    'mapel' => $mapel,
+                    'ruang' => $ruang,
+                    'tanggal' => $tanggal,
+                    'waktu' => $waktu,
+                    'pengawas' => $pengawas,
+                    'mix_kelas_id' => $mixKelasId ?? null,
+                    'dari_1' => $dari1 ?? null,
+                    'sampai_1' => $sampai1 ?? null,
+                    'dari_2' => $dari2 ?? null,
+                    'sampai_2' => $sampai2 ?? null,
+                ], fn ($v) => $v !== null && $v !== '');
+            @endphp
+
             <div class="flex flex-wrap items-center gap-2">
                 <!-- Pilihan Periode Ujian -->
                 <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold border border-slate-200">
-                    <a href="{{ route('kelas.daftar-hadir', array_filter(['kelas' => $kelas->id, 'periode' => 'sts', 'mapel' => $mapel, 'ruang' => $ruang, 'tanggal' => $tanggal, 'waktu' => $waktu, 'pengawas' => $pengawas])) }}"
+                    <a href="{{ route('kelas.daftar-hadir', array_merge($sharedParams, ['periode' => 'sts'])) }}"
                        class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sts' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700' }}">
                         STS (Tengah Semester)
                     </a>
-                    <a href="{{ route('kelas.daftar-hadir', array_filter(['kelas' => $kelas->id, 'periode' => 'sas', 'mapel' => $mapel, 'ruang' => $ruang, 'tanggal' => $tanggal, 'waktu' => $waktu, 'pengawas' => $pengawas])) }}"
+                    <a href="{{ route('kelas.daftar-hadir', array_merge($sharedParams, ['periode' => 'sas'])) }}"
                        class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sas' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700' }}">
                         SAS (Akhir Semester)
                     </a>
                 </div>
 
+                <!-- Pintasan ke Kartu Peserta Ujian -->
+                <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas->id, 'periode' => $periode, 'ruang' => $ruang])) }}"
+                   class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition shadow-2xs">
+                    <i class="fa-solid fa-id-card mr-1.5 text-indigo-600"></i> Kartu Peserta
+                </a>
+
                 <!-- Tombol Unduh Excel -->
-                <a href="{{ route('kelas.daftar-hadir.excel', array_filter(['kelas' => $kelas->id, 'periode' => $periode, 'mapel' => $mapel, 'ruang' => $ruang, 'tanggal' => $tanggal, 'waktu' => $waktu, 'pengawas' => $pengawas])) }}"
+                <a href="{{ route('kelas.daftar-hadir.excel', array_merge($sharedParams, ['periode' => $periode])) }}"
                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition shadow-sm">
                     <i class="fa-solid fa-file-excel mr-1.5 text-emerald-600"></i> Unduh Excel (.xls)
                 </a>
@@ -107,16 +129,27 @@
                 <!-- Ruang Ujian -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Ruang Ujian</label>
-                    <input type="text" name="ruang" list="ruang-presets" value="{{ $ruang }}" placeholder="Contoh: Ruang 01 / {{ $kelas->nama }}" class="w-full text-xs rounded-xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
-                    <datalist id="ruang-presets">
-                        <option value="Ruang 01">Ruang 01</option>
-                        <option value="Ruang 02">Ruang 02</option>
-                        <option value="Ruang 03">Ruang 03</option>
-                        <option value="Ruang 04">Ruang 04</option>
-                        <option value="Ruang 05">Ruang 05</option>
-                        <option value="Ruang 06">Ruang 06</option>
-                        <option value="Ruang {{ $kelas->nama }}">Ruang {{ $kelas->nama }}</option>
-                    </datalist>
+                    @php
+                        $ruangOptions = [
+                            'Ruang 01',
+                            'Ruang 02',
+                            'Ruang 03',
+                            'Ruang 04',
+                            'Ruang 05',
+                            'Ruang 06',
+                            'Ruang ' . $kelas->nama,
+                        ];
+                    @endphp
+                    <select name="ruang" id="select_ruang" class="w-full text-xs rounded-xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
+                        <option value="">-- Kosongkan (Titik-titik) --</option>
+                        @foreach($ruangOptions as $rOpt)
+                            <option value="{{ $rOpt }}" {{ $ruang === $rOpt ? 'selected' : '' }}>{{ $rOpt }}</option>
+                        @endforeach
+                        @if($ruang && !in_array($ruang, $ruangOptions, true))
+                            <option value="{{ $ruang }}" selected>{{ $ruang }} (Kustom)</option>
+                        @endif
+                        <option value="__custom__">+ Ketik Ruang Lainnya...</option>
+                    </select>
                 </div>
 
                 <!-- Guru Pengawas -->
@@ -134,14 +167,54 @@
 
                 <!-- Tombol Aksi -->
                 <div class="flex items-center gap-2">
-                    <button type="submit" class="flex-1 inline-flex items-center justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm">
+                    <button type="submit" class="flex-1 inline-flex items-center justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
                         <i class="fa-solid fa-check mr-1.5"></i> Terapkan
                     </button>
-                    @if($mapel || $tanggal || $waktu || $ruang || $pengawas)
+                    @if($mapel || $tanggal || $waktu || $ruang || $pengawas || ($isMix ?? false) || ($dari1 ?? null) || ($sampai1 ?? null))
                         <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas->id, 'periode' => $periode]) }}" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-200" title="Reset Identitas ke Titik-titik">
                             <i class="fa-solid fa-rotate-left"></i>
                         </a>
                     @endif
+                </div>
+
+                <!-- Baris Opsi Mix / Gabung Kelas (Untuk Ruang Campuran, misal Kelas 5 & 6) -->
+                <div class="sm:col-span-2 lg:col-span-6 pt-3 mt-1 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">
+                            <i class="fa-solid fa-people-arrows text-indigo-600 mr-1"></i> Mix / Gabung Dengan Kelas
+                        </label>
+                        <select name="mix_kelas_id" class="w-full text-xs rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="">-- Tidak Digabung ({{ $kelas->nama }} saja) --</option>
+                            @foreach($otherKelasList ?? [] as $ok)
+                                <option value="{{ $ok->id }}" {{ (int) ($mixKelasId ?? 0) === $ok->id ? 'selected' : '' }}>
+                                    Gabung dengan {{ $ok->nama }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">No. Absen {{ $kelas->nama }} (Opsional)</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" name="dari_1" min="1" value="{{ $dari1 ?? '' }}" placeholder="Dari (1)" class="w-full text-xs rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+                            <span class="text-slate-400 text-xs">-</span>
+                            <input type="number" name="sampai_1" min="1" value="{{ $sampai1 ?? '' }}" placeholder="Sampai" class="w-full text-xs rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">No. Absen Kelas Gabungan (Opsional)</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" name="dari_2" min="1" value="{{ $dari2 ?? '' }}" placeholder="Dari (1)" class="w-full text-xs rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+                            <span class="text-slate-400 text-xs">-</span>
+                            <input type="number" name="sampai_2" min="1" value="{{ $sampai2 ?? '' }}" placeholder="Sampai" class="w-full text-xs rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] text-slate-500 leading-snug">
+                        <span class="font-semibold text-slate-700 block">Tips Mix Kelas 5 &amp; 6:</span>
+                        Kosongkan rentang absen untuk gabung semua, atau isi misal <strong>1–15</strong> &amp; <strong>1–14</strong> untuk dibagi ke 2 ruang.
+                    </div>
                 </div>
             </form>
         </div>
@@ -213,7 +286,13 @@
                 <div class="flex">
                     <span class="w-28 text-slate-800">Kelas / Fase</span>
                     <span class="w-3">:</span>
-                    <span class="flex-1 font-bold">{{ $kelas->nama }} / {{ $kelas->fase ?? 'Fase A' }}</span>
+                    <span class="flex-1 font-bold">
+                        @if(($isMix ?? false) && $mixKelas)
+                            {{ $kelas->nama }} &amp; {{ $mixKelas->nama }}
+                        @else
+                            {{ $kelas->nama }} / {{ $kelas->fase ?? 'Fase A' }}
+                        @endif
+                    </span>
                 </div>
                 <div class="flex">
                     <span class="w-28 text-slate-800">Semester</span>
@@ -254,6 +333,9 @@
                     <th class="border border-black py-2 px-2 w-20">NIS</th>
                     <th class="border border-black py-2 px-2 w-24">NISN</th>
                     <th class="border border-black py-2 px-3 text-left">Nama Lengkap Siswa</th>
+                    @if($isMix ?? false)
+                        <th class="border border-black py-2 px-2 w-20 text-center">Kelas</th>
+                    @endif
                     <th class="border border-black py-2 px-2 w-48 text-center" colspan="2">Tanda Tangan / Kehadiran</th>
                     <th class="border border-black py-2 px-2 w-16 text-center">Ket</th>
                 </tr>
@@ -269,6 +351,9 @@
                         <td class="border border-black text-center py-2.5 px-1 font-mono text-[11px]">{{ $ks->siswa->nis }}</td>
                         <td class="border border-black text-center py-2.5 px-1 font-mono text-[11px]">{{ $ks->siswa->nisn ?? '-' }}</td>
                         <td class="border border-black py-2.5 px-3 font-semibold uppercase">{{ $ks->siswa->nama }}</td>
+                        @if($isMix ?? false)
+                            <td class="border border-black text-center py-2.5 px-1 text-[11px] font-bold">{{ $ks->kelas->nama ?? $kelas->nama }}</td>
+                        @endif
                         
                         <!-- Kolom Tanda Tangan Zig-Zag Kiri -->
                         <td class="border border-black py-2.5 px-2 w-24 align-middle {{ $isGanjil ? 'text-left' : 'bg-slate-50/50' }}">
@@ -337,7 +422,11 @@
                         <div>
                             <p class="font-medium">Mengetahui,</p>
                             <p class="font-bold">Kepala Sekolah</p>
-                            <div class="h-16"></div>
+                            <div class="h-16 flex items-center justify-center my-1">
+                                @if($sekolah && $sekolah->ttd && (file_exists(public_path('storage/' . $sekolah->ttd)) || file_exists(storage_path('app/public/' . $sekolah->ttd))))
+                                    <img src="{{ asset('storage/' . $sekolah->ttd) }}" alt="TTD Kepala Sekolah" class="max-h-16 max-w-[140px] object-contain mx-auto">
+                                @endif
+                            </div>
                             <p class="font-bold underline uppercase">{{ $sekolah->kepsek ?? 'Prastono Santoso, S.Pd' }}</p>
                             <p class="text-[11px]">NIP. {{ $sekolah->nip ?? '-' }}</p>
                         </div>
@@ -517,6 +606,20 @@
                 if (inputTanggal) {
                     inputTanggal.value = jadwal.tanggal;
                 }
+            }
+        }
+    });
+
+    document.getElementById('select_ruang')?.addEventListener('change', function() {
+        if (this.value === '__custom__') {
+            const custom = prompt('Masukkan nama Ruang Ujian (contoh: Ruang Lab / Ruang 07):');
+            if (custom && custom.trim() !== '') {
+                const trimmed = custom.trim();
+                const opt = new Option(trimmed, trimmed, true, true);
+                this.add(opt);
+                this.value = trimmed;
+            } else {
+                this.value = '';
             }
         }
     });
