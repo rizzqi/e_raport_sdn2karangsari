@@ -38,7 +38,8 @@ class NilaiFormatifKhususTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('Mapel Reguler (1 Nilai/Bulan)');
+        $response->assertSee('Ulangan Bulanan');
+        $response->assertSee('Praktikum');
         $response->assertDontSee('Prak 1');
         $response->assertDontSee('Praktik Jasmani');
 
@@ -85,7 +86,7 @@ class NilaiFormatifKhususTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('Format Khusus Pendidikan Agama');
+        $response->assertSee('Ulangan Bulanan');
         $response->assertSee('Prak 1');
         $response->assertSee('(Pra-UTS)');
         $response->assertSee('Prak 2');
@@ -151,9 +152,9 @@ class NilaiFormatifKhususTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('Format Khusus PJOK');
-        $response->assertSee('Fmt');
-        $response->assertSee('Prak');
+        $response->assertSee('Ulangan Bulanan');
+        $response->assertSee('Praktikum');
+        $response->assertSee('data-toggle-praktikum', false);
 
         // Simpan nilai PJOK: formatif teori & praktikum jasmani per bulan
         $ks = $kelas->kelasSiswa()->first();

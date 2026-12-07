@@ -109,11 +109,18 @@ class NilaiFormatifHarianController extends Controller
             $matrixHarian[$nh->penilaian_formatif_harian_id][$nh->kelas_siswa_id] = $nh->nilai;
         }
 
-        // Ambil nilai formatif bulanan yang tersimpan saat ini
+        // Ambil nilai ulangan bulanan & nilai formatif rapor gabungan yang tersimpan saat ini
         $existingBulanan = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $ksIds)
             ->where('mapel_id', $mapel->id)
             ->where('tahun', $tahun)
             ->where('bulan', $bulan)
+            ->get()
+            ->keyBy('kelas_siswa_id');
+
+        $existingRapor = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
             ->get()
             ->keyBy('kelas_siswa_id');
 
@@ -141,12 +148,14 @@ class NilaiFormatifHarianController extends Controller
             $avgPraktik = count($scoresPraktik) > 0 ? round(array_sum($scoresPraktik) / count($scoresPraktik), 1) : null;
 
             $recBulanan = $existingBulanan->get($ks->id);
+            $recRapor = $existingRapor->get($ks->id);
 
             $rekapPerSiswa[$ks->id] = [
                 'avg_teori' => $avgTeori,
                 'avg_praktik' => $avgPraktik,
                 'bulanan_tersimpan' => $recBulanan ? $recBulanan->nilai : null,
                 'praktik_tersimpan' => $recBulanan ? $recBulanan->nilai_praktik : null,
+                'rata_formatif_rapor' => ($recRapor && $recRapor->rata_formatif !== null) ? (float) $recRapor->rata_formatif : null,
             ];
         }
 
@@ -500,7 +509,7 @@ class NilaiFormatifHarianController extends Controller
             'mapel' => $mapel->id,
             'tahun' => $tahun,
             'bulan' => $bulan,
-        ])->with('success', "Nilai Penilaian Harian berhasil disimpan! Rata-rata Formatif Bulan {$namaBulan} otomatis diperbarui.");
+        ])->with('success', "Nilai Penilaian Harian Bulan {$namaBulan} berhasil disimpan! Nilai Formatif Rapor otomatis diperbarui tanpa mengubah Ulangan Bulanan.");
     }
 
     /**
@@ -678,16 +687,7 @@ class NilaiFormatifHarianController extends Controller
             $avgTeori = count($scoresTeori) > 0 ? round(array_sum($scoresTeori) / count($scoresTeori), 1) : null;
             $avgPraktik = count($scoresPraktik) > 0 ? round(array_sum($scoresPraktik) / count($scoresPraktik), 1) : null;
 
-            NilaiFormatifBulanan::updateOrCreate([
-                'kelas_siswa_id' => $ksId,
-                'mapel_id' => $mapel->id,
-                'tahun' => $penilaian->tahun,
-                'bulan' => $penilaian->bulan,
-            ], [
-                'nilai' => $avgTeori,
-                'nilai_praktik' => $avgPraktik,
-            ]);
-
+            // Formatif Harian terpisah dari Ulangan Bulanan: langsung sinkronkan gabungan ke NilaiRaporMapel
             $rapor = HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
         });
 
@@ -704,60 +704,16 @@ class NilaiFormatifHarianController extends Controller
     }
 
     /**
-     * Hitung rata-rata penilaian harian dan sinkronkan ke NilaiFormatifBulanan serta NilaiRaporMapel
+     * Sinkronkan nilai Formatif Harian gabungan dengan Formatif Bulanan ke NilaiRaporMapel
+     * tanpa menimpa data Ulangan Bulanan pada tabel nilai_formatif_bulanan.
      */
     protected function sinkronisasiRataRataBulanan(Kelas $kelas, MataPelajaran $mapel, int $tahun, int $bulan): void
     {
-        $penilaianList = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
-            ->where('mapel_id', $mapel->id)
-            ->where('tahun', $tahun)
-            ->where('bulan', $bulan)
-            ->get();
-
         $kelasSiswaList = $kelas->kelasSiswa;
         $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
 
-        $penilaianIds = $penilaianList->pluck('id');
-        $allNilai = $penilaianIds->isNotEmpty()
-            ? NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)->get()
-            : collect();
-
         foreach ($kelasSiswaList as $ks) {
-            $scoresTeori = [];
-            $scoresPraktik = [];
-
-            foreach ($penilaianList as $p) {
-                $nh = $allNilai->where('penilaian_formatif_harian_id', $p->id)
-                    ->where('kelas_siswa_id', $ks->id)
-                    ->first();
-
-                if ($nh && $nh->nilai !== null) {
-                    if ($p->jenis === 'praktik') {
-                        $scoresPraktik[] = (float) $nh->nilai;
-                    } else {
-                        $scoresTeori[] = (float) $nh->nilai;
-                    }
-                }
-            }
-
-            // Jika ada penilaian harian yang pernah dibuat untuk bulan ini:
-            if ($penilaianList->isNotEmpty()) {
-                $avgTeori = count($scoresTeori) > 0 ? round(array_sum($scoresTeori) / count($scoresTeori), 1) : null;
-                $avgPraktik = count($scoresPraktik) > 0 ? round(array_sum($scoresPraktik) / count($scoresPraktik), 1) : null;
-
-                NilaiFormatifBulanan::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'mapel_id' => $mapel->id,
-                    'tahun' => $tahun,
-                    'bulan' => $bulan,
-                ], [
-                    'nilai' => $avgTeori,
-                    'nilai_praktik' => $avgPraktik,
-                ]);
-            }
-
-            // Sinkronkan ke rapor mapel semester
-            HitungNilaiService::syncFormatifToRaporMapel($ks->id, $mapel->id, $tahun, $semester);
+            HitungNilaiService::syncFormatifToRaporMapel($ks, $mapel, $tahun, $semester);
         }
     }
 

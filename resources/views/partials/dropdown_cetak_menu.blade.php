@@ -4,7 +4,7 @@
     $dropdownUid = 'dropdown_cetak_' . uniqid();
 @endphp
 <div class="dropdown relative inline-block text-left" 
-     :class="{ 'z-50': open, 'z-10': !open }"
+     :class="{ 'z-[60]': open, 'z-auto': !open }"
      x-data="{ 
          open: false,
          id: '{{ $dropdownUid }}',
@@ -35,7 +35,7 @@
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
          @click="open = false"
-         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 sm:hidden"
+         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[55] sm:hidden"
          style="display: none;"></div>
 
     <!-- Menu Dropdown (Desktop: Popover, Mobile: Bottom Sheet) -->
@@ -46,7 +46,7 @@
          x-transition:leave="transition ease-in duration-150"
          x-transition:leave-start="translate-y-0 sm:opacity-100 sm:scale-100"
          x-transition:leave-end="translate-y-full sm:translate-y-0 sm:opacity-0 sm:scale-95"
-         class="dropdown-menu absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 py-2 divide-y divide-slate-100 shadow-2xl z-50 max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
+         class="dropdown-menu absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 py-2 divide-y divide-slate-100 shadow-2xl z-[60] max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
          style="display: none;">
 
         <!-- Mobile Header & Drag Handle (Khusus HP <=640px) -->

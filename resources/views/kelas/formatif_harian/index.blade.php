@@ -77,130 +77,158 @@
         };
     }
 </script>
-<div class="space-y-5" x-data="formatifHarianModalState()" @keydown.escape.window="modalTambah = false; modalEdit = false; modalKosongkan = false">
+@php
+    $kkmAktif = $kelas->getKkmForMapel($mapel);
+    $formatifMapelItems = $allMapel->map(function ($m) use ($kelas, $mapel, $tahun, $bulan) {
+        $kkmMapel = $kelas->getKkmForMapel($m);
 
-    <!-- 1. Header & Navigasi Terpadu -->
-    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div class="flex items-start space-x-3">
-            <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
-               class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition shrink-0"
-               title="Kembali ke Lembar Nilai Rapor">
-                <i class="fa-solid fa-arrow-left"></i>
-            </a>
-            <div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+        return [
+            'id' => $m->id,
+            'nama' => $m->nama,
+            'url' => route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $m->id, 'tahun' => $tahun, 'bulan' => $bulan]),
+            'active' => $m->id === $mapel->id,
+            'badge' => $kkmMapel,
+            'badge_title' => 'KKM ' . $kkmMapel,
+            'badge_tone' => 'slate',
+        ];
+    })->all();
+    $panduanSingkat = 'Tugas/penilaian harian tersimpan terpisah dari Ulangan Bulanan dan otomatis digabung rata-rata ke Nilai Formatif Rapor.';
+@endphp
+<div class="space-y-3.5" x-data="formatifHarianModalState()" @keydown.escape.window="modalTambah = false; modalEdit = false; modalKosongkan = false">
+
+    <!-- Header Ringkas (Baris 1) + Toolbar Terpadu (Baris 2) -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm divide-y divide-slate-100">
+
+        <!-- Baris 1: Header Halaman (Judul + Info Panduan + Kelas + TP) & Switcher Mode Input -->
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                   class="w-8 h-8 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition flex items-center justify-center shrink-0"
+                   title="Kembali ke Lembar Nilai Rapor">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                </a>
+
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                    <h1 class="text-sm sm:text-base font-black text-slate-900 tracking-tight">
                         Rincian Penilaian Harian
-                    </span>
-                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    </h1>
+
+                    <!-- Ikon Panduan Ringkas dengan Tooltip -->
+                    <div class="relative inline-flex items-center"
+                         :class="{ 'z-[60]': showTip, 'z-auto': !showTip }"
+                         x-data="{ showTip: false }"
+                         @mouseenter="showTip = true"
+                         @mouseleave="showTip = false"
+                         @click.outside="showTip = false">
+                        <button type="button"
+                                @click="showTip = !showTip"
+                                aria-label="Panduan penilaian harian"
+                                title="{{ $panduanSingkat }}"
+                                data-panduan-tooltip-trigger
+                                class="w-5 h-5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition flex items-center justify-center cursor-pointer">
+                            <i class="fa-solid fa-circle-info text-xs"></i>
+                        </button>
+                        <div x-show="showTip"
+                             x-cloak
+                             x-transition.opacity.duration.150ms
+                             role="tooltip"
+                             class="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-2 w-72 p-3 rounded-xl bg-slate-900 text-white text-[11px] leading-relaxed shadow-xl z-40"
+                             style="display: none;">
+                            <p class="font-bold text-blue-300 mb-0.5">Otomatisasi Nilai Formatif</p>
+                            <p class="text-slate-200">{{ $panduanSingkat }}</p>
+                        </div>
+                    </div>
+
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
                         {{ $kelas->nama }}
                     </span>
-                    <span class="text-xs font-semibold text-slate-500">
-                        TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }} &bull; Semester {{ ucfirst($semester) }}
+                    <span class="text-xs font-medium text-slate-500">
+                        TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }} &middot; Semester {{ ucfirst($semester) }}
                     </span>
                 </div>
-                <h1 class="text-xl font-black text-slate-900 tracking-tight mt-1 flex items-center gap-2">
-                    <span>{{ $mapel->nama }}</span>
-                    <span class="text-sm font-bold text-slate-500">({{ $namaBulan }} {{ $tahun }})</span>
-                </h1>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    Input beberapa penilaian harian / tugas / TP. Nilai otomatis dirata-rata menjadi <strong>Nilai Formatif Bulan {{ $namaBulan }}</strong> dan masuk ke rekap semester.
-                </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                @include('kelas.mapel.partials.input_nilai_dropdown', ['activeMode' => 'harian'])
             </div>
         </div>
 
-        <!-- Filter Pemilih Bulan & Menu Input Nilai -->
-        <div class="flex flex-wrap items-center gap-2 self-start md:self-auto text-xs">
-            <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-1.5 rounded-2xl border border-slate-200">
-                <form action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}" method="GET" class="flex items-center gap-2">
+        <!-- Baris 2: Toolbar Terpadu (Konteks Kiri | Statistik Tengah | Aksi Kanan) -->
+        <div class="px-4 py-2.5 bg-slate-50/60 rounded-b-2xl flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 text-xs">
+
+            <!-- Kiri: Konteks (Dropdown Mapel + Pager + Bulan) -->
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                @if($allMapel->isNotEmpty())
+                    @include('partials.mapel_dropdown', [
+                        'items' => $formatifMapelItems,
+                        'labelPrefix' => 'Mapel:',
+                        'accent' => 'emerald',
+                        'align' => 'left',
+                    ])
+                @endif
+
+                <form action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+                      method="GET"
+                      class="relative inline-flex items-center shrink-0">
                     <input type="hidden" name="tahun" value="{{ $tahun }}">
-                    <span class="text-slate-500 font-bold ml-1 flex items-center gap-1">
-                        <i class="fa-regular fa-calendar text-slate-400"></i> Bulan:
-                    </span>
-                    <select name="bulan" onchange="this.form.submit()" class="bg-white border border-slate-300 font-bold text-slate-800 rounded-xl px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <i class="fa-regular fa-calendar text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
+                    <select name="bulan"
+                            aria-label="Pilih bulan penilaian"
+                            onchange="this.form.submit()"
+                            class="bg-white border border-slate-200/90 hover:border-slate-300 font-bold text-slate-800 rounded-xl pl-8 pr-7 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none cursor-pointer transition">
                         @foreach($daftarBulanSemester as $bNum => $bNama)
                             <option value="{{ $bNum }}" {{ $bulan == $bNum ? 'selected' : '' }}>
-                                {{ $bNama }} (Bulan {{ $bNum }})
+                                {{ $bNama }} {{ $tahun }}
                             </option>
                         @endforeach
                     </select>
                 </form>
             </div>
-            @include('kelas.mapel.partials.input_nilai_dropdown', ['activeMode' => 'harian'])
-        </div>
-    </div>
 
-    <!-- Pilihan Cepat Mata Pelajaran -->
-    @if($allMapel->isNotEmpty())
-        <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-1.5 overflow-x-auto text-xs">
-            <span class="text-slate-400 font-bold uppercase text-[10px] mr-1 shrink-0 flex items-center">
-                <i class="fa-solid fa-book-open mr-1"></i> Ganti Mapel:
-            </span>
-            @foreach($allMapel as $m)
-                <a href="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $m->id, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
-                   class="px-3 py-1.5 rounded-xl font-bold transition shrink-0 flex items-center gap-1.5 {{ $m->id === $mapel->id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
-                    <span>{{ $m->nama }}</span>
-                    <span class="text-[9px] px-1.5 py-0.2 rounded {{ $m->id === $mapel->id ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-600' }}">
-                        {{ $kelas->getKkmForMapel($m) }}
-                    </span>
-                </a>
-            @endforeach
-        </div>
-    @endif
+            <!-- Tengah: Statistik Ringkas Satu Baris -->
+            <div class="flex items-center gap-2 text-[11px] font-medium text-slate-500 tabular-nums" data-formatif-stats>
+                <span><strong class="font-bold text-slate-700">{{ $kelasSiswaList->count() }}</strong> siswa</span>
+                <span class="text-slate-300">&middot;</span>
+                <span><strong class="font-bold text-slate-700">{{ $penilaianList->count() }}</strong> kolom harian</span>
+                <span class="text-slate-300">&middot;</span>
+                <span>KKM <strong class="font-bold text-slate-700 font-mono">{{ $kkmAktif }}</strong></span>
+            </div>
 
-    <!-- Toolbar Aksi & Ringkasan -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <!-- Tombol Tambah Penilaian Harian -->
-            <button type="button" @click="bukaModalTambah()"
-                    class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-plus-circle text-amber-300"></i>
-                <span>Tambah Kolom Penilaian</span>
-            </button>
-
-            <!-- Tombol Cetak Dokumen Nilai Harian -->
-            <a href="{{ route('kelas.mapel.formatif-harian.cetak', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
-               target="_blank"
-               class="px-4 py-2.5 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-2"
-               title="Cetak lembar rincian penilaian harian bulan {{ $namaBulan }} (Format F4/A4)">
-                <i class="fa-solid fa-print text-amber-400"></i>
-                <span>Cetak Lembar Harian (F4)</span>
-            </a>
-
-            <!-- Tombol Kembali ke Lembar Formatif -->
-            <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
-               class="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 shadow-2xs transition flex items-center gap-1.5">
-                <i class="fa-solid fa-table-cells text-slate-500"></i>
-                <span>Tabel Bulanan</span>
-            </a>
-
-            @if($penilaianList->isNotEmpty())
-                <!-- Tombol Kosongkan Nilai Harian -->
-                <button type="button" @click="modalKosongkan = true"
-                        class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs border border-rose-200 shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-                        title="Kosongkan nilai harian per kolom atau seluruh bulan {{ $namaBulan }} jika terjadi salah input">
-                    <i class="fa-solid fa-trash-can text-rose-600"></i>
-                    <span>Kosongkan Nilai</span>
+            <!-- Kanan: Aksi -->
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button type="button"
+                        @click="bukaModalTambah()"
+                        title="Tambah Penilaian Harian"
+                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-plus text-[11px]"></i>
+                    <span>Tambah Kolom</span>
                 </button>
-            @endif
-        </div>
 
-        <div class="flex items-center gap-2 text-xs">
-            <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold border border-slate-200">
-                Total Siswa: <strong>{{ $kelasSiswaList->count() }}</strong>
-            </span>
-            <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 font-semibold border border-blue-200">
-                Kolom Harian: <strong>{{ $penilaianList->count() }} Penilaian</strong>
-            </span>
-        </div>
-    </div>
+                <a href="{{ route('kelas.mapel.formatif-harian.cetak', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
+                   target="_blank"
+                   class="px-3 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-1.5"
+                   title="Cetak lembar rincian penilaian harian bulan {{ $namaBulan }} (Format F4/A4)">
+                    <i class="fa-solid fa-print text-amber-400 text-[11px]"></i>
+                    <span>Cetak F4</span>
+                </a>
 
-    <!-- Alert Edukasi & Alur Penilaian -->
-    <div class="bg-blue-50/70 border border-blue-200/80 p-3.5 rounded-2xl flex items-start space-x-3 text-xs text-blue-900">
-        <i class="fa-solid fa-circle-info text-blue-600 text-base mt-0.5 shrink-0"></i>
-        <div class="flex-1">
-            <span class="font-bold">Alur Otomatisasi Nilai Formatif:</span>
-            Setiap nilai yang Anda masukkan pada kolom harian di bawah akan langsung dihitung rata-ratanya pada kolom <strong>Rata-rata {{ substr($namaBulan, 0, 3) }}</strong>. Saat Anda mengklik <strong>Simpan Nilai Harian</strong>, nilai rata-rata tersebut otomatis mengisi nilai formatif bulan <strong>{{ $namaBulan }}</strong> di lembar bulanan utama serta mengalir langsung ke rekap nilai semester tanpa perlu input ulang.
+                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
+                   class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-200/90 transition flex items-center gap-1.5"
+                   title="Lihat rekap formatif bulanan">
+                    <i class="fa-solid fa-table-cells text-slate-500 text-[11px]"></i>
+                    <span>Bulanan</span>
+                </a>
+
+                @if($penilaianList->isNotEmpty())
+                    <button type="button"
+                            @click="modalKosongkan = true"
+                            class="px-2.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs border border-rose-200 transition flex items-center gap-1.5 cursor-pointer"
+                            title="Kosongkan nilai harian per kolom atau seluruh bulan {{ $namaBulan }}">
+                        <i class="fa-solid fa-trash-can text-rose-600 text-[11px]"></i>
+                        <span class="hidden xl:inline">Kosongkan</span>
+                    </button>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -351,11 +379,11 @@
                         inputEl.classList.add('ring-2', 'ring-emerald-400');
                         setTimeout(() => inputEl.classList.remove('ring-2', 'ring-emerald-400'), 900);
 
-                        if (inputEl.dataset.jenis !== 'praktik' && data.avg_teori !== undefined) {
+                        if (data.rata_formatif !== undefined) {
                             const savedCell = document.getElementById('saved-bulanan-' + ksId);
                             if (savedCell) {
-                                if (data.avg_teori !== null && data.avg_teori !== '-') {
-                                    savedCell.innerHTML = `<span class="px-2 py-0.5 rounded-md font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">${escapeHarianHtml(data.avg_teori)}</span>`;
+                                if (data.rata_formatif !== null && data.rata_formatif !== '-') {
+                                    savedCell.innerHTML = `<span class="px-2 py-0.5 rounded-md font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">${escapeHarianHtml(data.rata_formatif)}</span>`;
                                 } else {
                                     savedCell.innerHTML = '<span class="text-slate-400">-</span>';
                                 }
@@ -398,23 +426,18 @@
             });
         </script>
 
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative z-0">
             @if($penilaianList->isEmpty())
-                <div class="p-10 text-center text-slate-500">
-                    <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mb-3 shadow-2xs">
+                <div class="py-10 px-6 text-center text-slate-500">
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl mb-3 shadow-2xs">
                         <i class="fa-solid fa-file-circle-plus"></i>
                     </div>
-                    <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">
+                    <h3 class="text-sm font-bold text-slate-800">
                         Belum Ada Kolom Penilaian Harian
                     </h3>
-                    <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4 leading-relaxed">
-                        Di bulan <strong>{{ $namaBulan }} {{ $tahun }}</strong> belum ada kolom penilaian harian untuk mata pelajaran <strong>{{ $mapel->nama }}</strong>. Klik tombol di bawah untuk menambahkan penilaian pertama (misal: Harian 1, Tugas 1, atau TP 1).
+                    <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                        Belum ada penilaian harian pada bulan <strong>{{ $namaBulan }} {{ $tahun }}</strong>. Gunakan tombol <strong>+ Tambah Kolom</strong> pada toolbar di atas untuk mulai menginput nilai (misal: Harian 1, Tugas 1, atau TP 1).
                     </p>
-                    <button type="button" @click="bukaModalTambah()"
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer">
-                        <i class="fa-solid fa-plus-circle"></i>
-                        <span>Tambah Penilaian Harian Pertama</span>
-                    </button>
                 </div>
             @else
                 <div class="overflow-x-auto">
@@ -427,17 +450,10 @@
                                 </th>
 
                                 <th colspan="{{ $penilaianList->count() }}" class="py-2 px-3 border-r border-slate-200 bg-blue-50/70">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-[11px] font-extrabold text-slate-700 normal-case tracking-normal flex items-center gap-1.5">
-                                            <i class="fa-solid fa-table-columns text-blue-600"></i>
-                                            <span>Rincian Penilaian Harian ({{ $penilaianList->count() }} kolom)</span>
-                                        </span>
-                                        <button type="button" @click="bukaModalTambah()"
-                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold normal-case tracking-normal shadow-2xs transition cursor-pointer">
-                                            <i class="fa-solid fa-plus"></i>
-                                            <span>Tambah Kolom</span>
-                                        </button>
-                                    </div>
+                                    <span class="text-[11px] font-extrabold text-slate-700 normal-case tracking-normal flex items-center gap-1.5">
+                                        <i class="fa-solid fa-table-columns text-blue-600"></i>
+                                        <span>Rincian Penilaian Harian ({{ $penilaianList->count() }} kolom)</span>
+                                    </span>
                                 </th>
 
                                 <th rowspan="2" class="py-3 px-3 text-center border-r border-emerald-200 bg-emerald-50 text-emerald-950 font-black w-28 align-middle">
@@ -445,9 +461,9 @@
                                     <span class="block text-[9px] font-normal text-emerald-800 font-sans">Otomatis Terhitung</span>
                                 </th>
 
-                                <th rowspan="2" class="py-3 px-3 text-center bg-slate-100 text-slate-700 font-bold w-28 align-middle" title="Nilai yang saat ini tersimpan di lembar bulanan utama">
-                                    Nilai Tersimpan
-                                    <span class="block text-[9px] font-normal text-slate-500 font-sans">Di Lembar Bulanan</span>
+                                <th rowspan="2" class="py-3 px-3 text-center bg-slate-100 text-slate-700 font-bold w-32 align-middle" title="Nilai Formatif gabungan (Tugas Harian + Ulangan Bulanan) yang masuk ke rapor">
+                                    Formatif Rapor
+                                    <span class="block text-[9px] font-normal text-slate-500 font-sans">Gabungan Harian &amp; Bulanan</span>
                                 </th>
                             </tr>
 
@@ -529,7 +545,7 @@
                                 @php
                                     $rek = $rekapPerSiswa[$ks->id] ?? null;
                                     $currAvg = $rek['avg_teori'] ?? null;
-                                    $savedBulanan = $rek['bulanan_tersimpan'] ?? null;
+                                    $savedFormatifRapor = $rek['rata_formatif_rapor'] ?? null;
                                 @endphp
                                 <tr class="hover:bg-slate-50/80 transition" id="row-siswa-{{ $ks->id }}">
                                     <td class="py-2.5 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
@@ -564,11 +580,11 @@
                                         </span>
                                     </td>
 
-                                    <!-- Nilai yang saat ini tersimpan di tabel bulanan -->
+                                    <!-- Nilai Formatif Rapor (Gabungan Harian & Bulanan) -->
                                     <td id="saved-bulanan-{{ $ks->id }}" class="py-2.5 px-3 text-center bg-slate-50 font-mono text-xs text-slate-600">
-                                        @if($savedBulanan !== null)
+                                        @if($savedFormatifRapor !== null)
                                             <span class="px-2 py-0.5 rounded-md font-bold bg-white border border-slate-200 text-slate-800">
-                                                {{ \App\Services\HitungNilaiService::formatAngka($savedBulanan) }}
+                                                {{ \App\Services\HitungNilaiService::formatAngka($savedFormatifRapor) }}
                                             </span>
                                         @else
                                             <span class="text-slate-400">-</span>
@@ -585,7 +601,7 @@
                     <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 font-medium">
                         <div class="flex items-center gap-1.5">
                             <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
-                            <span>Perubahan nilai akan otomatis mengupdate nilai formatif bulanan & nilai rapor semester.</span>
+                            <span>Perubahan nilai tugas harian tersimpan terpisah dari Ulangan Bulanan &amp; otomatis memperbarui Nilai Formatif Rapor.</span>
                         </div>
                         <span id="harianAutosaveStatus" class="hidden"></span>
                     </div>

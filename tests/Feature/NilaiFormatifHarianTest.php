@@ -161,17 +161,15 @@ class NilaiFormatifHarianTest extends TestCase
             'nilai' => 90,
         ]);
 
-        // 2. Verifikasi NilaiFormatifBulanan otomatis terisi rata-ratanya (85.0)
-        $bulanan = NilaiFormatifBulanan::where('kelas_siswa_id', $ks->id)
-            ->where('mapel_id', $mapel->id)
-            ->where('tahun', 2026)
-            ->where('bulan', 8)
-            ->first();
+        // 2. Verifikasi NilaiFormatifBulanan (Ulangan Bulanan) TIDAK ditimpa oleh Tugas Harian
+        $this->assertDatabaseMissing('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+        ]);
 
-        $this->assertNotNull($bulanan);
-        $this->assertEquals(85.0, (float) $bulanan->nilai);
-
-        // 3. Verifikasi otomatis sinkron ke NilaiRaporMapel (rata_formatif terisi, nilai_rapor & predikat tetap null sebelum STS & SAS lengkap)
+        // 3. Verifikasi otomatis sinkron ke NilaiRaporMapel (rata_formatif terisi 85.0, nilai_rapor & predikat tetap null sebelum STS & SAS lengkap)
         $rapor = NilaiRaporMapel::where('kelas_siswa_id', $ks->id)
             ->where('mapel_id', $mapel->id)
             ->where('tahun', 2026)
@@ -313,12 +311,16 @@ class NilaiFormatifHarianTest extends TestCase
                 'saved_at',
             ]);
 
-        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+        $this->assertDatabaseHas('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $penilaian->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 91,
+        ]);
+        $this->assertDatabaseMissing('nilai_formatif_bulanan', [
             'kelas_siswa_id' => $ks->id,
             'mapel_id' => $mapel->id,
             'tahun' => $tahun,
             'bulan' => $bulan,
-            'nilai' => 91,
         ]);
 
         $rapor = NilaiRaporMapel::where([
@@ -329,6 +331,7 @@ class NilaiFormatifHarianTest extends TestCase
         ])->first();
 
         $this->assertNotNull($rapor);
+        $this->assertEquals(91.0, (float) $rapor->rata_formatif);
         $this->assertEquals('A', $rapor->predikat);
         $this->assertNotEmpty($rapor->catatan);
         $this->assertFalse($rapor->catatan_manual);
@@ -345,11 +348,9 @@ class NilaiFormatifHarianTest extends TestCase
             'nilai' => 125,
         ])->assertStatus(422);
 
-        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+        $this->assertDatabaseHas('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $penilaian->id,
             'kelas_siswa_id' => $ks->id,
-            'mapel_id' => $mapel->id,
-            'tahun' => $tahun,
-            'bulan' => $bulan,
             'nilai' => 91,
         ]);
 
@@ -673,13 +674,13 @@ class NilaiFormatifHarianTest extends TestCase
             'kelas_siswa_id' => $ks->id,
             'nilai' => 90,
         ]);
-        $this->assertDatabaseHas('nilai_formatif_bulanan', [
-            'kelas_siswa_id' => $ks->id,
-            'mapel_id' => $mapel->id,
-            'tahun' => 2026,
-            'bulan' => 10,
-            'nilai' => 90,
-        ]);
+        $raporSetelahP1 = NilaiRaporMapel::where('kelas_siswa_id', $ks->id)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', 2026)
+            ->where('semester', 'ganjil')
+            ->first();
+        $this->assertNotNull($raporSetelahP1);
+        $this->assertEquals(90.0, (float) $raporSetelahP1->rata_formatif);
 
         // 2. Kosongkan seluruh kolom bulan Oktober
         $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.kosongkan', [
@@ -696,13 +697,8 @@ class NilaiFormatifHarianTest extends TestCase
             'penilaian_formatif_harian_id' => $p2->id,
             'kelas_siswa_id' => $ks->id,
         ]);
-        $this->assertDatabaseHas('nilai_formatif_bulanan', [
-            'kelas_siswa_id' => $ks->id,
-            'mapel_id' => $mapel->id,
-            'tahun' => 2026,
-            'bulan' => 10,
-            'nilai' => null,
-        ]);
+        $raporSetelahP1->refresh();
+        $this->assertNull($raporSetelahP1->rata_formatif);
     }
 
     public function test_kosongkan_nilai_formatif_bulanan_dari_lembar_1(): void
@@ -758,5 +754,109 @@ class NilaiFormatifHarianTest extends TestCase
             'bulan' => 11,
             'nilai' => 90,
         ]);
+    }
+
+    public function test_formatif_harian_dan_ulangan_bulanan_terpisah_dan_digabung_rata_rata_ke_rapor(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+        $ks = $kelas->kelasSiswa()->first();
+        $this->assertNotNull($ks);
+
+        // 1. Halaman Formatif Bulanan menampilkan 2 pilihan langsung (Ulangan Bulanan & Praktikum)
+        $tabBulanan = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => 2026,
+        ]));
+        $tabBulanan->assertOk();
+        $tabBulanan->assertSee('data-toggle-ulangan', false);
+        $tabBulanan->assertSee('data-toggle-praktikum', false);
+        $tabBulanan->assertSee('Ulangan Bulanan');
+        $tabBulanan->assertSee('Praktikum');
+
+        // 2. Guru isi Ulangan Bulanan (95) & Praktikum Bulanan (90) di Agustus
+        $this->actingAs($admin)->post(route('kelas.mapel.nilai.formatif', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'semester' => 'ganjil',
+            'formatif' => [$ks->id => [8 => 95]],
+            'praktik' => [$ks->id => [8 => 90]],
+        ])->assertRedirect();
+
+        // 3. Guru isi Tugas Harian Agustus: Harian 1 = 80, Harian 2 = 90 (rata-rata harian = 85.0)
+        $p1 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nama' => 'Tugas 1',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+        $p2 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nama' => 'Tugas 2',
+            'jenis' => 'teori',
+            'urutan' => 2,
+        ]);
+
+        $this->actingAs($admin)->post(route('kelas.mapel.formatif-harian.simpan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nilai' => [
+                $p1->id => [$ks->id => 80],
+                $p2->id => [$ks->id => 90],
+            ],
+        ])->assertRedirect();
+
+        // 4. Pastikan nilai Ulangan Bulanan & Praktikum TIDAK tertimpa oleh Tugas Harian
+        $this->assertDatabaseHas('nilai_formatif_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nilai' => 95,
+            'nilai_praktik' => 90,
+        ]);
+
+        // 5. Pastikan rata_formatif rapor menggabungkan ketiganya: (95 + 90 + 85) / 3 = 90.0
+        $rapor = NilaiRaporMapel::where('kelas_siswa_id', $ks->id)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', 2026)
+            ->where('semester', 'ganjil')
+            ->first();
+        $this->assertNotNull($rapor);
+        $this->assertEquals(90.0, (float) $rapor->rata_formatif);
+
+        // 6. Mengosongkan Formatif Bulanan Agustus TIDAK menghapus Tugas Harian, rata_formatif kembali ke 85.0
+        $this->actingAs($admin)->post(route('kelas.mapel.nilai.formatif.kosongkan', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'tahun' => 2026,
+            'semester' => 'ganjil',
+            'bulan' => '8',
+            'konfirmasi' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p1->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 80,
+        ]);
+
+        $rapor->refresh();
+        $this->assertEquals(85.0, (float) $rapor->rata_formatif);
     }
 }

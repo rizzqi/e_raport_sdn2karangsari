@@ -10,7 +10,6 @@ use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\NilaiEkstrakurikuler;
 use App\Models\NilaiFormatifBulanan;
-use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
@@ -127,12 +126,22 @@ class NilaiMapelController extends Controller
 
         $ksIds = $kelasSiswaList->pluck('id');
 
-        // 1. Ambil Nilai Formatif Bulanan (Semua bulan di semester ini untuk mapel aktif)
+        // 1. Ambil Nilai Formatif Bulanan (Ulangan & Praktikum Bulanan) + Rata-rata Formatif Harian (Tugas)
         $allFormatif = $mapel ? NilaiFormatifBulanan::whereIn('kelas_siswa_id', $ksIds)
             ->where('mapel_id', $mapel->id)
             ->where('tahun', $tahun)
             ->whereIn('bulan', array_keys($bulanSemester))
             ->get() : collect();
+
+        $harianPerSiswaMap = $mapel
+            ? HitungNilaiService::getRataHarianPerBulan(
+                $ksIds->all(),
+                $kelas->id,
+                $mapel->id,
+                $tahun,
+                array_keys($bulanSemester)
+            )
+            : [];
 
         // 2. Ambil Nilai UTS (dari tabel nilai periode 'sts' atau dari nilai_rapor_mapel)
         $nilaiUtsList = $mapel ? Nilai::whereIn('kelas_siswa_id', $ksIds)
@@ -177,24 +186,14 @@ class NilaiMapelController extends Controller
             $formatifSiswa = $allFormatif->where('kelas_siswa_id', $ks->id)->keyBy('bulan');
             $recRapor = $nilaiRaporList->get($ks->id);
 
-            // Nilai bulanan
+            // Nilai bulanan (Ulangan Bulanan & Praktikum Bulanan) — terpisah dari Tugas Harian
             $bulanNilai = [];
-            $bulanPraktik = []; // Khusus PJOK (formatif & praktikum setiap bulan)
-            $terisiFormatif = [];
+            $bulanPraktik = [];
 
             foreach ($bulanSemester as $bNum => $bNama) {
                 $rec = $formatifSiswa->get($bNum);
-                $val = ($rec && $rec->nilai !== null) ? (float) $rec->nilai : null;
-                $bulanNilai[$bNum] = $val;
-                if ($val !== null) {
-                    $terisiFormatif[] = $val;
-                }
-
-                $valPrak = ($rec && $rec->nilai_praktik !== null) ? (float) $rec->nilai_praktik : null;
-                $bulanPraktik[$bNum] = $valPrak;
-                if ($valPrak !== null) {
-                    $terisiFormatif[] = $valPrak;
-                }
+                $bulanNilai[$bNum] = ($rec && $rec->nilai !== null) ? (float) $rec->nilai : null;
+                $bulanPraktik[$bNum] = ($rec && $rec->nilai_praktik !== null) ? (float) $rec->nilai_praktik : null;
             }
 
             // Praktik untuk Pendidikan Agama (2 kali: 1 sebelum UTS dan 1 sebelum ujian akhir)
@@ -203,16 +202,22 @@ class NilaiMapelController extends Controller
             if ($isAgama) {
                 $valPrak1 = ($recRapor && $recRapor->praktik_1 !== null) ? (float) $recRapor->praktik_1 : null;
                 $valPrak2 = ($recRapor && $recRapor->praktik_2 !== null) ? (float) $recRapor->praktik_2 : null;
-                if ($valPrak1 !== null) {
-                    $terisiFormatif[] = $valPrak1;
-                }
-                if ($valPrak2 !== null) {
-                    $terisiFormatif[] = $valPrak2;
-                }
             }
 
-            // Rata-rata formatif (hanya dari komponen yang sudah terisi)
-            $rataFormatif = count($terisiFormatif) > 0 ? round(array_sum($terisiFormatif) / count($terisiFormatif), 1) : null;
+            $harianSiswa = $harianPerSiswaMap[$ks->id] ?? [];
+
+            // Rata-rata formatif gabungan (Ulangan Bulanan + Praktikum Bulanan + Rata-rata Tugas Harian per bulan)
+            $hasilFormatif = HitungNilaiService::hitungRataFormatifDariKomponen(
+                $bulanNilai,
+                $bulanPraktik,
+                $harianSiswa,
+                array_keys($bulanSemester),
+                $isAgama,
+                $valPrak1,
+                $valPrak2
+            );
+            $rataFormatif = $hasilFormatif['rata'];
+            $formatifCount = $hasilFormatif['count'];
 
             // UTS
             $recUts = $nilaiUtsList->get($ks->id);
@@ -270,6 +275,8 @@ class NilaiMapelController extends Controller
                 'siswa' => $ks->siswa,
                 'bulanNilai' => $bulanNilai,
                 'bulanPraktik' => $bulanPraktik,
+                'harianPerBulan' => $harianSiswa,
+                'formatifCount' => $formatifCount,
                 'praktik_1' => $valPrak1,
                 'praktik_2' => $valPrak2,
                 'rataFormatif' => $rataFormatif,
@@ -340,10 +347,13 @@ class NilaiMapelController extends Controller
             foreach ($allMapel as $m) {
                 $kkmM = $kelas->getKkmForMapel($m);
 
-                // Rata-rata formatif dari bulan yang sudah terisi
+                // Rata-rata formatif gabungan (prioritas dari rapor yang tersinkron, fallback bulanan)
                 $fList = $formatifStudent->get($m->id, collect());
                 $fFilled = $fList->whereNotNull('nilai')->pluck('nilai')->map(fn ($v) => (float) $v);
-                $rataF = $fFilled->isNotEmpty() ? round($fFilled->avg(), 1) : null;
+                $recRap = $raporStudent->get($m->id);
+                $rataF = ($recRap && $recRap->rata_formatif !== null)
+                    ? (float) $recRap->rata_formatif
+                    : ($fFilled->isNotEmpty() ? round($fFilled->avg(), 1) : null);
 
                 // UTS & UAS
                 $recU = $utsStudent->get($m->id);
@@ -351,8 +361,6 @@ class NilaiMapelController extends Controller
 
                 $recA = $uasStudent->get($m->id);
                 $valA = ($recA && $recA->sumatif !== null) ? (float) $recA->sumatif : null;
-
-                $recRap = $raporStudent->get($m->id);
                 if ($valU === null && $recRap && $recRap->nilai_uts !== null) {
                     $valU = (float) $recRap->nilai_uts;
                 }
@@ -1159,30 +1167,24 @@ class NilaiMapelController extends Controller
             $isAgama,
             $mapel,
             $tahun,
-            $semester,
-            $bobotFormatif,
-            $bobotUts,
-            $bobotUas,
-            $fase
+            $semester
+
         ) {
             foreach ($allKsIds as $ksId) {
                 $bulans = $formatifData[$ksId] ?? [];
                 $prakBulans = $praktikData[$ksId] ?? [];
-                $terisi = [];
 
                 foreach ($bulanSemester as $bNum => $bNama) {
                     $rawVal = $bulans[$bNum] ?? null;
                     $val = null;
                     if ($rawVal !== null && trim((string) $rawVal) !== '') {
                         $val = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawVal))));
-                        $terisi[] = $val;
                     }
 
                     $valPrak = null;
                     $rawPrak = $prakBulans[$bNum] ?? null;
                     if ($rawPrak !== null && trim((string) $rawPrak) !== '') {
                         $valPrak = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawPrak))));
-                        $terisi[] = $valPrak;
                     }
 
                     NilaiFormatifBulanan::updateOrCreate([
@@ -1203,19 +1205,14 @@ class NilaiMapelController extends Controller
                     $rawPrak1 = $praktik1Data[$ksId] ?? null;
                     if ($rawPrak1 !== null && trim((string) $rawPrak1) !== '') {
                         $valPrak1 = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawPrak1))));
-                        $terisi[] = $valPrak1;
                     }
                     $rawPrak2 = $praktik2Data[$ksId] ?? null;
                     if ($rawPrak2 !== null && trim((string) $rawPrak2) !== '') {
                         $valPrak2 = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawPrak2))));
-                        $terisi[] = $valPrak2;
                     }
                 }
 
-                // Hitung rata-rata formatif baru dari semua komponen yang sudah terisi
-                $rataFormatif = count($terisi) > 0 ? round(array_sum($terisi) / count($terisi), 1) : null;
-
-                // Sinkronisasi ke NilaiRaporMapel
+                // Sinkronisasi ke NilaiRaporMapel (gabungkan Ulangan Bulanan + Tugas Harian)
                 $rapor = NilaiRaporMapel::firstOrNew([
                     'kelas_siswa_id' => $ksId,
                     'mapel_id' => $mapel->id,
@@ -1233,24 +1230,15 @@ class NilaiMapelController extends Controller
                         ->where('periode', 'sas')
                         ->value('sumatif');
 
-                    $rapor->rata_formatif = $rataFormatif;
                     $rapor->nilai_uts = $utsDariTabel !== null ? (float) $utsDariTabel : null;
                     $rapor->nilai_uas = $uasDariTabel !== null ? (float) $uasDariTabel : null;
                     if ($isAgama) {
                         $rapor->praktik_1 = $valPrak1;
                         $rapor->praktik_2 = $valPrak2;
                     }
-                    $rapor->nilai_rapor = $this->hitungNilaiRapor(
-                        $rataFormatif,
-                        $rapor->nilai_uts,
-                        $rapor->nilai_uas,
-                        $bobotFormatif,
-                        $bobotUts,
-                        $bobotUas
-                    );
-                    $rapor->predikat = NilaiRaporMapel::hitungPredikat($rapor->nilai_rapor);
-                    HitungNilaiService::sinkronkanCatatanOtomatis($rapor, $mapel, $fase);
                     $rapor->save();
+
+                    HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
                 }
             }
         });
@@ -1304,20 +1292,7 @@ class NilaiMapelController extends Controller
         $allKsIds = $kelas->kelasSiswa()->pluck('id');
         $deletedCount = 0;
 
-        DB::transaction(function () use ($kelas, $mapel, $tahun, $semester, $bulanParam, $targetBulan, $allKsIds, &$deletedCount): void {
-            $penilaianIds = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
-                ->where('mapel_id', $mapel->id)
-                ->where('tahun', $tahun)
-                ->whereIn('bulan', $targetBulan)
-                ->pluck('id');
-
-            if ($penilaianIds->isNotEmpty()) {
-                $deletedCount += NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianIds)
-                    ->whereIn('kelas_siswa_id', $allKsIds)
-                    ->delete();
-                PenilaianFormatifHarian::whereIn('id', $penilaianIds)->delete();
-            }
-
+        DB::transaction(function () use ($mapel, $tahun, $semester, $bulanParam, $targetBulan, $allKsIds, &$deletedCount): void {
             $deletedCount += NilaiFormatifBulanan::whereIn('kelas_siswa_id', $allKsIds)
                 ->where('mapel_id', $mapel->id)
                 ->where('tahun', $tahun)

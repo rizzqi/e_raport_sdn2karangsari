@@ -91,18 +91,33 @@
         </div>
     </div>
 
-    <!-- Pilihan Tab Mapel -->
-    <div class="flex space-x-2 overflow-x-auto pb-2 scrollbar-none">
-        @foreach($mapels as $m)
-            <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id, 'mapel_id' => $m->id, 'periode' => $periode]) }}"
-               class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center {{ $activeMapel && $activeMapel->id === $m->id ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">
-                <span class="w-4 h-4 rounded-full bg-white/20 text-center mr-1.5 text-[10px]">{{ $m->urutan }}</span>
-                {{ $m->nama }}
-                <span class="ml-1.5 text-[10px] opacity-80">(KKM: {{ $kelas->getKkmForMapel($m) }})</span>
-            </a>
-        @endforeach
+    <!-- Pilihan Dropdown Mapel -->
+    @php
+        $inputKelasMapelItems = $mapels->map(function ($m) use ($kelas, $activeMapel, $periode) {
+            $kkmMapel = $kelas->getKkmForMapel($m);
+
+            return [
+                'id' => $m->id,
+                'nama' => $m->nama,
+                'url' => route('nilai.input.kelas', ['kelas' => $kelas->id, 'mapel_id' => $m->id, 'periode' => $periode]),
+                'active' => $activeMapel && $activeMapel->id === $m->id,
+                'badge' => $kkmMapel,
+                'badge_title' => 'KKM ' . $kkmMapel,
+                'badge_tone' => 'slate',
+            ];
+        })->all();
+    @endphp
+    <div class="bg-white p-2.5 sm:px-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        @include('partials.mapel_dropdown', [
+            'items' => $inputKelasMapelItems,
+            'labelPrefix' => 'Mapel:',
+            'placeholder' => 'Pilih Mata Pelajaran',
+            'accent' => 'emerald',
+            'align' => 'left',
+        ])
+
         <a href="{{ route('kelas.sia-pembiasaan.index', ['kelas' => $kelas->id, 'periode' => $periode]) }}"
-           class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs"
+           class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs shrink-0"
            title="Input Kehadiran (Sakit, Izin, Alpa) dan Pembiasaan Sekelas">
             <i class="fa-solid fa-star text-amber-600 mr-1.5"></i>
             SIA & Pembiasaan
@@ -116,7 +131,7 @@
             <input type="hidden" name="periode" value="{{ $periode }}">
             <input type="hidden" name="mapel_id" value="{{ $activeMapel->id }}">
 
-            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative z-0">
                 <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
                     <div>
                         <div class="flex flex-wrap items-center gap-2">

@@ -10,9 +10,11 @@ use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\NilaiEkstrakurikuler;
 use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
+use App\Models\PenilaianFormatifHarian;
 use App\Models\Sekolah;
 use Illuminate\Support\Collection;
 
@@ -101,24 +103,57 @@ class HitungNilaiService
             $bobotUts = $sekolah ? $sekolah->getBobotUts() : 30;
             $bobotUas = $sekolah ? $sekolah->getBobotUas() : 30;
 
-            // 1. Ekstrak Nilai Formatif (Rata-rata Harian / Bulanan Proses)
+            // 1. Ekstrak Nilai Formatif (Gabungan Rata-rata Tugas Harian & Ulangan Bulanan)
             $valFormatif = $recRapor?->rata_formatif;
             if ($valFormatif === null) {
                 $bulanSemester = $semesterAktif === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
-                $fQuery = NilaiFormatifBulanan::where('kelas_siswa_id', $kelasSiswa->id)
-                    ->where('mapel_id', $mapel->id)
-                    ->whereIn('bulan', $bulanSemester)
-                    ->whereNotNull('nilai');
+                $thnInt = null;
                 if ($tahunAjaran && $tahunAjaran->tahun) {
-                    $thnInt = (int) substr($tahunAjaran->tahun, 0, 4);
-                    if ($thnInt > 2000) {
-                        $fQuery->where('tahun', $thnInt);
+                    $parsedThn = (int) substr($tahunAjaran->tahun, 0, 4);
+                    if ($parsedThn > 2000) {
+                        $thnInt = $parsedThn;
                     }
                 }
-                $fVals = $fQuery->pluck('nilai')->map(fn ($v) => (float) $v)->all();
-                if (count($fVals) > 0) {
-                    $valFormatif = round(array_sum($fVals) / count($fVals), 1);
+
+                $fQuery = NilaiFormatifBulanan::where('kelas_siswa_id', $kelasSiswa->id)
+                    ->where('mapel_id', $mapel->id)
+                    ->whereIn('bulan', $bulanSemester);
+                if ($thnInt !== null) {
+                    $fQuery->where('tahun', $thnInt);
                 }
+                $fRecords = $fQuery->get()->keyBy('bulan');
+
+                $bulanNilai = [];
+                $bulanPraktik = [];
+                foreach ($bulanSemester as $bNum) {
+                    $fRec = $fRecords->get($bNum);
+                    $bulanNilai[$bNum] = ($fRec && $fRec->nilai !== null) ? (float) $fRec->nilai : null;
+                    $bulanPraktik[$bNum] = ($fRec && $fRec->nilai_praktik !== null) ? (float) $fRec->nilai_praktik : null;
+                }
+
+                $harianPerBulan = [];
+                if ($kelas) {
+                    $harianMap = self::getRataHarianPerBulan(
+                        [$kelasSiswa->id],
+                        $kelas->id,
+                        $mapel->id,
+                        $thnInt ?? now()->year,
+                        $bulanSemester
+                    );
+                    $harianPerBulan = $harianMap[$kelasSiswa->id] ?? [];
+                }
+
+                $isAgamaMapel = method_exists($mapel, 'isAgama') ? $mapel->isAgama() : false;
+                $hasilFormatif = self::hitungRataFormatifDariKomponen(
+                    $bulanNilai,
+                    $bulanPraktik,
+                    $harianPerBulan,
+                    $bulanSemester,
+                    $isAgamaMapel,
+                    $recRapor?->praktik_1 !== null ? (float) $recRapor->praktik_1 : null,
+                    $recRapor?->praktik_2 !== null ? (float) $recRapor->praktik_2 : null
+                );
+                $valFormatif = $hasilFormatif['rata'];
             }
             if ($valFormatif === null) {
                 $valFormatif = $n?->formatif !== null ? (float) $n->formatif : null;
@@ -1799,11 +1834,139 @@ class HitungNilaiService
     }
 
     /**
-     * Sinkronkan rata-rata formatif dari NilaiFormatifBulanan ke NilaiRaporMapel
+     * Ambil rata-rata nilai Formatif Harian (tugas sehari-hari) per siswa per bulan dalam 2 bulk query (tanpa N+1).
+     *
+     * @param  array<int, int>  $kelasSiswaIds
+     * @param  array<int, int>  $bulanSemester
+     * @return array<int, array<int, array{teori: ?float, praktik: ?float}>>
+     */
+    public static function getRataHarianPerBulan(
+        array $kelasSiswaIds,
+        int $kelasId,
+        int $mapelId,
+        int $tahun,
+        array $bulanSemester,
+    ): array {
+        if (empty($kelasSiswaIds) || empty($bulanSemester)) {
+            return [];
+        }
+
+        $penilaianList = PenilaianFormatifHarian::where('kelas_id', $kelasId)
+            ->where('mapel_id', $mapelId)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanSemester)
+            ->get(['id', 'bulan', 'jenis']);
+
+        if ($penilaianList->isEmpty()) {
+            return [];
+        }
+
+        $penilaianMeta = $penilaianList->keyBy('id');
+        $nilaiRows = NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianList->pluck('id'))
+            ->whereIn('kelas_siswa_id', $kelasSiswaIds)
+            ->whereNotNull('nilai')
+            ->get(['penilaian_formatif_harian_id', 'kelas_siswa_id', 'nilai']);
+
+        $buckets = [];
+        foreach ($nilaiRows as $row) {
+            $meta = $penilaianMeta->get($row->penilaian_formatif_harian_id);
+            if (! $meta) {
+                continue;
+            }
+
+            $ksId = (int) $row->kelas_siswa_id;
+            $bulan = (int) $meta->bulan;
+            $jenisKey = $meta->jenis === 'praktik' ? 'praktik' : 'teori';
+            $buckets[$ksId][$bulan][$jenisKey][] = (float) $row->nilai;
+        }
+
+        $result = [];
+        foreach ($buckets as $ksId => $perBulan) {
+            foreach ($perBulan as $bulan => $jenisMap) {
+                $teoriVals = $jenisMap['teori'] ?? [];
+                $praktikVals = $jenisMap['praktik'] ?? [];
+                $result[$ksId][$bulan] = [
+                    'teori' => count($teoriVals) > 0 ? round(array_sum($teoriVals) / count($teoriVals), 1) : null,
+                    'praktik' => count($praktikVals) > 0 ? round(array_sum($praktikVals) / count($praktikVals), 1) : null,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Hitung rata-rata Formatif gabungan dari Ulangan Bulanan, Praktikum Bulanan, dan rata-rata Tugas Harian per bulan.
+     *
+     * @param  array<int, ?float>  $bulanNilai
+     * @param  array<int, ?float>  $bulanPraktik
+     * @param  array<int, array{teori?: ?float, praktik?: ?float}>  $harianPerBulan
+     * @param  array<int, int>  $bulanSemester
+     * @return array{rata: ?float, count: int}
+     */
+    public static function hitungRataFormatifDariKomponen(
+        array $bulanNilai,
+        array $bulanPraktik,
+        array $harianPerBulan,
+        array $bulanSemester,
+        bool $isAgama = false,
+        ?float $praktik1 = null,
+        ?float $praktik2 = null,
+    ): array {
+        $terisi = [];
+
+        foreach ($bulanSemester as $bNum) {
+            $valUlangan = $bulanNilai[$bNum] ?? null;
+            if ($valUlangan !== null) {
+                $terisi[] = (float) $valUlangan;
+            }
+
+            $valPraktik = $bulanPraktik[$bNum] ?? null;
+            if ($valPraktik !== null) {
+                $terisi[] = (float) $valPraktik;
+            }
+
+            $valHarianTeori = $harianPerBulan[$bNum]['teori'] ?? null;
+            if ($valHarianTeori !== null) {
+                $terisi[] = (float) $valHarianTeori;
+            }
+
+            $valHarianPraktik = $harianPerBulan[$bNum]['praktik'] ?? null;
+            if ($valHarianPraktik !== null) {
+                $terisi[] = (float) $valHarianPraktik;
+            }
+        }
+
+        if ($isAgama) {
+            if ($praktik1 !== null) {
+                $terisi[] = (float) $praktik1;
+            }
+            if ($praktik2 !== null) {
+                $terisi[] = (float) $praktik2;
+            }
+        }
+
+        $count = count($terisi);
+
+        return [
+            'rata' => $count > 0 ? round(array_sum($terisi) / $count, 1) : null,
+            'count' => $count,
+        ];
+    }
+
+    /**
+     * Sinkronkan rata-rata formatif gabungan (Formatif Harian + Formatif Bulanan) ke NilaiRaporMapel.
      */
     public static function syncFormatifToRaporMapel(int|KelasSiswa $kelasSiswa, int|MataPelajaran $mapel, int $tahun, string $semester = 'ganjil'): ?NilaiRaporMapel
     {
-        $ksId = $kelasSiswa instanceof KelasSiswa ? $kelasSiswa->id : $kelasSiswa;
+        $ks = $kelasSiswa instanceof KelasSiswa
+            ? $kelasSiswa->loadMissing('kelas.sekolah')
+            : KelasSiswa::with('kelas.sekolah')->find($kelasSiswa);
+        if (! $ks) {
+            return null;
+        }
+
+        $ksId = $ks->id;
         $mapelObj = $mapel instanceof MataPelajaran ? $mapel : MataPelajaran::find($mapel);
         if (! $mapelObj) {
             return null;
@@ -1818,20 +1981,24 @@ class HitungNilaiService
             ->where('mapel_id', $mapelObj->id)
             ->where('tahun', $tahun)
             ->whereIn('bulan', $bulanSemester)
-            ->get();
+            ->get()
+            ->keyBy('bulan');
 
-        $isPjok = method_exists($mapelObj, 'isPjok') ? $mapelObj->isPjok() : false;
-        $isAgama = method_exists($mapelObj, 'isAgama') ? $mapelObj->isAgama() : false;
-
-        $terisi = [];
-        foreach ($records as $r) {
-            if ($r->nilai !== null) {
-                $terisi[] = (float) $r->nilai;
-            }
-            if ($r->nilai_praktik !== null) {
-                $terisi[] = (float) $r->nilai_praktik;
-            }
+        $bulanNilai = [];
+        $bulanPraktik = [];
+        foreach ($bulanSemester as $bNum) {
+            $r = $records->get($bNum);
+            $bulanNilai[$bNum] = ($r && $r->nilai !== null) ? (float) $r->nilai : null;
+            $bulanPraktik[$bNum] = ($r && $r->nilai_praktik !== null) ? (float) $r->nilai_praktik : null;
         }
+
+        $harianPerBulan = [];
+        if ($ks->kelas_id) {
+            $harianMap = self::getRataHarianPerBulan([$ksId], (int) $ks->kelas_id, $mapelObj->id, $tahun, $bulanSemester);
+            $harianPerBulan = $harianMap[$ksId] ?? [];
+        }
+
+        $isAgama = method_exists($mapelObj, 'isAgama') ? $mapelObj->isAgama() : false;
 
         $rapor = NilaiRaporMapel::firstOrNew([
             'kelas_siswa_id' => $ksId,
@@ -1840,20 +2007,19 @@ class HitungNilaiService
             'semester' => $semesterLower,
         ]);
 
-        if ($isAgama) {
-            if ($rapor->praktik_1 !== null) {
-                $terisi[] = (float) $rapor->praktik_1;
-            }
-            if ($rapor->praktik_2 !== null) {
-                $terisi[] = (float) $rapor->praktik_2;
-            }
-        }
-
-        $rataFormatif = count($terisi) > 0 ? round(array_sum($terisi) / count($terisi), 1) : null;
+        $hasilFormatif = self::hitungRataFormatifDariKomponen(
+            $bulanNilai,
+            $bulanPraktik,
+            $harianPerBulan,
+            $bulanSemester,
+            $isAgama,
+            $rapor->praktik_1 !== null ? (float) $rapor->praktik_1 : null,
+            $rapor->praktik_2 !== null ? (float) $rapor->praktik_2 : null
+        );
+        $rataFormatif = $hasilFormatif['rata'];
 
         if (! $rapor->is_locked) {
-            $ks = $kelasSiswa instanceof KelasSiswa ? $kelasSiswa->loadMissing('kelas.sekolah') : KelasSiswa::with('kelas.sekolah')->find($ksId);
-            $sekolah = $ks?->kelas?->sekolah ?? Sekolah::first();
+            $sekolah = $ks->kelas?->sekolah ?? Sekolah::first();
             $bobotFormatif = $sekolah ? $sekolah->getBobotFormatif() : 40;
             $bobotUts = $sekolah ? $sekolah->getBobotUts() : 30;
             $bobotUas = $sekolah ? $sekolah->getBobotUas() : 30;
@@ -1869,7 +2035,7 @@ class HitungNilaiService
                 true
             );
             $rapor->predikat = NilaiRaporMapel::hitungPredikat($rapor->nilai_rapor);
-            self::sinkronkanCatatanOtomatis($rapor, $mapelObj, $ks?->kelas?->fase ?? 'A');
+            self::sinkronkanCatatanOtomatis($rapor, $mapelObj, $ks->kelas?->fase ?? 'A');
             $rapor->save();
         }
 
