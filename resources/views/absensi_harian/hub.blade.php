@@ -3,329 +3,337 @@
 @section('title', 'Pusat Absensi Harian')
 
 @section('content')
-<div class="space-y-6">
+@php
+    $yesterday = \Carbon\Carbon::parse($tanggal)->subDay()->format('Y-m-d');
+    $tomorrow = \Carbon\Carbon::parse($tanggal)->addDay()->format('Y-m-d');
+    $today = now()->format('Y-m-d');
+@endphp
+<div class="space-y-4" x-data="{ showPanduan: false }">
 
-    <!-- Header & Date Filter -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-        <div class="flex items-center space-x-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-lg shadow-amber-500/25 ring-4 ring-amber-500/10 shrink-0">
-                <i class="fa-solid fa-calendar-check text-xl"></i>
+    <!-- 1. Header Ringkas + Filter Tanggal + Toggle Petunjuk (Dilipat Default) -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <i class="fa-solid fa-calendar-check text-base"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                            Pusat Absensi Harian
+                        </h1>
+                        @if($user->isAdmin())
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                {{ $kelasList->count() }} Rombel
+                            </span>
+                        @elseif($user->isKepsek())
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                Mode Pantau ({{ $kelasList->count() }} Rombel)
+                            </span>
+                        @else
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                {{ $kelasList->count() }} Rombel Diampu
+                            </span>
+                        @endif
+                    </div>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        <strong class="text-slate-800">{{ $tanggalObj->translatedFormat('l, d F Y') }}</strong>
+                        <span class="text-slate-300 mx-1">&middot;</span>
+                        Presensi Wali Kelas, Pendidikan Agama, &amp; PJOK
+                    </p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                    <span>Pusat Absensi Harian</span>
-                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                        SDN 2 Karangsari
-                    </span>
-                </h1>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    Presensi harian terpadu untuk <strong>Wali Kelas</strong>, <strong>Guru Pendidikan Agama</strong>, dan <strong>Guru PJOK</strong>.
-                </p>
+
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+                <!-- Filter Tanggal Harian -->
+                <form method="GET" action="{{ route('absensi-harian.index') }}" class="flex items-center gap-2 flex-wrap">
+                    <label for="tanggal" class="sr-only">Tanggal Presensi</label>
+                    <input type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}"
+                           onchange="this.form.submit()"
+                           class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+
+                    <div class="inline-flex rounded-xl overflow-hidden border border-slate-200 bg-white">
+                        <a href="{{ route('absensi-harian.index', ['tanggal' => $yesterday]) }}" title="Kemarin"
+                           class="px-2.5 py-1.5 hover:bg-slate-100 text-slate-700 text-xs border-r border-slate-200 transition">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </a>
+                        <a href="{{ route('absensi-harian.index', ['tanggal' => $today]) }}" title="Hari Ini"
+                           class="px-2.5 py-1.5 hover:bg-slate-100 text-slate-800 text-xs font-bold border-r border-slate-200 transition">
+                            Hari Ini
+                        </a>
+                        <a href="{{ route('absensi-harian.index', ['tanggal' => $tomorrow]) }}" title="Besok"
+                           class="px-2.5 py-1.5 hover:bg-slate-100 text-slate-700 text-xs transition">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </a>
+                    </div>
+                </form>
+
+                <!-- Toggle Petunjuk (Dilipat Default agar Pekerjaan Langsung Muncul di Atas) -->
+                <button type="button"
+                        @click="showPanduan = !showPanduan"
+                        :aria-expanded="showPanduan.toString()"
+                        data-hub-panduan-toggle
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition inline-flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-circle-info text-slate-500"></i>
+                    <span>Petunjuk</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 transition-transform" :class="{ 'rotate-180': showPanduan }"></i>
+                </button>
             </div>
         </div>
 
-        <!-- Filter Tanggal Harian -->
-        <form method="GET" action="{{ route('absensi-harian.index') }}" class="flex items-center gap-2 flex-wrap">
-            <label for="tanggal" class="text-xs font-bold text-slate-600 shrink-0">
-                <i class="fa-regular fa-calendar mr-1"></i> Tanggal:
-            </label>
-            <input type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}"
-                onchange="this.form.submit()"
-                class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none shadow-xs">
-            
-            @php
-                $yesterday = \Carbon\Carbon::parse($tanggal)->subDay()->format('Y-m-d');
-                $tomorrow = \Carbon\Carbon::parse($tanggal)->addDay()->format('Y-m-d');
-                $today = now()->format('Y-m-d');
-            @endphp
-            <div class="inline-flex rounded-xl shadow-xs overflow-hidden border border-slate-200">
-                <a href="{{ route('absensi-harian.index', ['tanggal' => $yesterday]) }}" title="Kemarin"
-                   class="px-2.5 py-2 bg-white hover:bg-slate-100 text-slate-600 text-xs border-r border-slate-200">
-                    <i class="fa-solid fa-chevron-left"></i>
-                </a>
-                <a href="{{ route('absensi-harian.index', ['tanggal' => $today]) }}" title="Hari Ini"
-                   class="px-2.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border-r border-slate-200">
-                    Hari Ini
-                </a>
-                <a href="{{ route('absensi-harian.index', ['tanggal' => $tomorrow]) }}" title="Besok"
-                   class="px-2.5 py-2 bg-white hover:bg-slate-100 text-slate-600 text-xs">
-                    <i class="fa-solid fa-chevron-right"></i>
-                </a>
+        <!-- Kotak Petunjuk Terlipat (Hanya Muncul Saat Dibuka) -->
+        <div x-show="showPanduan"
+             x-cloak
+             x-transition.opacity.duration.150ms
+             data-hub-panduan-panel
+             class="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-700 space-y-2.5"
+             style="display: none;">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+                    <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+                        <i class="fa-solid fa-chalkboard-user text-emerald-600"></i> 1. Wali Kelas
+                    </strong>
+                    <p class="text-slate-600 leading-relaxed">Presensi rombel harian yang dapat disinkronkan langsung ke rekap SIA rapor semester.</p>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+                    <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+                        <i class="fa-solid fa-book-quran text-emerald-600"></i> 2. Pendidikan Agama
+                    </strong>
+                    <p class="text-slate-600 leading-relaxed">Presensi per sesi jam pelajaran Agama lengkap dengan catatan pembiasaan/ibadah.</p>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+                    <strong class="text-slate-900 flex items-center gap-1.5 mb-1">
+                        <i class="fa-solid fa-person-running text-emerald-600"></i> 3. PJOK
+                    </strong>
+                    <p class="text-slate-600 leading-relaxed">Presensi praktik lapangan PJOK beserta catatan kondisi fisik siswa.</p>
+                </div>
             </div>
-        </form>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
+                @if($user->isKepsek())
+                    <span><i class="fa-solid fa-eye text-indigo-600 mr-1"></i> Klik tombol <strong>Wali / Agama / PJOK</strong> pada tiap kelas untuk memantau &amp; mencetak presensi (Mode Pantau).</span>
+                @else
+                    <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Tombol aktif = berwenang mengisi</span>
+                    <span><i class="fa-solid fa-lock text-slate-500 mr-1"></i> Terkunci = pengampu lain</span>
+                @endif
+            </div>
+        </div>
     </div>
 
-    <!-- Banner Tanggal Terpilih & Statistik Hari Ini -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3.5">
-        <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-4 shadow-sm border border-slate-800 flex flex-col justify-between col-span-2 sm:col-span-4 lg:col-span-1">
-            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tanggal Aktif</span>
-            <div class="my-1">
-                <span class="text-xl font-black block leading-tight text-amber-400">
-                    {{ $tanggalObj->translatedFormat('l') }}
+    <!-- 2. Kartu Ringkasan KPI -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-hub-kpi>
+        <div class="bg-white rounded-2xl p-4 shadow-2xs border {{ ($stats['belum_diisi'] ?? 0) > 0 ? 'border-amber-200' : 'border-slate-200/90' }} flex items-center justify-between col-span-2 sm:col-span-1">
+            <div>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wider block">Belum Diisi</span>
+                <span class="text-2xl font-black tabular-nums mt-0.5 block {{ ($stats['belum_diisi'] ?? 0) > 0 ? 'text-amber-700' : 'text-slate-900' }}">
+                    {{ $stats['belum_diisi'] ?? 0 }}
                 </span>
-                <span class="text-xs text-slate-200 font-medium">
-                    {{ $tanggalObj->translatedFormat('d F Y') }}
+                <span class="text-xs text-slate-600 block mt-0.5">
+                    dari {{ $stats['total_siswa'] ?? 0 }} siswa
                 </span>
             </div>
-            <span class="text-[10px] text-slate-400 flex items-center gap-1">
-                <i class="fa-solid fa-clock-rotate-left"></i> Presensi Real-time
-            </span>
+            <div class="w-10 h-10 rounded-xl {{ ($stats['belum_diisi'] ?? 0) > 0 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200' }} flex items-center justify-center text-base border shrink-0">
+                <i class="fa-solid fa-clock"></i>
+            </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between">
+        <div class="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 flex items-center justify-between">
             <div>
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Hadir (H)</span>
-                <span class="text-2xl font-black text-emerald-600">{{ $stats['hadir'] }}</span>
-                <span class="text-[10px] text-slate-400 block mt-0.5">Siswa hadir</span>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wider block">Hadir (H)</span>
+                <span class="text-2xl font-black text-emerald-700 tabular-nums mt-0.5 block">{{ $stats['hadir'] }}</span>
+                <span class="text-xs text-slate-600 block mt-0.5">Siswa hadir</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg border border-emerald-100">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-base border border-emerald-200 shrink-0">
                 <i class="fa-solid fa-user-check"></i>
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between">
+        <div class="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 flex items-center justify-between">
             <div>
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Sakit (S)</span>
-                <span class="text-2xl font-black text-amber-600">{{ $stats['sakit'] }}</span>
-                <span class="text-[10px] text-slate-400 block mt-0.5">Surat / izin sakit</span>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wider block">Sakit (S)</span>
+                <span class="text-2xl font-black text-amber-700 tabular-nums mt-0.5 block">{{ $stats['sakit'] }}</span>
+                <span class="text-xs text-slate-600 block mt-0.5">Izin sakit</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg border border-amber-100">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-base border border-amber-200 shrink-0">
                 <i class="fa-solid fa-notes-medical"></i>
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between">
+        <div class="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 flex items-center justify-between">
             <div>
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Izin (I)</span>
-                <span class="text-2xl font-black text-blue-600">{{ $stats['izin'] }}</span>
-                <span class="text-[10px] text-slate-400 block mt-0.5">Pemberitahuan resmi</span>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wider block">Izin (I)</span>
+                <span class="text-2xl font-black text-blue-700 tabular-nums mt-0.5 block">{{ $stats['izin'] }}</span>
+                <span class="text-xs text-slate-600 block mt-0.5">Izin resmi</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg border border-blue-100">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-base border border-blue-200 shrink-0">
                 <i class="fa-solid fa-envelope-open-text"></i>
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between">
+        <div class="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 flex items-center justify-between">
             <div>
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Alpa (A)</span>
-                <span class="text-2xl font-black text-rose-600">{{ $stats['alpa'] }}</span>
-                <span class="text-[10px] text-slate-400 block mt-0.5">Tanpa keterangan</span>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wider block">Alpa (A)</span>
+                <span class="text-2xl font-black text-rose-700 tabular-nums mt-0.5 block">{{ $stats['alpa'] }}</span>
+                <span class="text-xs text-slate-600 block mt-0.5">Tanpa keterangan</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg border border-rose-100">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-        </div>
-    </div>
-
-    <!-- Panduan Akses 3 Peran Guru -->
-    <div class="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
-        <div class="flex items-start gap-3">
-            <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <i class="fa-solid fa-lightbulb text-sm"></i>
-            </div>
-            <div class="text-xs text-slate-700 leading-relaxed space-y-1">
-                <p class="font-bold text-amber-900">Petunjuk Pengisian Absensi Harian Terpadu:</p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1 text-[11px]">
-                    <div class="bg-white/80 p-2.5 rounded-xl border border-amber-200/50">
-                        <strong class="text-amber-800 flex items-center gap-1.5 mb-1">
-                            <i class="fa-solid fa-chalkboard-user"></i> 1. Wali Kelas
-                        </strong>
-                        Mengisi presensi rombel setiap hari. Absensi umum ini dapat langsung disinkronkan ke <em>Kehadiran Bulanan</em> &amp; lembar SIA rapor semester.
-                    </div>
-                    <div class="bg-white/80 p-2.5 rounded-xl border border-amber-200/50">
-                        <strong class="text-emerald-800 flex items-center gap-1.5 mb-1">
-                            <i class="fa-solid fa-book-quran"></i> 2. Guru Pendidikan Agama
-                        </strong>
-                        Mengisi presensi per jam pelajaran Agama di masing-masing kelas (Kelas 1–6) lengkap dengan status ketertiban dan catatan ibadah/keaktifan.
-                    </div>
-                    <div class="bg-white/80 p-2.5 rounded-xl border border-amber-200/50">
-                        <strong class="text-sky-800 flex items-center gap-1.5 mb-1">
-                            <i class="fa-solid fa-person-running"></i> 3. Guru PJOK
-                        </strong>
-                        Mengisi presensi per sesi praktik lapangan PJOK (Kelas 1–6) dengan keterangan kondisi fisik siswa (seperti cedera, tidak kuat lari, atau sakit).
-                    </div>
-                </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center text-base border border-rose-200 shrink-0">
+                <i class="fa-solid fa-user-xmark"></i>
             </div>
         </div>
     </div>
 
-    <!-- Bar Informasi Hak Akses & Jumlah Rombel -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
-        <div class="flex items-center gap-2 flex-wrap">
-            @if($user->isAdmin())
-                <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
-                    <i class="fa-solid fa-shield-halved text-amber-600"></i> Mode Administrator: Seluruh Rombel ({{ $kelasList->count() }} Kelas)
-                </span>
-            @elseif($user->isKepsek())
-                <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 flex items-center gap-1.5">
-                    <i class="fa-solid fa-user-tie text-indigo-600"></i> Mode Monitoring Kepala Sekolah ({{ $kelasList->count() }} Kelas)
-                </span>
-            @else
-                <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
-                    <i class="fa-solid fa-chalkboard-user text-emerald-600"></i> Rombel Yang Anda Ampu ({{ $kelasList->count() }} Kelas)
-                </span>
-            @endif
-        </div>
-
-        <div class="text-[11px] text-slate-500 flex items-center gap-3">
-            @if($user->isKepsek())
-                <span class="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                    <i class="fa-solid fa-eye text-indigo-500"></i> Klik tombol <strong>Wali / Agama / PJOK</strong> pada tiap kelas untuk memantau &amp; mencetak presensi (Mode Pantau)
-                </span>
-            @else
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Tombol Aktif = Berwenang Mengisi</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span> <i class="fa-solid fa-lock text-[10px] text-slate-400"></i> Terkunci = Pengampu Lain</span>
-            @endif
-        </div>
-    </div>
-
+    <!-- 3. Kartu Rombel (Langsung di Posisi Utama dengan Ringkasan Progres "0/30 terisi") -->
     @if($kelasList->isEmpty())
-        <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-xl border border-amber-200">
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2.5">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto text-xl">
                 <i class="fa-solid fa-folder-open"></i>
             </div>
-            <h3 class="font-bold text-slate-800 text-sm">Tidak Ada Rombel Yang Anda Ampu</h3>
-            <p class="text-xs text-slate-500 max-w-md mx-auto">
-                Akun Anda saat ini belum tercatat sebagai Wali Kelas maupun Guru Pengampu pada rombel mana pun. Silakan hubungi Administrator Sekolah jika Anda memerlukan penugasan kelas.
+            <h3 class="font-bold text-slate-900 text-sm">Tidak Ada Rombel Yang Anda Ampu</h3>
+            <p class="text-xs text-slate-600 max-w-md mx-auto">
+                Akun Anda saat ini belum tercatat sebagai Wali Kelas maupun Guru Pengampu pada rombel mana pun. Silakan hubungi Administrator Sekolah jika memerlukan penugasan kelas.
             </p>
         </div>
     @else
-        <!-- Grid Kartu Kelas -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-hub-rombel-grid>
             @foreach($kelasList as $k)
                 @php
+                    $totalSiswaK = (int) ($k->kelas_siswa_count ?? $k->kelasSiswa->count());
                     $statusK = $statusKelasHariIni[$k->id] ?? [
+                        'total_siswa' => $totalSiswaK,
                         'wali_terisi' => false,
+                        'wali_terisi_count' => 0,
                         'wali_hadir' => 0,
                         'wali_absen' => 0,
                         'agama_terisi' => false,
+                        'agama_terisi_count' => 0,
                         'pjok_terisi' => false,
+                        'pjok_terisi_count' => 0,
                     ];
+                    $waliCount = (int) ($statusK['wali_terisi_count'] ?? 0);
+                    $agamaCount = (int) ($statusK['agama_terisi_count'] ?? 0);
+                    $pjokCount = (int) ($statusK['pjok_terisi_count'] ?? 0);
+                    $persenWali = $totalSiswaK > 0 ? min(100, (int) round(($waliCount / $totalSiswaK) * 100)) : 0;
+
                     $canWali = $user->canInputAbsensi($k, 'wali');
                     $canAgama = $user->canInputAbsensi($k, 'agama');
                     $canPjok = $user->canInputAbsensi($k, 'pjok');
                     $hasAnyAccess = $canWali || $canAgama || $canPjok;
                     $isWaliUser = auth()->user()->isWali() && (int) auth()->user()->id === (int) $k->wali_id;
+                    $namaKelasLabel = str_starts_with(strtolower($k->nama), 'kelas') ? $k->nama : 'Kelas ' . $k->nama;
                 @endphp
-                <div class="kartu-kelas bg-white rounded-2xl border shadow-xs hover:shadow-lg transition-all duration-200 flex flex-col justify-between overflow-hidden {{ $isWaliUser ? 'ring-2 ring-amber-400 border-amber-300' : ($hasAnyAccess ? 'border-slate-300 ring-1 ring-emerald-400/50' : 'border-slate-200') }}">
+                <div class="kartu-kelas bg-white rounded-2xl border shadow-2xs hover:shadow-md transition flex flex-col justify-between overflow-hidden {{ $isWaliUser ? 'border-emerald-300 ring-1 ring-emerald-300/60' : 'border-slate-200/90' }}">
                     <div>
-                        <!-- Header Kartu Kelas -->
-                        <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white font-black flex items-center justify-center text-sm shadow-xs">
-                                    {{ $k->tingkat ?? substr($k->nama, 0, 2) }}
+                        <!-- Header Kartu Kelas + Ringkasan Progres 0/30 terisi -->
+                        <div class="p-4 border-b border-slate-100 bg-slate-50/60 space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-10 h-10 rounded-xl bg-slate-900 text-white font-black flex items-center justify-center text-sm shrink-0">
+                                        {{ $k->tingkat ?? substr($k->nama, 0, 2) }}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="font-black text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                                            <span>{{ $namaKelasLabel }}</span>
+                                            @if($isWaliUser)
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                                    Kelas Anda
+                                                </span>
+                                            @elseif($canAgama && $canPjok && ! $user->isAdmin())
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                                    Agama &amp; PJOK
+                                                </span>
+                                            @elseif($canAgama && ! $user->isAdmin())
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                                    Agama
+                                                </span>
+                                            @elseif($canPjok && ! $user->isAdmin())
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">
+                                                    PJOK
+                                                </span>
+                                            @endif
+                                        </h3>
+                                        <p class="text-xs text-slate-600 font-medium truncate mt-0.5">
+                                            {{ $k->nama_wali }}
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 class="font-black text-slate-900 text-sm flex items-center gap-1.5">
-                                        <span>{{ str_starts_with(strtolower($k->nama), 'kelas') ? $k->nama : 'Kelas ' . $k->nama }}</span>
-                                        @if($isWaliUser)
-                                            <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                                Kelas Anda
-                                            </span>
-                                        @elseif($canAgama && $canPjok)
-                                            <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                Pengampu Agama &amp; PJOK
-                                            </span>
-                                        @elseif($canAgama)
-                                            <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                Pengampu Agama
-                                            </span>
-                                        @elseif($canPjok)
-                                            <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
-                                                Pengampu PJOK
-                                            </span>
-                                        @endif
-                                    </h3>
-                                    <p class="text-[11px] text-slate-500 font-medium">
-                                        <i class="fa-solid fa-user-tie text-[10px] text-slate-400 mr-1"></i>
-                                        {{ $k->nama_wali }}
-                                    </p>
-                                </div>
+
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums shrink-0 {{ $persenWali >= 100 ? 'bg-emerald-100 text-emerald-800' : ($waliCount > 0 ? 'bg-amber-100 text-amber-900' : 'bg-slate-200/80 text-slate-700') }}"
+                                      data-rombel-progress>
+                                    {{ $waliCount }}/{{ $totalSiswaK }} terisi
+                                </span>
                             </div>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                {{ $k->kelas_siswa_count }} Siswa
-                            </span>
+
+                            <!-- Progress Bar Ringkas Rombel -->
+                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-1.5 rounded-full transition-all duration-300 {{ $persenWali >= 100 ? 'bg-emerald-600' : ($waliCount > 0 ? 'bg-amber-500' : 'bg-slate-200') }}"
+                                     style="width: {{ $persenWali }}%"></div>
+                            </div>
                         </div>
 
-                        <!-- Status Presensi Hari Ini -->
-                        <div class="p-4 space-y-2.5">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                Status Presensi {{ $tanggalObj->translatedFormat('d M Y') }}:
-                            </div>
-
-                            <!-- Wali Kelas -->
+                        <!-- Status Presensi Per Peran -->
+                        <div class="p-4 space-y-2">
                             <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                                <span class="font-medium text-slate-700 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-chalkboard-user text-amber-500"></i> Wali Kelas
+                                <span class="font-semibold text-slate-700 flex items-center gap-2">
+                                    <i class="fa-solid fa-chalkboard-user text-slate-500 w-3.5 text-center"></i>
+                                    <span>Wali Kelas</span>
                                 </span>
                                 @if($statusK['wali_terisi'])
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                        <i class="fa-solid fa-check text-[9px]"></i> Terisi ({{ $statusK['wali_hadir'] }} Hadir, {{ $statusK['wali_absen'] }} SIA)
+                                    <span class="font-mono font-bold text-emerald-700 tabular-nums">
+                                        {{ $waliCount }}/{{ $totalSiswaK }} ({{ $statusK['wali_hadir'] }}H{{ $statusK['wali_absen'] > 0 ? ', ' . $statusK['wali_absen'] . ' SIA' : '' }})
                                     </span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
-                                        Belum Diisi
-                                    </span>
+                                    <span class="font-mono font-semibold text-slate-600 tabular-nums">0/{{ $totalSiswaK }} terisi</span>
                                 @endif
                             </div>
 
-                            <!-- Guru Agama -->
                             <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                                <span class="font-medium text-slate-700 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-book-quran text-emerald-600"></i> Pendidikan Agama
+                                <span class="font-semibold text-slate-700 flex items-center gap-2">
+                                    <i class="fa-solid fa-book-quran text-slate-500 w-3.5 text-center"></i>
+                                    <span>Pendidikan Agama</span>
                                 </span>
                                 @if($statusK['agama_terisi'])
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                        <i class="fa-solid fa-check text-[9px]"></i> Terisi
-                                    </span>
+                                    <span class="font-mono font-bold text-emerald-700 tabular-nums">{{ $agamaCount }}/{{ $totalSiswaK }} terisi</span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
-                                        Belum Diisi
-                                    </span>
+                                    <span class="font-mono font-semibold text-slate-600 tabular-nums">0/{{ $totalSiswaK }} terisi</span>
                                 @endif
                             </div>
 
-                            <!-- Guru PJOK -->
                             <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                                <span class="font-medium text-slate-700 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-person-running text-sky-600"></i> PJOK
+                                <span class="font-semibold text-slate-700 flex items-center gap-2">
+                                    <i class="fa-solid fa-person-running text-slate-500 w-3.5 text-center"></i>
+                                    <span>PJOK</span>
                                 </span>
                                 @if($statusK['pjok_terisi'])
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                        <i class="fa-solid fa-check text-[9px]"></i> Terisi
-                                    </span>
+                                    <span class="font-mono font-bold text-emerald-700 tabular-nums">{{ $pjokCount }}/{{ $totalSiswaK }} terisi</span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
-                                        Belum Diisi
-                                    </span>
+                                    <span class="font-mono font-semibold text-slate-600 tabular-nums">0/{{ $totalSiswaK }} terisi</span>
                                 @endif
                             </div>
                         </div>
                     </div>
 
-                    <!-- Action Buttons: 3 Pintu Masuk Dibatasi Sesuai Penugasan (Kepsek = Mode Pantau) -->
-                    <div class="p-4 pt-0 space-y-2">
-                        <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
+                    <!-- Tombol Aksi Rombel -->
+                    <div class="px-4 pb-4 space-y-2.5">
+                        <div class="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-slate-100">
                             {{-- Tombol Wali --}}
                             @if($canWali)
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] transition shadow-xs text-center"
-                                   title="Input Presensi Wali Kelas {{ $k->nama }}">
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs text-center"
+                                   title="Input Presensi Wali {{ $namaKelasLabel }}">
                                     <i class="fa-solid fa-chalkboard-user text-xs mb-0.5"></i>
                                     <span>Wali</span>
                                 </a>
                             @elseif($user->isKepsek())
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition text-center"
-                                   title="Pantau Presensi Wali {{ $k->nama }} (Read-Only)">
-                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-amber-600"></i>
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
+                                   title="Pantau Presensi Wali {{ $namaKelasLabel }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
                                     <span>Wali</span>
                                 </a>
                             @else
                                 <button type="button" disabled
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-400 font-semibold text-[11px] border border-slate-200/80 cursor-not-allowed text-center opacity-60"
-                                   title="Terkunci: Khusus Wali Kelas {{ $k->nama }} atau Admin">
-                                    <i class="fa-solid fa-lock text-[10px] mb-0.5 text-slate-400"></i>
+                                        class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-500 font-semibold text-xs border border-slate-200 cursor-not-allowed text-center opacity-70"
+                                        title="Terkunci: Khusus Wali {{ $namaKelasLabel }} atau Admin">
+                                    <i class="fa-solid fa-lock text-[10px] mb-0.5"></i>
                                     <span>Wali</span>
                                 </button>
                             @endif
@@ -333,23 +341,23 @@
                             {{-- Tombol Agama --}}
                             @if($canAgama)
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition shadow-xs text-center"
-                                   title="Input Presensi Agama {{ $k->nama }}">
-                                    <i class="fa-solid fa-book-quran text-xs mb-0.5"></i>
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-bold text-xs transition text-center"
+                                   title="Input Presensi Agama {{ $namaKelasLabel }}">
+                                    <i class="fa-solid fa-book-quran text-xs mb-0.5 text-emerald-600"></i>
                                     <span>Agama</span>
                                 </a>
                             @elseif($user->isKepsek())
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] transition text-center"
-                                   title="Pantau Presensi Agama {{ $k->nama }} (Read-Only)">
-                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-emerald-600"></i>
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
+                                   title="Pantau Presensi Agama {{ $namaKelasLabel }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
                                     <span>Agama</span>
                                 </a>
                             @else
                                 <button type="button" disabled
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-400 font-semibold text-[11px] border border-slate-200/80 cursor-not-allowed text-center opacity-60"
-                                   title="Terkunci: Hanya untuk Guru Pengampu Agama di {{ $k->nama }}">
-                                    <i class="fa-solid fa-lock text-[10px] mb-0.5 text-slate-400"></i>
+                                        class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-500 font-semibold text-xs border border-slate-200 cursor-not-allowed text-center opacity-70"
+                                        title="Terkunci: Khusus Guru Agama {{ $namaKelasLabel }}">
+                                    <i class="fa-solid fa-lock text-[10px] mb-0.5"></i>
                                     <span>Agama</span>
                                 </button>
                             @endif
@@ -357,73 +365,62 @@
                             {{-- Tombol PJOK --}}
                             @if($canPjok)
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] transition shadow-xs text-center"
-                                   title="Input Presensi PJOK {{ $k->nama }}">
-                                    <i class="fa-solid fa-person-running text-xs mb-0.5"></i>
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-bold text-xs transition text-center"
+                                   title="Input Presensi PJOK {{ $namaKelasLabel }}">
+                                    <i class="fa-solid fa-person-running text-xs mb-0.5 text-emerald-600"></i>
                                     <span>PJOK</span>
                                 </a>
                             @elseif($user->isKepsek())
                                 <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition text-center"
-                                   title="Pantau Presensi PJOK {{ $k->nama }} (Read-Only)">
-                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-sky-600"></i>
+                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
+                                   title="Pantau Presensi PJOK {{ $namaKelasLabel }} (Read-Only)">
+                                    <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
                                     <span>PJOK</span>
                                 </a>
                             @else
                                 <button type="button" disabled
-                                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-400 font-semibold text-[11px] border border-slate-200/80 cursor-not-allowed text-center opacity-60"
-                                   title="Terkunci: Hanya untuk Guru Pengampu PJOK di {{ $k->nama }}">
-                                    <i class="fa-solid fa-lock text-[10px] mb-0.5 text-slate-400"></i>
+                                        class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-100 text-slate-500 font-semibold text-xs border border-slate-200 cursor-not-allowed text-center opacity-70"
+                                        title="Terkunci: Khusus Guru PJOK {{ $namaKelasLabel }}">
+                                    <i class="fa-solid fa-lock text-[10px] mb-0.5"></i>
                                     <span>PJOK</span>
                                 </button>
                             @endif
                         </div>
 
-                        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                            @if($hasAnyAccess || $user->isAdmin() || $user->isKepsek())
-                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'harian', 'tipe' => $canWali ? 'wali' : ($canAgama ? 'agama' : 'pjok')]) }}"
-                                   target="_blank" class="hover:text-amber-700 flex items-center gap-1 font-medium">
-                                    <i class="fa-solid fa-print text-slate-400"></i> Cetak Hari Ini
-                                </a>
-                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'bulanan', 'tipe' => $canWali ? 'wali' : ($canAgama ? 'agama' : 'pjok')]) }}"
-                                   target="_blank" class="hover:text-blue-700 flex items-center gap-1 font-medium">
-                                    <i class="fa-solid fa-calendar-days text-slate-400"></i> Cetak Rekap Bulan (F4)
-                                </a>
-                            @else
-                                <span class="text-slate-400 text-[10px] italic flex items-center gap-1">
-                                    <i class="fa-solid fa-ban text-slate-300"></i> Tidak memiliki akses rombel ini
-                                </span>
-                            @endif
-                        </div>
-
                         @if($hasAnyAccess || $user->isAdmin() || $user->isKepsek())
-                            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            @php
+                                $defaultCetakTipe = $canWali ? 'wali' : ($canAgama ? 'agama' : 'pjok');
+                            @endphp
+                            <div class="flex items-center justify-between text-xs text-slate-600 pt-1">
+                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'harian', 'tipe' => $defaultCetakTipe]) }}"
+                                   target="_blank" class="hover:text-slate-950 inline-flex items-center gap-1.5 font-semibold transition">
+                                    <i class="fa-solid fa-print text-slate-500"></i> Cetak Harian
+                                </a>
+                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'bulanan', 'tipe' => $defaultCetakTipe]) }}"
+                                   target="_blank" class="hover:text-slate-950 inline-flex items-center gap-1.5 font-semibold transition">
+                                    <i class="fa-solid fa-calendar-days text-slate-500"></i> Rekap Bulan (F4)
+                                </a>
+                            </div>
+
+                            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="text-slate-400 font-semibold flex items-center gap-1">
-                                        <i class="fa-solid fa-clipboard-user"></i> Absen:
-                                    </span>
+                                    <span class="text-slate-600 font-semibold">Absen Ujian:</span>
                                     <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
-                                       class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-bold transition">
-                                        STS
-                                    </a>
+                                       class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">STS</a>
                                     <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
-                                       class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 font-bold transition">
-                                        SAS
-                                    </a>
+                                       class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">SAS</a>
                                 </div>
                                 <div class="flex items-center gap-1.5">
-                                    <span class="text-slate-400 font-semibold flex items-center gap-1">
-                                        <i class="fa-solid fa-id-card"></i> Kartu:
-                                    </span>
+                                    <span class="text-slate-600 font-semibold">Kartu:</span>
                                     <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
-                                       class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-bold transition">
-                                        STS
-                                    </a>
+                                       class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">STS</a>
                                     <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
-                                       class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 font-bold transition">
-                                        SAS
-                                    </a>
+                                       class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">SAS</a>
                                 </div>
+                            </div>
+                        @else
+                            <div class="text-xs text-slate-500 italic pt-1">
+                                <i class="fa-solid fa-ban text-slate-400 mr-1"></i> Tidak memiliki akses rombel ini
                             </div>
                         @endif
                     </div>

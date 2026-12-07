@@ -46,12 +46,18 @@ class AbsensiHarianController extends Controller
 
         // Ringkasan Kehadiran Hari Ini (berdasarkan rombel yang ditampilkan ke pengguna)
         $tampilKsIds = $kelasList->flatMap(fn ($k) => $k->kelasSiswa)->pluck('id');
+        $totalSiswaTampil = $tampilKsIds->count();
         $absenHariIni = AbsensiHarian::whereIn('kelas_siswa_id', $tampilKsIds)
             ->whereDate('tanggal', $tanggal)
             ->get();
 
+        $absenUmumHariIni = $absenHariIni->whereNull('mapel_id');
+        $terisiUmumCount = $absenUmumHariIni->pluck('kelas_siswa_id')->unique()->count();
+
         $stats = [
+            'total_siswa' => $totalSiswaTampil,
             'total_absen' => $absenHariIni->count(),
+            'belum_diisi' => max(0, $totalSiswaTampil - $terisiUmumCount),
             'hadir' => $absenHariIni->where('status', 'H')->count(),
             'sakit' => $absenHariIni->where('status', 'S')->count(),
             'izin' => $absenHariIni->where('status', 'I')->count(),
@@ -62,6 +68,7 @@ class AbsensiHarianController extends Controller
         $statusKelasHariIni = [];
         foreach ($kelasList as $k) {
             $ksIds = $k->kelasSiswa->pluck('id');
+            $totalSiswaKelas = $ksIds->count();
             $absenK = $absenHariIni->whereIn('kelas_siswa_id', $ksIds);
 
             // Cek status masing-masing tipe
@@ -70,11 +77,15 @@ class AbsensiHarianController extends Controller
             $pjok = $mapelPjok ? $absenK->where('mapel_id', $mapelPjok->id) : collect();
 
             $statusKelasHariIni[$k->id] = [
+                'total_siswa' => $totalSiswaKelas,
                 'wali_terisi' => $umum->count() > 0,
+                'wali_terisi_count' => $umum->count(),
                 'wali_hadir' => $umum->where('status', 'H')->count(),
                 'wali_absen' => $umum->whereIn('status', ['S', 'I', 'A'])->count(),
                 'agama_terisi' => $agama->count() > 0,
+                'agama_terisi_count' => $agama->count(),
                 'pjok_terisi' => $pjok->count() > 0,
+                'pjok_terisi_count' => $pjok->count(),
             ];
         }
 
@@ -222,6 +233,39 @@ class AbsensiHarianController extends Controller
             ];
         }
 
+        // Cari data presensi hari aktif terakhir sebelumnya (maks 14 hari ke belakang) untuk fitur "Salin dari Kemarin"
+        $prevDateQuery = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
+            ->whereDate('tanggal', '<', $tanggal)
+            ->whereDate('tanggal', '>=', $tanggalObj->copy()->subDays(14)->format('Y-m-d'));
+        if ($mapelId === null) {
+            $prevDateQuery->whereNull('mapel_id');
+        } else {
+            $prevDateQuery->where('mapel_id', $mapelId);
+        }
+        $lastPrevTanggalRaw = $prevDateQuery->max('tanggal');
+        $salinSumberMap = [];
+        $salinSumberLabel = null;
+        if ($lastPrevTanggalRaw) {
+            $lastPrevDate = Carbon::parse($lastPrevTanggalRaw)->locale('id');
+            $salinSumberLabel = $lastPrevDate->isSameDay($tanggalObj->copy()->subDay())
+                ? 'Kemarin ('.$lastPrevDate->translatedFormat('d M').')'
+                : $lastPrevDate->translatedFormat('d M Y');
+
+            $prevRowsQuery = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
+                ->whereDate('tanggal', $lastPrevDate->format('Y-m-d'));
+            if ($mapelId === null) {
+                $prevRowsQuery->whereNull('mapel_id');
+            } else {
+                $prevRowsQuery->where('mapel_id', $mapelId);
+            }
+            foreach ($prevRowsQuery->get(['kelas_siswa_id', 'status', 'keterangan']) as $pRow) {
+                $salinSumberMap[$pRow->kelas_siswa_id] = [
+                    'status' => $pRow->status,
+                    'keterangan' => $pRow->keterangan ?? '',
+                ];
+            }
+        }
+
         // Tentukan Guru Pengampu terkait
         $guruPengampu = null;
         if ($mapel) {
@@ -243,7 +287,9 @@ class AbsensiHarianController extends Controller
             'jumlahHariBulan',
             'matriksBulan',
             'rekapTotalPerSiswa',
-            'guruPengampu'
+            'guruPengampu',
+            'salinSumberMap',
+            'salinSumberLabel'
         ));
     }
 
@@ -292,11 +338,15 @@ class AbsensiHarianController extends Controller
                 }
 
                 $cleanStatus = strtoupper(trim((string) $st));
-                if (! in_array($cleanStatus, ['H', 'S', 'I', 'A'])) {
-                    $cleanStatus = 'H';
+                // Lewati siswa yang belum dipilih statusnya agar tetap berstatus "Belum Diisi"
+                if (! in_array($cleanStatus, ['H', 'S', 'I', 'A'], true)) {
+                    continue;
                 }
 
                 $ket = isset($keteranganData[$ksId]) ? trim((string) $keteranganData[$ksId]) : null;
+                if ($ket === '') {
+                    $ket = null;
+                }
 
                 // Gunakan first()+fill()+save() alih-alih updateOrCreate() agar aman
                 // dengan partial unique index pada SQLite maupun MySQL/MariaDB.
@@ -323,6 +373,14 @@ class AbsensiHarianController extends Controller
                 $updatedCount++;
             }
         });
+
+        if ($updatedCount === 0) {
+            return redirect()->route('kelas.absensi-harian.index', [
+                'kelas' => $kelas->id,
+                'tanggal' => $tanggal,
+                'tipe' => $tipe,
+            ])->with('warning', 'Belum ada status kehadiran siswa yang dipilih. Klik tombol H/S/I/A atau "Semua Hadir (H)" sebelum menyimpan.');
+        }
 
         $tanggalFormat = Carbon::parse($tanggal)->locale('id')->translatedFormat('d F Y');
         $namaTipe = match ($tipe) {

@@ -26,6 +26,11 @@ class AbsensiHarianTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Pusat Absensi Harian');
+        $response->assertSee('Belum Diisi');
+        $response->assertDontSee('Tanggal Aktif');
+        $response->assertSee('data-hub-panduan-toggle', false);
+        $response->assertSee('data-rombel-progress', false);
+        $response->assertSee('terisi');
         $response->assertSee('Wali Kelas');
         $response->assertSee('Pendidikan Agama');
         $response->assertSee('PJOK');
@@ -228,5 +233,70 @@ class AbsensiHarianTest extends TestCase
         ]));
         $respBulanan->assertStatus(200);
         $respBulanan->assertSee('LEGER REKAPITULASI PRESENSI HARIAN PESERTA DIDIK');
+    }
+
+    public function test_tampilan_absensi_harian_netral_tanpa_duplikat_kelas_dan_mendukung_salin_kemarin_serta_libur(): void
+    {
+        $kelas = Kelas::first();
+        $admin = User::where('role', 'admin')->first();
+        $ksList = $kelas->kelasSiswa()->take(2)->get();
+        $this->assertCount(2, $ksList);
+
+        // Gunakan hari Minggu agar peringatan akhir pekan ikut terverifikasi
+        $minggu = '2026-12-06';
+        $kemarin = '2026-12-05';
+
+        // Seed 1 data kemarin agar fitur "Salin dari Kemarin" aktif
+        AbsensiHarian::create([
+            'kelas_siswa_id' => $ksList[0]->id,
+            'mapel_id' => null,
+            'tanggal' => $kemarin,
+            'status' => 'H',
+            'created_by' => $admin->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('kelas.absensi-harian.index', [
+            'kelas' => $kelas->id,
+            'tanggal' => $minggu,
+            'tipe' => 'wali',
+        ]));
+
+        $response->assertOk();
+        $response->assertDontSee('Absensi Harian Kelas Kelas');
+        $response->assertSee('data-absensi-cetak-dropdown', false);
+        $response->assertSee('data-sticky-save-bar', false);
+        $response->assertSee('data-absensi-search', false);
+        $response->assertSee('data-btn-salin-kemarin', false);
+        $response->assertSee('data-weekend-warning', false);
+        $response->assertDontSee('>L/P<', false);
+
+        // Status awal siswa yang belum diisi harus kosong/netral (tidak otomatis 'H')
+        $response->assertSee('id="status_input_'.$ksList[0]->id.'" value=""', false);
+
+        // Kirim 1 siswa terisi 'S' dan 1 siswa masih kosong '' -> hanya siswa terpilih yang tersimpan
+        $saveResp = $this->actingAs($admin)->post(route('kelas.absensi-harian.simpan', $kelas->id), [
+            'tanggal' => $minggu,
+            'tipe' => 'wali',
+            'status' => [
+                $ksList[0]->id => 'S',
+                $ksList[1]->id => '',
+            ],
+            'keterangan' => [
+                $ksList[0]->id => 'Demam',
+                $ksList[1]->id => '',
+            ],
+        ]);
+
+        $saveResp->assertRedirect();
+        $saveResp->assertSessionHas('success');
+
+        $this->assertDatabaseHas('absensi_harian', [
+            'kelas_siswa_id' => $ksList[0]->id,
+            'status' => 'S',
+            'keterangan' => 'Demam',
+        ]);
+        $this->assertFalse(
+            AbsensiHarian::where('kelas_siswa_id', $ksList[1]->id)->whereDate('tanggal', $minggu)->exists()
+        );
     }
 }
