@@ -276,13 +276,13 @@
                 <!-- User Profile & Action Buttons -->
                 <div class="flex items-center space-x-2.5">
                     <!-- User Pill Badge -->
-                    <a href="{{ route('profil.edit') }}" title="Pengaturan Profil & Sandi" class="hidden sm:flex items-center gap-2 py-1 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 transition group">
-                        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 group-hover:from-emerald-400 group-hover:to-teal-300 text-white font-black text-xs flex items-center justify-center shadow-xs transition">
+                    <a href="{{ route('profil.edit') }}" title="Pengaturan Profil & Sandi" class="flex items-center gap-2 py-1 px-2 sm:px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 transition group">
+                        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 group-hover:from-emerald-400 group-hover:to-teal-300 text-white font-black text-xs flex items-center justify-center shadow-xs transition shrink-0">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
-                        <div class="text-left">
+                        <div class="hidden sm:block text-left">
                             <span class="block text-xs font-bold leading-none text-white truncate max-w-[130px] group-hover:text-emerald-200 transition">{{ auth()->user()->name }}</span>
-                            <span class="inline-block text-[9px] uppercase font-extrabold tracking-wider text-emerald-300 mt-0.5">
+                            <span class="inline-block text-[10px] uppercase font-extrabold tracking-wider text-emerald-300 mt-0.5">
                                 {{ match (auth()->user()->role) {
                                     'admin' => 'Administrator',
                                     'kepsek' => 'Kepala Sekolah',
@@ -569,10 +569,10 @@
         @endif
     </div>
 
-    <!-- Flash Notifications (Validation Errors Container) -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full no-print">
-        @if($errors->any())
-            <div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl shadow-xs mb-4">
+    @if($errors->any())
+        <!-- Flash Notifications (Validation Errors Container) -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full no-print">
+            <div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl shadow-xs">
                 <div class="flex items-start">
                     <div class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/20 text-rose-700 flex items-center justify-center mr-3 shrink-0 mt-0.5">
                         <i class="fa-solid fa-circle-exclamation text-sm"></i>
@@ -587,8 +587,8 @@
                     </div>
                 </div>
             </div>
-        @endif
-    </div>
+        </div>
+    @endif
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">

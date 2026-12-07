@@ -109,7 +109,13 @@ class WaliKelasTest extends TestCase
         $response->assertSee('Status Pengisian Nilai');
         $response->assertSee('Total Siswa Aktif');
         $response->assertSee('Rombongan Belajar');
+        $response->assertSee('Progres Penilaian');
+        $response->assertSee('data-stat-raport-context', false);
+        $response->assertSee('data-segmented-progress', false);
+        $response->assertSee('data-dashboard-search', false);
+        $response->assertSee('data-dashboard-status-filter', false);
         $response->assertSee('Input Nilai');
+        $response->assertDontSee('Semester Aktif');
     }
 
     public function test_wali_kelas_seeder_creates_all_accounts_1_sampai_6_and_assigns_to_classes(): void

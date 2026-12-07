@@ -148,6 +148,28 @@ class DashboardController extends Controller
             ];
         }
 
+        $totalSiswaTuntas = 0;
+        $totalPersenSum = 0;
+        $kelasSudahInput = 0;
+        $kelasBelumInput = [];
+
+        foreach ($rekapKelasOverview as $item) {
+            $totalSiswaTuntas += (int) $item['siswa_selesai'];
+            $totalPersenSum += (int) $item['persen_selesai'];
+            $isBelum = ((int) $item['persen_formatif'] <= 0 && (int) $item['persen_sts'] <= 0 && (int) $item['persen_sas'] <= 0);
+            if ($isBelum) {
+                $kelasBelumInput[] = $item['kelas']->nama;
+            } else {
+                $kelasSudahInput++;
+            }
+        }
+
+        $jumlahRombelOverview = count($rekapKelasOverview);
+        $persenProgresSekolah = $jumlahRombelOverview > 0
+            ? (int) round($totalPersenSum / $jumlahRombelOverview)
+            : 0;
+        $rataSiswaPerKelas = $totalKelas > 0 ? (int) round($totalSiswa / $totalKelas) : 0;
+
         return view('dashboard.index', compact(
             'user',
             'tahunAktif',
@@ -156,7 +178,12 @@ class DashboardController extends Controller
             'totalSiswa',
             'totalKelas',
             'totalRaportDicetak',
-            'rekapKelasOverview'
+            'rekapKelasOverview',
+            'totalSiswaTuntas',
+            'persenProgresSekolah',
+            'kelasSudahInput',
+            'kelasBelumInput',
+            'rataSiswaPerKelas'
         ));
     }
 }
