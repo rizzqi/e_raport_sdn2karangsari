@@ -180,7 +180,7 @@
     <script>
         (function () {
             const formEl = document.getElementById('formEkstrakurikuler');
-            const autosaveUrl = @json(route('kelas.mapel.nilai.autosave-ekstrakurikuler', $kelas->id));
+            const autosaveUrl = @json(route('kelas.mapel.nilai.autosave-ekstrakurikuler', $kelas->id, false));
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
             const statusBadge = document.getElementById('ekskulAutosaveBadge');
             const footerBadge = document.getElementById('ekskulAutosaveFooterBadge');

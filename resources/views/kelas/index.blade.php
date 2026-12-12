@@ -7,7 +7,7 @@
 
     <!-- Header & Action -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center space-x-3.5">
+        <div class="flex items-center gap-3.5">
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 ring-4 ring-emerald-500/10 shrink-0">
                 <i class="fa-solid fa-chalkboard-user text-xl"></i>
             </div>
@@ -18,7 +18,7 @@
                         {{ $kelasList->count() }} Kelas
                     </span>
                 </h1>
-                <p class="text-xs text-slate-500 mt-0.5">Kelola kelas, pembagian fase, penugasan wali kelas, dan akses raport per rombel</p>
+                <p class="text-xs text-slate-500 mt-0.5">Kelola kelas, pembagian fase, penugasan wali kelas, dan akses rapor per rombel</p>
             </div>
         </div>
 
@@ -26,10 +26,10 @@
             <div class="flex items-center gap-2">
                 <a href="{{ route('kelas.mutasi.index') }}"
                    class="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-slate-50 text-indigo-700 hover:text-indigo-800 border border-indigo-200 font-bold rounded-xl text-xs shadow-xs transition hover:-translate-y-0.5">
-                    <i class="fa-solid fa-graduation-cap mr-1.5 text-indigo-600"></i> Kenaikan & Kelulusan
+                    <i class="fa-solid fa-graduation-cap mr-1.5 text-indigo-600"></i> Kenaikan &amp; Kelulusan
                 </a>
-                <button onclick="document.getElementById('modalTambahKelas').classList.remove('hidden')"
-                    class="inline-flex items-center justify-center px-4 py-2.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 hover:-translate-y-0.5 transition-all duration-200">
+                <button type="button" onclick="document.getElementById('modalTambahKelas').classList.remove('hidden')"
+                    class="inline-flex items-center justify-center px-4 py-2.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
                     <i class="fa-solid fa-plus mr-1.5"></i> Tambah Kelas Baru
                 </button>
             </div>
@@ -44,35 +44,69 @@
                 if (str_contains($faseRaw, 'C')) {
                     $accentColor = 'border-t-indigo-500';
                     $badgeFase = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                    $iconColor = 'text-indigo-600 bg-indigo-50 border-indigo-100';
                 } elseif (str_contains($faseRaw, 'B')) {
                     $accentColor = 'border-t-sky-500';
                     $badgeFase = 'bg-sky-50 text-sky-700 border-sky-200';
-                    $iconColor = 'text-sky-600 bg-sky-50 border-sky-100';
                 } else {
                     $accentColor = 'border-t-emerald-500';
                     $badgeFase = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                    $iconColor = 'text-emerald-600 bg-emerald-50 border-emerald-100';
                 }
+
+                $canEditKelas = auth()->user()->isAdmin();
+                $canEditWali = auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id);
+                $canInputNilai = $canEditWali;
+                $isKepsek = auth()->user()->isKepsek();
+
+                $kelasPayload = [
+                    'id' => $kelas->id,
+                    'nama' => $kelas->nama,
+                    'fase' => $kelas->fase,
+                    'tahun_ajaran_id' => $kelas->tahun_ajaran_id,
+                    'wali_nama' => $kelas->wali_nama ?: ($kelas->wali->name ?? ''),
+                    'wali_nip' => $kelas->nip_wali !== '-' ? $kelas->nip_wali : '',
+                    'kelas_siswa_count' => (int) $kelas->kelas_siswa_count,
+                ];
             @endphp
-            <div class="bg-white rounded-2xl border border-slate-200/80 border-t-4 {{ $accentColor }} shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between group">
+            <div data-kelas-card
+                 x-data="{
+                     openEditMenu: false,
+                     openMoreMenu: false,
+                     cardId: {{ $kelas->id }},
+                     kelasData: @js($kelasPayload),
+                     toggleEditMenu() {
+                         const next = !this.openEditMenu;
+                         this.openMoreMenu = false;
+                         if (next) {
+                             window.dispatchEvent(new CustomEvent('close-kelas-menus', { detail: { except: 'edit-' + this.cardId } }));
+                         }
+                         this.openEditMenu = next;
+                     },
+                     toggleMoreMenu() {
+                         const next = !this.openMoreMenu;
+                         this.openEditMenu = false;
+                         if (next) {
+                             window.dispatchEvent(new CustomEvent('close-kelas-menus', { detail: { except: 'more-' + this.cardId } }));
+                         }
+                         this.openMoreMenu = next;
+                     }
+                 }"
+                 @close-kelas-menus.window="
+                     if ($event.detail.except !== 'edit-' + cardId) openEditMenu = false;
+                     if ($event.detail.except !== 'more-' + cardId) openMoreMenu = false;
+                 "
+                 @keydown.escape.window="openEditMenu = false; openMoreMenu = false"
+                 :class="(openEditMenu || openMoreMenu) ? 'z-30' : 'z-0'"
+                 class="relative bg-white rounded-2xl border border-slate-200/80 border-t-4 {{ $accentColor }} shadow-sm hover:shadow-lg transition-all duration-200 flex flex-col justify-between group">
                 <div>
                     <!-- Header Kartu -->
-                    <div class="p-5 border-b border-slate-100 flex items-start justify-between">
-                        <div>
-                            <div class="flex items-center space-x-1.5 mb-1.5">
+                    <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 mb-1.5">
                                 <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border {{ $badgeFase }}">
                                     {{ $kelas->fase ?? 'Fase A' }}
                                 </span>
-                                @if(auth()->user()->isAdmin())
-                                    <button type="button" onclick="editKelasModal({{ json_encode($kelas) }})"
-                                        class="inline-flex items-center text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition shadow-2xs"
-                                        title="Ubah data rombel atau koreksi fase kelas">
-                                        <i class="fa-solid fa-pen-to-square mr-1"></i> Edit Kelas
-                                    </button>
-                                @endif
                             </div>
-                            <h2 class="text-xl font-black text-slate-900 group-hover:text-emerald-700 transition">
+                            <h2 class="text-xl font-black text-slate-900 group-hover:text-emerald-700 transition truncate">
                                 <a href="{{ route('kelas.show', $kelas->id) }}">
                                     {{ $kelas->nama }}
                                 </a>
@@ -83,47 +117,79 @@
                                 <span class="font-semibold text-slate-700">{{ $kelas->tahunAjaran->nama_lengkap ?? '-' }}</span>
                             </p>
                         </div>
-                        <div class="flex items-center space-x-1.5">
-                            @if(auth()->user()->isAdmin())
-                                <button type="button" onclick="editKelasModal({{ json_encode($kelas) }})"
-                                    class="w-9 h-9 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-400 hover:text-emerald-700 flex items-center justify-center transition"
-                                    title="Edit Rombongan Kelas (Nama & Fase)">
-                                    <i class="fa-solid fa-gear text-sm"></i>
+
+                        @if($canEditKelas || $canEditWali)
+                            <!-- Satu Menu Edit Terpadu -->
+                            <div class="relative shrink-0" @click.outside="openEditMenu = false" data-kelas-edit-menu>
+                                <button type="button"
+                                        @click="toggleEditMenu()"
+                                        :aria-expanded="openEditMenu.toString()"
+                                        aria-label="Menu edit {{ $kelas->nama }}"
+                                        title="Edit data kelas &amp; wali kelas"
+                                        class="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer">
+                                    <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
                                 </button>
-                            @endif
-                            <div class="w-10 h-10 rounded-xl border flex items-center justify-center font-bold text-lg {{ $iconColor }}">
-                                <i class="fa-solid fa-school"></i>
+
+                                <div x-show="openEditMenu"
+                                     x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                     x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 scale-100"
+                                     x-transition:leave-end="opacity-0 scale-95"
+                                     class="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 text-xs z-40"
+                                     style="display: none;">
+                                    @if($canEditKelas)
+                                        <button type="button"
+                                                @click="openEditMenu = false; editKelasModal(kelasData)"
+                                                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold transition cursor-pointer">
+                                            <i class="fa-solid fa-pen-to-square w-4 text-center text-emerald-600"></i>
+                                            <span>Edit Kelas &amp; Fase</span>
+                                        </button>
+                                    @endif
+
+                                    @if($canEditWali)
+                                        <button type="button"
+                                                @click="openEditMenu = false; editWaliModal(kelasData)"
+                                                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-slate-700 hover:bg-amber-50 hover:text-amber-900 font-semibold transition cursor-pointer">
+                                            <i class="fa-solid fa-user-pen w-4 text-center text-amber-600"></i>
+                                            <span>Edit Wali Kelas &amp; NIP</span>
+                                        </button>
+                                    @endif
+
+                                    @if($canEditKelas)
+                                        <div class="border-t border-slate-100 my-1"></div>
+                                        <button type="button"
+                                                @click="openEditMenu = false; hapusKelasLangsung(kelasData)"
+                                                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-rose-700 hover:bg-rose-50 font-semibold transition cursor-pointer">
+                                            <i class="fa-solid fa-trash-can w-4 text-center text-rose-600"></i>
+                                            <span>Hapus Kelas</span>
+                                        </button>
+                                    @endif
+                                </div>
                             </div>
-                        </div>
+                        @endif
                     </div>
 
                     <!-- Informasi Rombel -->
                     <div class="p-5 space-y-3 text-xs">
-                        <div class="flex items-center justify-between text-slate-600">
-                            <span class="text-slate-400 flex items-center gap-1.5">
+                        <div class="flex items-start justify-between gap-3 text-slate-600">
+                            <span class="text-slate-400 flex items-center gap-1.5 shrink-0 pt-0.5">
                                 <i class="fa-solid fa-user-tie text-slate-400"></i> Wali Kelas:
                             </span>
-                            <div class="text-right flex items-center space-x-1.5">
-                                <div>
-                                    <span class="font-bold text-slate-800">{{ $kelas->nama_wali }}</span>
-                                    @if($kelas->nip_wali !== '-')
-                                        <span class="block text-[10px] text-slate-400 font-mono">NIP: {{ $kelas->nip_wali }}</span>
-                                    @endif
-                                </div>
-                                @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                                    <button type="button" onclick="editWaliModal({{ json_encode($kelas) }})"
-                                        class="p-1 rounded-md text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
-                                        title="Edit Nama dan NIP Wali Kelas">
-                                        <i class="fa-solid fa-pen-to-square"></i>
-                                    </button>
-                                @endif
+                            <div class="text-right min-w-0">
+                                <span class="font-bold text-slate-800 block truncate">{{ $kelas->nama_wali }}</span>
+                                <span class="block text-[11px] font-mono tabular-nums mt-0.5 {{ $kelas->nip_wali !== '-' ? 'text-slate-500' : 'text-slate-400' }}" data-kelas-nip>
+                                    NIP: {{ $kelas->nip_wali }}
+                                </span>
                             </div>
                         </div>
                         <div class="flex items-center justify-between text-slate-600">
                             <span class="text-slate-400 flex items-center gap-1.5">
                                 <i class="fa-solid fa-users text-slate-400"></i> Jumlah Siswa:
                             </span>
-                            <span class="font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200/60">
+                            <span class="font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200/60 tabular-nums">
                                 {{ $kelas->kelas_siswa_count }} Siswa
                             </span>
                         </div>
@@ -131,7 +197,7 @@
                             <span class="text-slate-400 flex items-center gap-1.5">
                                 <i class="fa-solid fa-sliders text-slate-400"></i> KKM / KKTP:
                             </span>
-                            <a href="{{ route('kelas.show', $kelas->id) }}" class="inline-flex items-center gap-1 font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2.5 py-0.5 rounded-full text-[11px] border border-purple-200 transition shadow-2xs" title="Lihat dan Atur KKM mandiri untuk kelas ini">
+                            <a href="{{ route('kelas.show', $kelas->id) }}" class="inline-flex items-center gap-1 font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2.5 py-0.5 rounded-full text-[11px] border border-purple-200 transition shadow-2xs" title="Lihat dan atur KKM mandiri untuk kelas ini">
                                 <span>KKM Rombel</span>
                                 <i class="fa-solid fa-arrow-right text-[9px]"></i>
                             </a>
@@ -139,32 +205,97 @@
                     </div>
                 </div>
 
-                <!-- Footer Aksi -->
-                <div class="p-4 bg-slate-50/90 border-t border-slate-100 space-y-2 text-xs">
-                    <div class="grid grid-cols-2 gap-2">
-                        <a href="{{ route('kelas.show', $kelas->id) }}" class="py-2 px-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-50 text-center transition flex items-center justify-center font-bold shadow-2xs">
-                            <i class="fa-solid fa-users mr-1.5 text-slate-400"></i> Siswa
-                        </a>
-                        @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                            <a href="{{ route('kelas.input-nilai', $kelas->id) }}" class="py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-center transition flex items-center justify-center font-bold shadow-sm hover:shadow">
-                                <i class="fa-solid fa-pen-to-square mr-1.5"></i> Input Nilai
+                <!-- Footer Aksi (2 Aksi Utama + Dropdown Aksi Lainnya) -->
+                <div class="p-4 bg-slate-50/90 border-t border-slate-100 rounded-b-2xl text-xs">
+                    <div class="flex items-center gap-2">
+                        @if($canInputNilai)
+                            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+                               class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm hover:shadow whitespace-nowrap">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                                <span>Input Nilai</span>
+                            </a>
+                        @elseif($isKepsek)
+                            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+                               class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm whitespace-nowrap">
+                                <i class="fa-solid fa-eye"></i>
+                                <span>Pantau Nilai</span>
                             </a>
                         @else
-                            <a href="{{ route('rekap.kelas', $kelas->id) }}" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-center transition flex items-center justify-center font-bold shadow-2xs">
-                                <i class="fa-solid fa-eye mr-1.5 text-slate-400"></i> Lihat Rekap
+                            <a href="{{ route('rekap.kelas', $kelas->id) }}"
+                               class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm whitespace-nowrap">
+                                <i class="fa-solid fa-chart-column"></i>
+                                <span>Lihat Rekap</span>
                             </a>
                         @endif
-                    </div>
-                    <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200/60">
-                        <a href="{{ route('rekap.kelas', $kelas->id) }}" class="py-1.5 px-2 rounded-xl bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 text-center transition flex items-center justify-center font-bold text-[11px] shadow-2xs" title="Rekap Nilai Siswa">
-                            <i class="fa-solid fa-chart-column mr-1 text-blue-500"></i> Rekap
+
+                        <a href="{{ route('kelas.show', $kelas->id) }}"
+                           class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-50 text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-2xs shrink-0 whitespace-nowrap">
+                            <i class="fa-solid fa-users text-slate-400"></i>
+                            <span>Siswa</span>
                         </a>
-                        <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas->id, 'periode' => 'sts']) }}" class="py-1.5 px-2 rounded-xl bg-slate-900 text-white hover:bg-black text-center transition flex items-center justify-center font-bold text-[11px] shadow-xs" title="Cetak Raport Sekelas Langsung">
-                            <i class="fa-solid fa-print mr-1 text-slate-300"></i> Cetak
-                        </a>
-                        <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas->id, 'periode' => 'sts']) }}" class="py-1.5 px-2 rounded-xl bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 text-center transition flex items-center justify-center font-bold text-[11px] shadow-2xs" title="Unduh PDF Sekelas">
-                            <i class="fa-solid fa-file-pdf mr-1 text-rose-500"></i> PDF
-                        </a>
+
+                        <!-- Dropdown Aksi Tambahan: Rekap, Cetak, PDF, Word -->
+                        <div class="relative shrink-0" @click.outside="openMoreMenu = false" data-kelas-more-menu>
+                            <button type="button"
+                                    @click="toggleMoreMenu()"
+                                    :aria-expanded="openMoreMenu.toString()"
+                                    aria-label="Aksi lainnya {{ $kelas->nama }}"
+                                    title="Rekap, cetak rapor, dan unduh dokumen"
+                                    class="py-2 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-100 transition inline-flex items-center justify-center gap-1 font-bold shadow-2xs cursor-pointer">
+                                <span>Lainnya</span>
+                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform" :class="{ 'rotate-180': openMoreMenu }"></i>
+                            </button>
+
+                            <div x-show="openMoreMenu"
+                                 x-cloak
+                                 x-transition:enter="transition ease-out duration-150"
+                                 x-transition:enter-start="opacity-0 scale-95 translate-y-1"
+                                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                 x-transition:leave="transition ease-in duration-100"
+                                 x-transition:leave-start="opacity-100 scale-100"
+                                 x-transition:leave-end="opacity-0 scale-95"
+                                 class="absolute right-0 bottom-full mb-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left z-40"
+                                 style="display: none;">
+                                <a href="{{ route('rekap.kelas', $kelas->id) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-blue-50 hover:text-blue-800 font-semibold transition">
+                                    <i class="fa-solid fa-chart-column w-4 text-center text-blue-600"></i>
+                                    <span>Rekap &amp; Leger Nilai</span>
+                                </a>
+
+                                <div class="border-t border-slate-100 my-1"></div>
+                                <div class="px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                                    Cetak &amp; Unduh Rapor
+                                </div>
+
+                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
+                                    <i class="fa-solid fa-print w-4 text-center text-slate-600"></i>
+                                    <span>Cetak Rapor STS</span>
+                                </a>
+                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-rose-50 hover:text-rose-800 font-semibold transition">
+                                    <i class="fa-solid fa-file-pdf w-4 text-center text-rose-600"></i>
+                                    <span>Unduh PDF STS</span>
+                                </a>
+                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas->id, 'periode' => 'sas']) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
+                                    <i class="fa-solid fa-print w-4 text-center text-slate-600"></i>
+                                    <span>Cetak Rapor SAS</span>
+                                </a>
+                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas->id, 'periode' => 'sas']) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-rose-50 hover:text-rose-800 font-semibold transition">
+                                    <i class="fa-solid fa-file-pdf w-4 text-center text-rose-600"></i>
+                                    <span>Unduh PDF SAS</span>
+                                </a>
+
+                                <div class="border-t border-slate-100 my-1"></div>
+                                <a href="{{ route('raport.download.kelas.docx', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                   class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
+                                    <i class="fa-solid fa-file-word w-4 text-center text-indigo-600"></i>
+                                    <span>Unduh Word (.docx)</span>
+                                </a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -251,7 +382,7 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Nama Guru / Wali Kelas *</label>
                         <input type="text" name="wali_nama" placeholder="Contoh: Dewi Lestari, S.Pd." required
                             class="w-full px-3.5 py-2.5 border border-slate-200 focus:border-emerald-500 rounded-xl text-sm focus:ring-4 focus:ring-emerald-500/15 font-semibold transition bg-slate-50/70 focus:bg-white">
-                        <span class="text-[10px] text-slate-400 mt-1 block">Nama guru penandatangan raport untuk kelas ini</span>
+                        <span class="text-[10px] text-slate-400 mt-1 block">Nama guru penandatangan rapor untuk kelas ini</span>
                     </div>
 
                     <div>
@@ -359,7 +490,7 @@
                         <input type="text" name="wali_nama" id="edit_kelas_wali_nama" required
                             placeholder="Contoh: Dewi Lestari, S.Pd."
                             class="w-full px-3.5 py-2.5 border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-semibold focus:ring-4 focus:ring-emerald-500/15 bg-slate-50/70 focus:bg-white transition">
-                        <span class="text-[10px] text-slate-400 mt-1 block">Nama guru penandatangan raport untuk kelas ini</span>
+                        <span class="text-[10px] text-slate-400 mt-1 block">Nama guru penandatangan rapor untuk kelas ini</span>
                     </div>
 
                     <div>
@@ -427,7 +558,7 @@
                     <input type="text" name="wali_nama" id="modal_wali_nama" required
                         placeholder="Contoh: Dewi Lestari, S.Pd."
                         class="w-full px-3.5 py-2.5 border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-semibold focus:ring-4 focus:ring-emerald-500/15 bg-slate-50/70 focus:bg-white transition">
-                    <span class="text-[11px] text-slate-400 mt-1 block">Nama ini akan dicetak pada lembar tanda tangan raport semester.</span>
+                    <span class="text-[11px] text-slate-400 mt-1 block">Nama ini akan dicetak pada lembar tanda tangan rapor semester.</span>
                 </div>
 
                 <div>
@@ -495,6 +626,11 @@
     function setTambahKelasQuick(nama, fase) {
         document.getElementById('tambah_kelas_nama').value = nama;
         document.getElementById('tambah_kelas_fase').value = fase;
+    }
+
+    function hapusKelasLangsung(kelas) {
+        currentKelasToEdit = kelas;
+        konfirmasiHapusKelas();
     }
 
     function konfirmasiHapusKelas() {

@@ -58,7 +58,7 @@
     <form id="formSingleComponent"
           action="{{ $routeAction }}"
           method="POST"
-          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-komponen', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-komponen', ['kelas' => $kelas->id, 'mapel' => $mapel->id], false) }}"
           data-autosave-mode="{{ $mode }}"
           data-tahun="{{ $tahun }}"
           data-semester="{{ $semester }}">

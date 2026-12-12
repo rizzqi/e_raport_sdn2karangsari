@@ -17,7 +17,7 @@ class WaliKelas6Seeder extends Seeder
         $kelas6 = Kelas::where('nama', 'like', '%Kelas 6%')->first();
 
         $namaWali = $kelas6?->wali_nama ?: 'Diah Puji Lestari, S.Pd';
-        $nipWali = $kelas6?->wali_nip ?: '199207232022212004';
+        $nipWali = $kelas6?->wali_nip ?: '19920723 202221 2 004';
 
         $user = User::updateOrCreate(
             ['email' => 'wali6@sdn2karangsari.sch.id'],

@@ -29,11 +29,11 @@ class WaliKelasSeeder extends Seeder
             ],
             3 => [
                 'nama' => 'Erna Sugiartiningsih, S.Pd',
-                'nip' => '196712132008012013',
+                'nip' => '19671213 200801 2 013',
                 'fase' => 'Fase B',
             ],
             4 => [
-                'nama' => 'Wahyu SIska Novita, S.Pd.',
+                'nama' => 'Wahyu Siska Novita, S.Pd.',
                 'nip' => '-',
                 'fase' => 'Fase B',
             ],
@@ -44,7 +44,7 @@ class WaliKelasSeeder extends Seeder
             ],
             6 => [
                 'nama' => 'Diah Puji Lestari, S.Pd',
-                'nip' => '199207232022212004',
+                'nip' => '19920723 202221 2 004',
                 'fase' => 'Fase C',
             ],
         ];

@@ -500,7 +500,7 @@
                 badgeStatus.classList.add('text-slate-500');
             }
 
-            fetch('{{ route("kelas.tanggal-raport.update", $kelas->id) }}', {
+            fetch('{{ route("kelas.tanggal-raport.update", $kelas->id, false) }}', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

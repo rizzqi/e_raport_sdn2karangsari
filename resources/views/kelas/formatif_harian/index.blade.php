@@ -252,7 +252,7 @@
     <form id="formFormatifHarian"
           action="{{ route('kelas.mapel.formatif-harian.simpan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
           method="POST"
-          data-autosave-url="{{ route('kelas.mapel.formatif-harian.autosave', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+          data-autosave-url="{{ route('kelas.mapel.formatif-harian.autosave', ['kelas' => $kelas->id, 'mapel' => $mapel->id], false) }}"
           data-tahun="{{ $tahun }}"
           data-bulan="{{ $bulan }}">
         @csrf

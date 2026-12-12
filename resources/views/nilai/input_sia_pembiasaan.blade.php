@@ -130,7 +130,7 @@
     <form id="formSiaPembiasaan"
           action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}"
           method="POST"
-          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id) }}"
+          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}"
           data-periode="{{ $periode }}">
         @csrf
         <input type="hidden" name="periode" value="{{ $periode }}">

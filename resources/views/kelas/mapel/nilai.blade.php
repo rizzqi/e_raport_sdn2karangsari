@@ -781,7 +781,7 @@
             <form id="formSiaPembiasaan"
                   action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}"
                   method="POST"
-                  data-autosave-pembiasaan-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id) }}"
+                  data-autosave-pembiasaan-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}"
                   data-periode="{{ $periodeSia }}">
                 @csrf
                 <input type="hidden" name="periode" value="{{ $periodeSia }}">
@@ -1127,7 +1127,7 @@
             <form id="formFormatifBulanan"
                   action="{{ route('kelas.mapel.nilai.formatif', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
                   method="POST"
-                  data-autosave-url="{{ route('kelas.mapel.nilai.autosave-komponen', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+                  data-autosave-url="{{ route('kelas.mapel.nilai.autosave-komponen', ['kelas' => $kelas->id, 'mapel' => $mapel->id], false) }}"
                   data-tahun="{{ $tahun }}"
                   data-semester="{{ $semester }}">
                 @csrf

@@ -230,7 +230,7 @@
 
 <script>
     (function () {
-        const urlCekKelengkapan = @json(route('kelas.cetak.cek-kelengkapan', $kelas->id));
+        const urlCekKelengkapan = @json(route('kelas.cetak.cek-kelengkapan', $kelas->id, false));
         const urlCetakDokumen = @json(route('kelas.cetak.dokumen', $kelas->id));
         const defaultPaper = @json($cetakDefaultPaper);
         const defaultOrientation = @json($cetakDefaultOrientation);

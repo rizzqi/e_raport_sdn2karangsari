@@ -73,7 +73,7 @@
     <form id="formInputSiswa"
           action="{{ route('nilai.simpan.siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $kelasSiswa->id]) }}"
           method="POST"
-          data-autosave-url="{{ route('nilai.autosave.siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $kelasSiswa->id]) }}"
+          data-autosave-url="{{ route('nilai.autosave.siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $kelasSiswa->id], false) }}"
           data-periode="{{ $periode }}">
         @csrf
         <input type="hidden" name="periode" value="{{ $periode }}">

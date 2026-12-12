@@ -27,7 +27,13 @@ class KelasController extends Controller
             $query->where('wali_id', $user->id);
         }
 
-        $kelasList = $query->get();
+        $kelasList = $query->get()
+            ->sortBy(fn (Kelas $k): array => [
+                $k->tingkat ?? 999,
+                mb_strtolower(trim($k->nama)),
+                $k->id,
+            ])
+            ->values();
         $tahunAjaranList = TahunAjaran::orderBy('tahun', 'desc')->get();
         $waliList = User::where('role', 'wali')->get();
         $sekolah = Sekolah::first();
@@ -50,6 +56,11 @@ class KelasController extends Controller
 
         $data = $request->only(['nama', 'fase', 'tahun_ajaran_id', 'wali_id', 'wali_nama', 'wali_nip']);
         $data['sekolah_id'] = $sekolah ? $sekolah->id : 1;
+
+        if (array_key_exists('wali_nip', $data) && $data['wali_nip'] !== null) {
+            $formattedNip = Kelas::formatNip($data['wali_nip']);
+            $data['wali_nip'] = $formattedNip === '-' ? null : $formattedNip;
+        }
 
         if (empty($data['wali_nama']) && ! empty($data['wali_id'])) {
             $userWali = User::find($data['wali_id']);
@@ -88,6 +99,11 @@ class KelasController extends Controller
 
         $data = $request->only(['nama', 'fase', 'tahun_ajaran_id', 'wali_id', 'wali_nama', 'wali_nip']);
 
+        if (array_key_exists('wali_nip', $data) && $data['wali_nip'] !== null) {
+            $formattedNip = Kelas::formatNip($data['wali_nip']);
+            $data['wali_nip'] = $formattedNip === '-' ? null : $formattedNip;
+        }
+
         if (empty($data['wali_nama']) && ! empty($data['wali_id'])) {
             $userWali = User::find($data['wali_id']);
             if ($userWali) {
@@ -115,9 +131,11 @@ class KelasController extends Controller
             'wali_nip' => 'nullable|string|max:100',
         ]);
 
+        $formattedNip = Kelas::formatNip($request->input('wali_nip'));
+
         $kelas->update([
             'wali_nama' => $request->input('wali_nama'),
-            'wali_nip' => $request->input('wali_nip'),
+            'wali_nip' => $formattedNip === '-' ? null : $formattedNip,
         ]);
 
         return redirect()->back()->with('success', "Identitas Wali Kelas {$kelas->nama} (Nama & NIP) berhasil diperbarui.");

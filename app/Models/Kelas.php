@@ -54,7 +54,31 @@ class Kelas extends Model
 
     public function getNipWaliAttribute(): string
     {
-        return $this->wali_nip ?: '-';
+        return self::formatNip($this->wali_nip);
+    }
+
+    /**
+     * Seragamkan tampilan NIP: kosong / "-" menjadi "-", dan NIP standar 18 digit
+     * diformat menjadi "YYYYMMDD YYYYMM G NNN".
+     */
+    public static function formatNip(?string $nip): string
+    {
+        $raw = trim((string) ($nip ?? ''));
+        if ($raw === '' || $raw === '-') {
+            return '-';
+        }
+
+        $cleaned = trim((string) preg_replace('/^NIP\.?\s*:?\s*/i', '', $raw));
+        if ($cleaned === '' || $cleaned === '-') {
+            return '-';
+        }
+
+        $digits = preg_replace('/\D+/', '', $cleaned);
+        if (is_string($digits) && strlen($digits) === 18 && preg_match('/^[\d\s.\-]+$/', $cleaned)) {
+            return substr($digits, 0, 8).' '.substr($digits, 8, 6).' '.substr($digits, 14, 1).' '.substr($digits, 15, 3);
+        }
+
+        return $cleaned;
     }
 
     public function getTingkatAttribute(): ?int
