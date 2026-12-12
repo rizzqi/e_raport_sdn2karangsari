@@ -859,4 +859,152 @@ class NilaiFormatifHarianTest extends TestCase
         $rapor->refresh();
         $this->assertEquals(85.0, (float) $rapor->rata_formatif);
     }
+
+    public function test_halaman_formatif_harian_berjalan_dalam_mode_simpan_otomatis_tanpa_tombol_simpan_manual(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Simpan Otomatis Aktif');
+        $response->assertSee('Siap simpan otomatis');
+        $response->assertSee('harianAutosavePill', false);
+        $response->assertSee('data-autosave-url=', false);
+        $response->assertDontSee('Simpan Nilai Harian');
+    }
+
+    public function test_autosave_kosongkan_sel_menghapus_nilai_dan_memperbarui_avg_bulan(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+        $ks = $kelas->kelasSiswa()->first();
+        $tahun = 2031;
+        $bulan = 8;
+
+        $p1 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+        $p2 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nama' => 'Harian 2',
+            'jenis' => 'teori',
+            'urutan' => 2,
+        ]);
+
+        $this->actingAs($admin)->postJson(route('kelas.mapel.formatif-harian.autosave', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'penilaian_id' => $p1->id,
+            'kelas_siswa_id' => $ks->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nilai' => 80,
+        ])->assertOk()->assertJson([
+            'success' => true,
+            'avg_bulan' => '80',
+            'rata_formatif' => '80',
+        ]);
+
+        $this->actingAs($admin)->postJson(route('kelas.mapel.formatif-harian.autosave', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'penilaian_id' => $p2->id,
+            'kelas_siswa_id' => $ks->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nilai' => 90,
+        ])->assertOk()->assertJson([
+            'success' => true,
+            'avg_bulan' => '85',
+            'rata_formatif' => '85',
+        ]);
+
+        // Kosongkan Harian 1 lewat autosave -> nilai terhapus & rata-rata otomatis kembali ke 90
+        $this->actingAs($admin)->postJson(route('kelas.mapel.formatif-harian.autosave', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+        ]), [
+            'penilaian_id' => $p1->id,
+            'kelas_siswa_id' => $ks->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nilai' => '',
+        ])->assertOk()->assertJson([
+            'success' => true,
+            'avg_bulan' => '90',
+            'rata_formatif' => '90',
+        ]);
+
+        $this->assertDatabaseMissing('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p1->id,
+            'kelas_siswa_id' => $ks->id,
+        ]);
+        $this->assertDatabaseHas('nilai_formatif_harian', [
+            'penilaian_formatif_harian_id' => $p2->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 90,
+        ]);
+    }
+
+    public function test_halaman_formatif_harian_kepsek_menampilkan_mode_pantau_read_only(): void
+    {
+        $kepsek = User::where('role', 'kepsek')->first();
+        if (! $kepsek) {
+            $kepsek = User::factory()->create(['role' => 'kepsek']);
+        }
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nama' => 'Harian Pantau',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+
+        $response = $this->actingAs($kepsek)->get(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Mode Pantau (Read-Only)');
+        $response->assertDontSee('Simpan Otomatis Aktif');
+        $response->assertDontSee('Tambah Kolom');
+    }
 }

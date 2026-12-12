@@ -89,6 +89,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,wali,guru,kepsek')->prefix('kelas/{kelas}')->group(function () {
         Route::get('/nilai/siswa/{kelasSiswa}', [NilaiController::class, 'inputSiswa'])->name('nilai.input.siswa');
         Route::post('/nilai/siswa/{kelasSiswa}', [NilaiController::class, 'simpanSiswa'])->name('nilai.simpan.siswa');
+        Route::post('/nilai/siswa/{kelasSiswa}/autosave', [NilaiController::class, 'autosaveSiswa'])->name('nilai.autosave.siswa');
 
         Route::get('/nilai/matriks', [NilaiController::class, 'inputKelas'])->name('nilai.input.kelas');
         Route::post('/nilai/matriks', [NilaiController::class, 'simpanKelas'])->name('nilai.simpan.kelas');

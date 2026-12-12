@@ -20,6 +20,7 @@ use App\Models\Sekolah;
 use App\Services\ExcelReader;
 use App\Services\ExcelWriter;
 use App\Services\HitungNilaiService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -196,6 +197,132 @@ class NilaiController extends Controller
         }
 
         return redirect()->back()->with('success', "Nilai {$kelasSiswa->siswa->nama} berhasil disimpan.");
+    }
+
+    /**
+     * AJAX Autosave Endpoint: Simpan per bidang pada halaman Input Nilai Per Siswa
+     * (Nilai Mapel, Pembiasaan, Ekstrakurikuler, atau Kehadiran SIA).
+     */
+    public function autosaveSiswa(Request $request, Kelas $kelas, KelasSiswa $kelasSiswa): JsonResponse
+    {
+        $this->authorizeAksesKelas($kelas);
+        abort_unless($kelasSiswa->kelas_id === $kelas->id, 404);
+
+        if ($request->has('nilai')) {
+            $raw = $request->input('nilai');
+            $trimmed = $raw !== null ? trim((string) $raw) : '';
+            $request->merge([
+                'nilai' => $trimmed === '' ? null : str_replace(',', '.', $trimmed),
+            ]);
+        }
+
+        $validated = $request->validate([
+            'periode' => ['required', 'in:sts,sas'],
+            'type' => ['required', 'in:sumatif,pembiasaan,kehadiran,ekstrakurikuler'],
+            'mapel_id' => ['nullable', 'integer'],
+            'nilai' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'pembiasaan_id' => ['nullable', 'integer'],
+            'predikat' => ['nullable', 'string'],
+            'field' => ['nullable', 'in:sakit,izin,alpa'],
+            'value' => ['nullable', 'integer', 'min:0'],
+            'ekstrakurikuler_id' => ['nullable', 'integer'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nilai.numeric' => 'Nilai harus berupa angka.',
+            'nilai.min' => 'Nilai minimal adalah 0.',
+            'nilai.max' => 'Nilai maksimal adalah 100.',
+        ]);
+
+        $periode = $validated['periode'];
+        $type = $validated['type'];
+
+        if ($type === 'sumatif') {
+            $mapelId = (int) ($validated['mapel_id'] ?? 0);
+            $validMapelIds = $kelas->mataPelajaran()->pluck('id')->all();
+            abort_unless(in_array($mapelId, $validMapelIds, true), 404);
+
+            $sumatif = isset($validated['nilai']) && $validated['nilai'] !== null
+                ? round(max(0, min(100, (float) $validated['nilai'])), 2)
+                : null;
+
+            Nilai::updateOrCreate([
+                'kelas_siswa_id' => $kelasSiswa->id,
+                'mapel_id' => $mapelId,
+                'periode' => $periode,
+            ], [
+                'formatif' => null,
+                'sumatif' => $sumatif,
+            ]);
+        } elseif ($type === 'pembiasaan') {
+            $pembiasaanId = (int) ($validated['pembiasaan_id'] ?? 0);
+            abort_unless(Pembiasaan::where('id', $pembiasaanId)->exists(), 404);
+
+            $predikat = (string) ($validated['predikat'] ?? '');
+            if (! in_array($predikat, ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Bimbingan'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Predikat pembiasaan tidak valid.',
+                ], 422);
+            }
+
+            NilaiPembiasaan::updateOrCreate([
+                'kelas_siswa_id' => $kelasSiswa->id,
+                'pembiasaan_id' => $pembiasaanId,
+                'periode' => $periode,
+            ], [
+                'predikat' => $predikat,
+            ]);
+        } elseif ($type === 'kehadiran') {
+            $field = $validated['field'] ?? null;
+            if (! in_array($field, ['sakit', 'izin', 'alpa'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kolom kehadiran tidak valid.',
+                ], 422);
+            }
+
+            $kehadiran = Kehadiran::firstOrNew([
+                'kelas_siswa_id' => $kelasSiswa->id,
+                'periode' => $periode,
+            ]);
+            $kehadiran->{$field} = max(0, (int) ($validated['value'] ?? 0));
+            $kehadiran->save();
+        } else {
+            $ekskulId = (int) ($validated['ekstrakurikuler_id'] ?? 0);
+            abort_unless(Ekstrakurikuler::where('id', $ekskulId)->exists(), 404);
+
+            $predikat = trim((string) ($validated['predikat'] ?? ''));
+            $keterangan = trim((string) ($validated['keterangan'] ?? ''));
+
+            if ($predikat === '') {
+                NilaiEkstrakurikuler::where('kelas_siswa_id', $kelasSiswa->id)
+                    ->where('ekstrakurikuler_id', $ekskulId)
+                    ->where('periode', $periode)
+                    ->delete();
+            } else {
+                if (! in_array($predikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Predikat ekstrakurikuler tidak valid.',
+                    ], 422);
+                }
+
+                NilaiEkstrakurikuler::updateOrCreate([
+                    'kelas_siswa_id' => $kelasSiswa->id,
+                    'ekstrakurikuler_id' => $ekskulId,
+                    'periode' => $periode,
+                ], [
+                    'predikat' => $predikat,
+                    'keterangan' => $keterangan !== '' ? $keterangan : null,
+                ]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tersimpan otomatis',
+            'saved_at' => now()->format('H:i:s'),
+        ]);
     }
 
     /**

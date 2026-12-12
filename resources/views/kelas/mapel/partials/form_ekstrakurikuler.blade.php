@@ -21,9 +21,12 @@
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
                         {{ $countEkskulSiswa }}/{{ $kelasSiswaList->count() }} Siswa Memiliki Ekskul
                     </span>
-                    <span id="ekskulAutosaveBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                        Siap simpan otomatis
-                    </span>
+                    @if(! auth()->user()->isKepsek())
+                        <span id="ekskulAutosaveBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                            <span>Simpan Otomatis Aktif</span>
+                        </span>
+                    @endif
                 </div>
                 <p class="text-xs text-slate-500">
                     Pilih predikat hanya pada kegiatan ekstrakurikuler yang diikuti siswa. Biarkan <strong>- Tidak Ikut -</strong> jika siswa tidak mengikuti kegiatan tersebut agar tidak muncul di raport siswa.
@@ -56,7 +59,7 @@
                 </p>
             </div>
         @else
-            <form action="{{ route('kelas.ekstrakurikuler.simpan', $kelas->id) }}" method="POST" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <form id="formEkstrakurikuler" action="{{ route('kelas.ekstrakurikuler.simpan', $kelas->id) }}" method="POST" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 @csrf
                 <input type="hidden" name="periode" value="{{ $periodeEkskul }}">
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
@@ -118,9 +121,12 @@
                                                        name="ekskul[{{ $ks->id }}][{{ $eks->id }}][keterangan]"
                                                        value="{{ $customKeterangan }}"
                                                        maxlength="255"
+                                                       data-row-index="{{ $idx }}"
+                                                       data-col-index="{{ $loop->index }}"
                                                        placeholder="{{ $selectedPredikat !== '' ? 'Catatan khusus (opsional)' : 'Pilih predikat dulu' }}"
                                                        @disabled($selectedPredikat === '')
                                                        oninput="onEkskulKeteranganInput(this)"
+                                                       onblur="onEkskulKeteranganBlur(this)"
                                                        class="ekskul-keterangan-input w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-400 transition">
                                             </div>
                                         </td>
@@ -139,15 +145,32 @@
 
                 @if($kelasSiswaList->isNotEmpty())
                     <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <p class="text-[11px] text-slate-500">
-                            <i class="fa-solid fa-wand-magic-sparkles text-teal-600 mr-1"></i>
-                            Perubahan otomatis tersimpan saat predikat dipilih atau catatan diketik. Keterangan yang dikosongkan akan dibuatkan narasi otomatis di raport.
-                        </p>
-                        <button type="submit"
-                                class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0">
-                            <i class="fa-solid fa-floppy-disk"></i>
-                            <span>Simpan Semua Ekstrakurikuler ({{ strtoupper($periodeEkskul) }})</span>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                            <p class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-teal-600"></i>
+                                <span>Simpan otomatis aktif ({{ strtoupper($periodeEkskul) }}) &mdash; predikat &amp; catatan langsung tersimpan tanpa perlu tekan Simpan. Keterangan kosong dibuatkan narasi otomatis di raport.</span>
+                            </p>
+                            @if(! auth()->user()->isKepsek())
+                                <span id="ekskulAutosaveFooterBadge"
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <i class="fa-solid fa-circle-check text-[10px]"></i>
+                                    <span>Siap simpan otomatis</span>
+                                </span>
+                                <button type="button"
+                                        id="btnRetryEkskulAutosave"
+                                        onclick="window.retryEkskulAutosave && window.retryEkskulAutosave()"
+                                        class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
+                                </button>
+                            @endif
+                        </div>
+                        @if($mapel)
+                            <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                               class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold shadow-2xs transition inline-flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                                <span>Kembali ke Nilai Rapor</span>
+                            </a>
+                        @endif
                     </div>
                 @endif
             </form>
@@ -156,70 +179,199 @@
 
     <script>
         (function () {
+            const formEl = document.getElementById('formEkstrakurikuler');
             const autosaveUrl = @json(route('kelas.mapel.nilai.autosave-ekstrakurikuler', $kelas->id));
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
             const statusBadge = document.getElementById('ekskulAutosaveBadge');
+            const footerBadge = document.getElementById('ekskulAutosaveFooterBadge');
+            const retryBtn = document.getElementById('btnRetryEkskulAutosave');
             const timers = new WeakMap();
+            const inFlight = new WeakMap();
+            const queuedResave = new WeakSet();
+            const lastSaved = new WeakMap();
+            const failedCells = new Set();
+            let pendingCount = 0;
 
-            function setStatus(text, tone) {
-                if (!statusBadge) {
-                    return;
-                }
-                const styles = {
-                    idle: 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200',
-                    saving: 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200',
-                    saved: 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200',
-                    error: 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200',
-                };
-                statusBadge.className = styles[tone] || styles.idle;
-                statusBadge.textContent = text;
+            if (formEl) {
+                formEl.addEventListener('submit', (e) => e.preventDefault());
             }
 
-            async function saveEkskulCell(cellEl) {
+            function cellSignature(cellEl) {
                 const selectEl = cellEl.querySelector('.ekskul-predikat-select');
                 const noteEl = cellEl.querySelector('.ekskul-keterangan-input');
-                if (!selectEl || !noteEl) {
-                    return;
+                return `${selectEl?.value || ''}||${(noteEl?.value || '').trim()}`;
+            }
+
+            document.querySelectorAll('[data-ekskul-cell]').forEach(cell => {
+                lastSaved.set(cell, cellSignature(cell));
+            });
+
+            function setStatus(text, tone) {
+                const topStyles = {
+                    idle: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
+                    saving: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200',
+                    saved: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
+                    error: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300',
+                };
+                const footerStyles = {
+                    idle: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
+                    saving: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200',
+                    saved: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
+                    error: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300',
+                };
+                const icon = tone === 'saving'
+                    ? '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>'
+                    : (tone === 'error'
+                        ? '<i class="fa-solid fa-triangle-exclamation text-[10px]"></i>'
+                        : '<i class="fa-solid fa-circle-check text-[10px]"></i>');
+
+                const safeText = String(text)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                const html = `${icon}<span>${safeText}</span>`;
+
+                if (statusBadge) {
+                    statusBadge.className = topStyles[tone] || topStyles.idle;
+                    statusBadge.innerHTML = html;
                 }
-
-                setStatus('Menyimpan otomatis...', 'saving');
-                selectEl.classList.remove('ring-2', 'ring-rose-500');
-
-                try {
-                    const response = await fetch(autosaveUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                        },
-                        body: JSON.stringify({
-                            kelas_siswa_id: parseInt(cellEl.dataset.ksId, 10),
-                            ekstrakurikuler_id: parseInt(cellEl.dataset.ekskulId, 10),
-                            periode: cellEl.dataset.periode,
-                            predikat: selectEl.value || null,
-                            keterangan: noteEl.value || null,
-                        }),
-                    });
-
-                    if (!response.ok) {
-                        throw new Error('HTTP ' + response.status);
-                    }
-
-                    const data = await response.json();
-                    if (data.status === 'deleted') {
-                        setStatus('Kepesertaan dikosongkan (' + (data.saved_at || 'ok') + ')', 'saved');
-                    } else {
-                        if (data.generated_keterangan && !noteEl.value) {
-                            noteEl.title = 'Otomatis: ' + data.generated_keterangan;
-                        }
-                        setStatus('Tersimpan otomatis (' + (data.saved_at || 'ok') + ')', 'saved');
-                    }
-                } catch (err) {
-                    selectEl.classList.add('ring-2', 'ring-rose-500');
-                    setStatus('Gagal simpan otomatis, coba lagi', 'error');
+                if (footerBadge) {
+                    footerBadge.className = footerStyles[tone] || footerStyles.idle;
+                    footerBadge.innerHTML = html;
+                }
+                if (retryBtn) {
+                    retryBtn.classList.toggle('hidden', failedCells.size === 0);
+                }
+                if (typeof setAutosaveIndicator === 'function') {
+                    setAutosaveIndicator(tone === 'error' ? 'error' : (tone === 'saving' ? 'saving' : 'saved'), text);
                 }
             }
+
+            function cancelCellTimer(cellEl) {
+                const prevTimer = timers.get(cellEl);
+                if (prevTimer) {
+                    clearTimeout(prevTimer);
+                    timers.delete(cellEl);
+                }
+            }
+
+            function saveEkskulCell(cellEl, options = {}) {
+                const { keepalive = false, force = false } = options;
+                cancelCellTimer(cellEl);
+
+                const selectEl = cellEl.querySelector('.ekskul-predikat-select');
+                const noteEl = cellEl.querySelector('.ekskul-keterangan-input');
+                if (!selectEl || !noteEl || selectEl.disabled) {
+                    return Promise.resolve();
+                }
+
+                const sig = cellSignature(cellEl);
+                if (!force && !failedCells.has(cellEl) && lastSaved.get(cellEl) === sig) {
+                    return Promise.resolve();
+                }
+
+                if (inFlight.has(cellEl)) {
+                    queuedResave.add(cellEl);
+                    return inFlight.get(cellEl);
+                }
+
+                const task = (async () => {
+                    pendingCount++;
+                    setStatus('Menyimpan otomatis...', 'saving');
+                    selectEl.classList.remove('ring-2', 'ring-rose-500');
+                    noteEl.classList.remove('ring-2', 'ring-rose-500');
+
+                    try {
+                        const response = await fetch(autosaveUrl, {
+                            method: 'POST',
+                            keepalive,
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify({
+                                kelas_siswa_id: parseInt(cellEl.dataset.ksId, 10),
+                                ekstrakurikuler_id: parseInt(cellEl.dataset.ekskulId, 10),
+                                periode: cellEl.dataset.periode,
+                                predikat: selectEl.value || null,
+                                keterangan: noteEl.value.trim() || null,
+                            }),
+                        });
+
+                        let data = {};
+                        try {
+                            data = await response.json();
+                        } catch (_) {
+                            data = {};
+                        }
+
+                        if (!response.ok || data.success === false) {
+                            const msg = response.status === 419
+                                ? 'Sesi habis, muat ulang halaman'
+                                : (data.message || 'Gagal simpan otomatis, coba lagi');
+                            failedCells.add(cellEl);
+                            selectEl.classList.add('ring-2', 'ring-rose-500');
+                            setStatus(msg, 'error');
+                            return;
+                        }
+
+                        failedCells.delete(cellEl);
+                        lastSaved.set(cellEl, sig);
+                        selectEl.classList.add('ring-2', 'ring-emerald-400');
+                        setTimeout(() => selectEl.classList.remove('ring-2', 'ring-emerald-400'), 800);
+
+                        if (data.status === 'deleted') {
+                            if (pendingCount <= 1 && failedCells.size === 0 && !queuedResave.has(cellEl)) {
+                                setStatus('Kepesertaan dikosongkan ' + (data.saved_at || ''), 'saved');
+                            }
+                        } else {
+                            if (data.generated_keterangan && !noteEl.value) {
+                                noteEl.title = 'Otomatis: ' + data.generated_keterangan;
+                            }
+                            if (pendingCount <= 1 && failedCells.size === 0 && !queuedResave.has(cellEl)) {
+                                setStatus('Tersimpan otomatis ' + (data.saved_at || ''), 'saved');
+                            }
+                        }
+                    } catch (_) {
+                        failedCells.add(cellEl);
+                        selectEl.classList.add('ring-2', 'ring-rose-500');
+                        setStatus('Koneksi terganggu, klik Coba Simpan Ulang', 'error');
+                    } finally {
+                        pendingCount = Math.max(0, pendingCount - 1);
+                        inFlight.delete(cellEl);
+                        if (queuedResave.has(cellEl)) {
+                            queuedResave.delete(cellEl);
+                            await saveEkskulCell(cellEl, { keepalive });
+                        }
+                    }
+                })();
+
+                inFlight.set(cellEl, task);
+                return task;
+            }
+
+            function flushAllEkskulPending(keepalive = false) {
+                document.querySelectorAll('[data-ekskul-cell]').forEach(cell => {
+                    if (timers.has(cell) || failedCells.has(cell) || lastSaved.get(cell) !== cellSignature(cell)) {
+                        saveEkskulCell(cell, { keepalive, force: failedCells.has(cell) });
+                    }
+                });
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    flushAllEkskulPending(true);
+                }
+            });
+            window.addEventListener('pagehide', () => flushAllEkskulPending(true));
+
+            window.retryEkskulAutosave = async function () {
+                const targets = Array.from(failedCells);
+                if (targets.length === 0) return;
+                await Promise.allSettled(targets.map(cell => saveEkskulCell(cell, { force: true })));
+            };
 
             function syncCellVisualState(cellEl) {
                 const selectEl = cellEl.querySelector('.ekskul-predikat-select');
@@ -245,31 +397,57 @@
 
             window.onEkskulPredikatChange = function (selectEl) {
                 const cellEl = selectEl.closest('[data-ekskul-cell]');
-                if (!cellEl) {
-                    return;
-                }
+                if (!cellEl) return;
                 syncCellVisualState(cellEl);
                 saveEkskulCell(cellEl);
             };
 
             window.onEkskulKeteranganInput = function (inputEl) {
                 const cellEl = inputEl.closest('[data-ekskul-cell]');
-                if (!cellEl) {
-                    return;
-                }
-                const prevTimer = timers.get(cellEl);
-                if (prevTimer) {
-                    clearTimeout(prevTimer);
-                }
-                setStatus('Mengetik catatan...', 'saving');
-                timers.set(cellEl, setTimeout(() => saveEkskulCell(cellEl), 550));
+                if (!cellEl) return;
+                cancelCellTimer(cellEl);
+                setStatus('Menyiapkan simpan otomatis...', 'saving');
+                timers.set(cellEl, setTimeout(() => {
+                    timers.delete(cellEl);
+                    saveEkskulCell(cellEl);
+                }, 400));
             };
+
+            window.onEkskulKeteranganBlur = function (inputEl) {
+                const cellEl = inputEl.closest('[data-ekskul-cell]');
+                if (!cellEl) return;
+                saveEkskulCell(cellEl);
+            };
+
+            document.querySelectorAll('.ekskul-keterangan-input').forEach(inp => {
+                inp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const cellEl = inp.closest('[data-ekskul-cell]');
+                        if (cellEl) saveEkskulCell(cellEl);
+                        const colIdx = inp.dataset.colIndex;
+                        const currRow = Number(inp.dataset.rowIndex);
+                        const dir = e.key === 'ArrowUp' ? -1 : 1;
+                        let nextRow = currRow + dir;
+                        while (nextRow >= 0 && nextRow < 500) {
+                            const target = document.querySelector(`.ekskul-keterangan-input[data-col-index="${colIdx}"][data-row-index="${nextRow}"]`);
+                            if (!target) break;
+                            if (!target.disabled) {
+                                target.focus();
+                                target.select();
+                                return;
+                            }
+                            nextRow += dir;
+                        }
+                    }
+                });
+            });
 
             window.fillAllEkskulBaik = async function (ekskulId) {
                 const cells = Array.from(document.querySelectorAll('[data-ekskul-cell][data-ekskul-id="' + ekskulId + '"]'));
                 const targetCells = cells.filter(cell => {
                     const sel = cell.querySelector('.ekskul-predikat-select');
-                    return sel && sel.value === '';
+                    return sel && !sel.disabled && sel.value === '';
                 });
 
                 if (targetCells.length === 0) {

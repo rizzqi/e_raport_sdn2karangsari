@@ -126,26 +126,36 @@ class NilaiFormatifHarianController extends Controller
 
         $isPjok = method_exists($mapel, 'isPjok') ? $mapel->isPjok() : false;
         $isAgama = method_exists($mapel, 'isAgama') ? $mapel->isAgama() : false;
+        $isReadOnly = auth()->user()?->isKepsek() ?? false;
+        $lockedStudentIds = $existingRapor
+            ->filter(static fn (NilaiRaporMapel $rapor): bool => (bool) $rapor->is_locked)
+            ->keys()
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
 
         // Hitung rata-rata harian per siswa
         $rekapPerSiswa = [];
         foreach ($kelasSiswaList as $ks) {
             $scoresTeori = [];
             $scoresPraktik = [];
+            $scoresAll = [];
 
             foreach ($penilaianList as $p) {
                 $val = $matrixHarian[$p->id][$ks->id] ?? null;
                 if ($val !== null && $val !== '') {
+                    $numVal = (float) $val;
+                    $scoresAll[] = $numVal;
                     if ($p->jenis === 'praktik') {
-                        $scoresPraktik[] = (float) $val;
+                        $scoresPraktik[] = $numVal;
                     } else {
-                        $scoresTeori[] = (float) $val;
+                        $scoresTeori[] = $numVal;
                     }
                 }
             }
 
             $avgTeori = count($scoresTeori) > 0 ? round(array_sum($scoresTeori) / count($scoresTeori), 1) : null;
             $avgPraktik = count($scoresPraktik) > 0 ? round(array_sum($scoresPraktik) / count($scoresPraktik), 1) : null;
+            $avgBulan = count($scoresAll) > 0 ? round(array_sum($scoresAll) / count($scoresAll), 1) : null;
 
             $recBulanan = $existingBulanan->get($ks->id);
             $recRapor = $existingRapor->get($ks->id);
@@ -153,9 +163,11 @@ class NilaiFormatifHarianController extends Controller
             $rekapPerSiswa[$ks->id] = [
                 'avg_teori' => $avgTeori,
                 'avg_praktik' => $avgPraktik,
+                'avg_bulan' => $avgBulan,
                 'bulanan_tersimpan' => $recBulanan ? $recBulanan->nilai : null,
                 'praktik_tersimpan' => $recBulanan ? $recBulanan->nilai_praktik : null,
                 'rata_formatif_rapor' => ($recRapor && $recRapor->rata_formatif !== null) ? (float) $recRapor->rata_formatif : null,
+                'is_locked' => (bool) ($recRapor?->is_locked ?? false),
             ];
         }
 
@@ -176,6 +188,8 @@ class NilaiFormatifHarianController extends Controller
             'semester',
             'isPjok',
             'isAgama',
+            'isReadOnly',
+            'lockedStudentIds',
             'defaultNamaKolom'
         ));
     }
@@ -632,6 +646,7 @@ class NilaiFormatifHarianController extends Controller
         $val = isset($validated['nilai']) && $validated['nilai'] !== null ? round((float) $validated['nilai'], 1) : null;
         $avgTeori = null;
         $avgPraktik = null;
+        $avgBulan = null;
         $rapor = null;
 
         DB::transaction(function () use (
@@ -645,6 +660,7 @@ class NilaiFormatifHarianController extends Controller
             $val,
             &$avgTeori,
             &$avgPraktik,
+            &$avgBulan,
             &$rapor
         ) {
             if ($val !== null) {
@@ -673,19 +689,23 @@ class NilaiFormatifHarianController extends Controller
 
             $scoresTeori = [];
             $scoresPraktik = [];
+            $scoresAll = [];
             foreach ($penilaianBulan as $p) {
                 $nh = $nilaiSiswa->get($p->id);
                 if ($nh && $nh->nilai !== null) {
+                    $numNilai = (float) $nh->nilai;
+                    $scoresAll[] = $numNilai;
                     if ($p->jenis === 'praktik') {
-                        $scoresPraktik[] = (float) $nh->nilai;
+                        $scoresPraktik[] = $numNilai;
                     } else {
-                        $scoresTeori[] = (float) $nh->nilai;
+                        $scoresTeori[] = $numNilai;
                     }
                 }
             }
 
             $avgTeori = count($scoresTeori) > 0 ? round(array_sum($scoresTeori) / count($scoresTeori), 1) : null;
             $avgPraktik = count($scoresPraktik) > 0 ? round(array_sum($scoresPraktik) / count($scoresPraktik), 1) : null;
+            $avgBulan = count($scoresAll) > 0 ? round(array_sum($scoresAll) / count($scoresAll), 1) : null;
 
             // Formatif Harian terpisah dari Ulangan Bulanan: langsung sinkronkan gabungan ke NilaiRaporMapel
             $rapor = HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
@@ -696,6 +716,7 @@ class NilaiFormatifHarianController extends Controller
             'message' => 'Tersimpan otomatis',
             'avg_teori' => $avgTeori !== null ? HitungNilaiService::formatAngka($avgTeori) : '-',
             'avg_praktik' => $avgPraktik !== null ? HitungNilaiService::formatAngka($avgPraktik) : '-',
+            'avg_bulan' => $avgBulan !== null ? HitungNilaiService::formatAngka($avgBulan) : '-',
             'rata_formatif' => $rapor && $rapor->rata_formatif !== null ? HitungNilaiService::formatAngka((float) $rapor->rata_formatif) : '-',
             'nilai_rapor' => $rapor && $rapor->nilai_rapor !== null ? HitungNilaiService::formatAngka((float) $rapor->nilai_rapor) : null,
             'predikat' => $rapor?->predikat,

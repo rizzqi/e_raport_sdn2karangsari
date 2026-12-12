@@ -94,7 +94,8 @@ class EkstrakurikulerTest extends TestCase
             'periode' => 'sts',
         ]));
         $tabResponse->assertStatus(200);
-        $tabResponse->assertSee('Simpan Semua Ekstrakurikuler (STS)');
+        $tabResponse->assertSee('Simpan Otomatis Aktif');
+        $tabResponse->assertDontSee('Simpan Semua Ekstrakurikuler (STS)');
 
         // Isi data awal Futsal agar teruji penghapusan saat dikosongkan
         NilaiEkstrakurikuler::create([

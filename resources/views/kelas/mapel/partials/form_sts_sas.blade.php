@@ -27,6 +27,13 @@
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-white border border-slate-200 text-slate-700 font-mono">
                         Bobot {{ $bobotAktif }}%
                     </span>
+                    @if(! auth()->user()->isKepsek())
+                        <span data-autosave-top-badge
+                              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                            <span>Simpan Otomatis Aktif</span>
+                        </span>
+                    @endif
                 </div>
                 <p class="mt-1 opacity-90">
                     Fokus hanya mengisi nilai <strong>{{ $isSts ? 'STS' : 'SAS' }} (0–100)</strong>. Data akan <strong>tersimpan otomatis</strong> dan mengalir satu arah ke <strong>Lembar Nilai Rapor (Read-Only)</strong>.
@@ -149,24 +156,33 @@
             </div>
 
             <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="text-xs text-slate-500 flex items-center gap-1.5">
-                    <i class="fa-solid fa-arrow-right-arrow-left text-emerald-600"></i>
-                    <span>Nilai {{ $isSts ? 'STS' : 'SAS' }} otomatis digabungkan dengan Formatif di <strong>Lembar Nilai Rapor</strong>.</span>
-                </div>
-                @if(! $isAnyLocked)
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button type="submit" name="submit_mode" value="stay"
-                                class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-floppy-disk text-slate-600"></i>
-                            <span>Simpan Nilai {{ $isSts ? 'STS' : 'SAS' }}</span>
-                        </button>
-                        <button type="submit" name="submit_mode" value="kembali"
-                                class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-check text-emerald-400"></i>
-                            <span>Simpan &amp; Lihat Lembar Nilai Rapor</span>
-                        </button>
+                <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 font-medium">
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                        <span>Simpan otomatis aktif &mdash; nilai {{ $isSts ? 'STS' : 'SAS' }} langsung tersimpan tanpa perlu tekan Simpan &amp; otomatis digabungkan di <strong>Lembar Nilai Rapor</strong>.</span>
                     </div>
-                @endif
+                    @if(! auth()->user()->isKepsek())
+                        <span data-autosave-footer-badge
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i class="fa-solid fa-circle-check text-[10px]"></i>
+                            <span>Siap simpan otomatis</span>
+                        </span>
+                        <button type="button"
+                                data-autosave-retry-btn
+                                onclick="window.retryNilaiAutosave && window.retryNilaiAutosave()"
+                                class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
+                        </button>
+                    @endif
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                       data-flush-before-nav
+                       class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-eye text-emerald-400"></i>
+                        <span>Lihat Lembar Nilai Rapor</span>
+                    </a>
+                </div>
             </div>
         </div>
     </form>

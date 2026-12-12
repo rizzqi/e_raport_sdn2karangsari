@@ -145,6 +145,19 @@
                     <span class="text-xs font-medium text-slate-500">
                         TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }} &middot; Semester {{ ucfirst($semester) }}
                     </span>
+                    @if($isReadOnly ?? false)
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            <i class="fa-solid fa-eye text-[10px]"></i>
+                            <span>Mode Pantau (Read-Only)</span>
+                        </span>
+                    @elseif($penilaianList->isNotEmpty())
+                        <span id="harianAutosaveTopBadge"
+                              data-autosave-badge
+                              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                            <span>Simpan Otomatis Aktif</span>
+                        </span>
+                    @endif
                 </div>
             </div>
 
@@ -167,14 +180,15 @@
                     ])
                 @endif
 
-                <form action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+                <form id="formFilterBulanFormatifHarian"
+                      action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
                       method="GET"
                       class="relative inline-flex items-center shrink-0">
                     <input type="hidden" name="tahun" value="{{ $tahun }}">
                     <i class="fa-regular fa-calendar text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
-                    <select name="bulan"
+                    <select id="selectBulanFormatifHarian"
+                            name="bulan"
                             aria-label="Pilih bulan penilaian"
-                            onchange="this.form.submit()"
                             class="bg-white border border-slate-200/90 hover:border-slate-300 font-bold text-slate-800 rounded-xl pl-8 pr-7 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none cursor-pointer transition">
                         @foreach($daftarBulanSemester as $bNum => $bNama)
                             <option value="{{ $bNum }}" {{ $bulan == $bNum ? 'selected' : '' }}>
@@ -196,13 +210,15 @@
 
             <!-- Kanan: Aksi -->
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button type="button"
-                        @click="bukaModalTambah()"
-                        title="Tambah Penilaian Harian"
-                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-plus text-[11px]"></i>
-                    <span>Tambah Kolom</span>
-                </button>
+                @if(! ($isReadOnly ?? false))
+                    <button type="button"
+                            @click="bukaModalTambah()"
+                            title="Tambah Penilaian Harian"
+                            class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-plus text-[11px]"></i>
+                        <span>Tambah Kolom</span>
+                    </button>
+                @endif
 
                 <a href="{{ route('kelas.mapel.formatif-harian.cetak', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
                    target="_blank"
@@ -219,7 +235,7 @@
                     <span>Bulanan</span>
                 </a>
 
-                @if($penilaianList->isNotEmpty())
+                @if($penilaianList->isNotEmpty() && ! ($isReadOnly ?? false))
                     <button type="button"
                             @click="modalKosongkan = true"
                             class="px-2.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs border border-rose-200 transition flex items-center gap-1.5 cursor-pointer"
@@ -247,24 +263,48 @@
             document.addEventListener('DOMContentLoaded', () => {
                 const form = document.getElementById('formFormatifHarian');
                 const autosaveUrl = form?.dataset.autosaveUrl;
-                if (!form || !autosaveUrl) return;
+                const bulanFilterForm = document.getElementById('formFilterBulanFormatifHarian');
+                const bulanFilterSelect = document.getElementById('selectBulanFormatifHarian');
+
+                if (!form || !autosaveUrl) {
+                    if (bulanFilterSelect && bulanFilterForm) {
+                        bulanFilterSelect.addEventListener('change', () => bulanFilterForm.submit());
+                    }
+                    return;
+                }
 
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
                 const timers = new WeakMap();
                 const lastSaved = new WeakMap();
+                const inFlight = new WeakMap();
+                const queuedResave = new WeakSet();
+                const failedCells = new Set();
+                const allCells = Array.from(form.querySelectorAll('.input-harian-cell'));
                 let pendingCount = 0;
                 let activeDebounceCount = 0;
-                let isSubmittingManual = false;
+                let pillHideTimer = null;
 
-                form.addEventListener('submit', () => {
-                    isSubmittingManual = true;
+                // Mode autosave murni: cegah submit form penuh (mis. saat tekan Enter)
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
                 });
 
                 window.addEventListener('beforeunload', (e) => {
-                    if ((pendingCount > 0 || activeDebounceCount > 0) && !isSubmittingManual) {
+                    if (pendingCount > 0 || activeDebounceCount > 0 || failedCells.size > 0) {
+                        flushAllPendingCells(true);
                         e.preventDefault();
                         e.returnValue = 'Ada nilai harian yang sedang disimpan!';
                     }
+                });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'hidden') {
+                        flushAllPendingCells(true);
+                    }
+                });
+
+                window.addEventListener('pagehide', () => {
+                    flushAllPendingCells(true);
                 });
 
                 function escapeHarianHtml(str) {
@@ -276,21 +316,80 @@
                         .replace(/'/g, '&#039;');
                 }
 
-                function setHarianStatus(state, text) {
-                    const el = document.getElementById('harianAutosaveStatus');
-                    if (!el) return;
-                    el.classList.remove('hidden');
-
-                    if (state === 'saving') {
-                        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
-                        el.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[10px]"></i><span>${escapeHarianHtml(text || 'Menyimpan...')}</span>`;
-                    } else if (state === 'saved') {
-                        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
-                        el.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>${escapeHarianHtml(text || 'Tersimpan otomatis')}</span>`;
-                    } else {
-                        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
-                        el.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>${escapeHarianHtml(text || 'Gagal menyimpan')}</span>`;
+                function updateRetryButtons() {
+                    const hasFailed = failedCells.size > 0;
+                    const footerRetry = document.getElementById('btnRetryHarianAutosave');
+                    if (footerRetry) {
+                        footerRetry.classList.toggle('hidden', !hasFailed);
                     }
+                }
+
+                function setHarianStatus(state, text) {
+                    const footerBadge = document.getElementById('harianAutosaveStatus');
+                    const topBadge = document.getElementById('harianAutosaveTopBadge');
+                    const pill = document.getElementById('harianAutosavePill');
+                    const pillInner = document.getElementById('harianAutosavePillInner');
+
+                    if (pillHideTimer) {
+                        clearTimeout(pillHideTimer);
+                        pillHideTimer = null;
+                    }
+
+                    const safeText = escapeHarianHtml(text || '');
+                    let badgeClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    let topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    let pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-emerald-50/95 text-emerald-800 border-emerald-200';
+                    let iconHtml = '<i class="fa-solid fa-circle-check text-[10px]"></i>';
+
+                    if (state === 'pending') {
+                        badgeClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+                        topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+                        pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-amber-50/95 text-amber-800 border-amber-200';
+                        iconHtml = '<i class="fa-solid fa-pen text-[10px]"></i>';
+                    } else if (state === 'saving') {
+                        badgeClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+                        topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+                        pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-blue-50/95 text-blue-800 border-blue-200';
+                        iconHtml = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>';
+                    } else if (state === 'error') {
+                        badgeClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+                        topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+                        pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2.5 backdrop-blur-md bg-rose-50/95 text-rose-800 border-rose-300 pointer-events-auto';
+                        iconHtml = '<i class="fa-solid fa-triangle-exclamation text-[10px]"></i>';
+                    }
+
+                    const labelHtml = `${iconHtml}<span>${safeText}</span>`;
+
+                    if (footerBadge) {
+                        footerBadge.classList.remove('hidden');
+                        footerBadge.className = badgeClass;
+                        footerBadge.innerHTML = labelHtml;
+                    }
+
+                    if (topBadge) {
+                        topBadge.className = topClass;
+                        topBadge.innerHTML = labelHtml;
+                    }
+
+                    if (pill && pillInner) {
+                        pill.classList.remove('hidden');
+                        pillInner.className = pillClass;
+                        if (state === 'error' && failedCells.size > 0) {
+                            pillInner.innerHTML = `${labelHtml}<button type="button" onclick="window.retryHarianAutosave && window.retryHarianAutosave()" class="ml-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer transition">Coba Ulang</button>`;
+                        } else {
+                            pillInner.innerHTML = labelHtml;
+                        }
+
+                        if (state === 'saved') {
+                            pillHideTimer = setTimeout(() => {
+                                if (pendingCount === 0 && activeDebounceCount === 0 && failedCells.size === 0) {
+                                    pill.classList.add('hidden');
+                                }
+                            }, 2800);
+                        }
+                    }
+
+                    updateRetryButtons();
                 }
 
                 function parseHarianNilai(inputEl) {
@@ -320,109 +419,257 @@
                     }
                 }
 
-                async function flushHarianCell(inputEl) {
+                function setCellVisualState(el, state) {
+                    el.classList.remove(
+                        'ring-2',
+                        'ring-rose-400',
+                        'border-rose-500',
+                        'ring-emerald-400',
+                        'border-emerald-400',
+                        'border-amber-400',
+                        'bg-amber-50/40',
+                        'border-blue-400'
+                    );
+
+                    if (state === 'pending') {
+                        el.classList.add('border-amber-400', 'bg-amber-50/40');
+                    } else if (state === 'saving') {
+                        el.classList.add('border-blue-400');
+                    } else if (state === 'error') {
+                        el.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+                    } else if (state === 'saved') {
+                        el.classList.add('ring-2', 'ring-emerald-400', 'border-emerald-400');
+                        setTimeout(() => {
+                            el.classList.remove('ring-2', 'ring-emerald-400', 'border-emerald-400');
+                        }, 900);
+                    }
+                }
+
+                function flushHarianCell(inputEl, options = {}) {
+                    const { keepalive = false, force = false } = options;
                     cancelTimer(inputEl);
-                    if (inputEl.disabled) return;
+                    if (inputEl.disabled) {
+                        return Promise.resolve();
+                    }
 
                     const parsed = parseHarianNilai(inputEl);
                     if (!parsed.valid) {
-                        inputEl.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+                        setCellVisualState(inputEl, 'error');
                         setHarianStatus('error', 'Nilai harus 0–100 (tidak disimpan)');
-                        return;
+                        return Promise.resolve();
                     }
-                    inputEl.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500');
 
-                    if (lastSaved.has(inputEl) && lastSaved.get(inputEl) === parsed.normalized) {
-                        return;
+                    if (!force && !failedCells.has(inputEl) && lastSaved.has(inputEl) && lastSaved.get(inputEl) === parsed.normalized) {
+                        setCellVisualState(inputEl, 'idle');
+                        return Promise.resolve();
+                    }
+
+                    // Cegah race condition: jika sel ini sedang dikirim, antrekan pengiriman ulang nilai terbaru
+                    if (inFlight.has(inputEl)) {
+                        queuedResave.add(inputEl);
+                        return inFlight.get(inputEl);
                     }
 
                     const ksId = Number(inputEl.dataset.siswaId);
                     const penilaianId = Number(inputEl.dataset.penilaianId);
-                    if (!ksId || !penilaianId) return;
+                    if (!ksId || !penilaianId) {
+                        return Promise.resolve();
+                    }
 
-                    pendingCount++;
-                    setHarianStatus('saving', 'Menyimpan otomatis...');
+                    const sentNormalized = parsed.normalized;
+                    const task = (async () => {
+                        pendingCount++;
+                        setCellVisualState(inputEl, 'saving');
+                        setHarianStatus('saving', 'Menyimpan otomatis...');
 
-                    try {
-                        const res = await fetch(autosaveUrl, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': csrfToken,
-                                'X-Requested-With': 'XMLHttpRequest',
-                            },
-                            body: JSON.stringify({
-                                penilaian_id: penilaianId,
-                                kelas_siswa_id: ksId,
-                                tahun: Number(form.dataset.tahun),
-                                bulan: Number(form.dataset.bulan),
-                                nilai: parsed.num === null ? null : parsed.normalized,
-                            }),
-                        });
-
-                        let data = {};
                         try {
-                            data = await res.json();
-                        } catch (_) {
-                            data = {};
-                        }
+                            const res = await fetch(autosaveUrl, {
+                                method: 'POST',
+                                keepalive,
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                },
+                                body: JSON.stringify({
+                                    penilaian_id: penilaianId,
+                                    kelas_siswa_id: ksId,
+                                    tahun: Number(form.dataset.tahun),
+                                    bulan: Number(form.dataset.bulan),
+                                    nilai: parsed.num === null ? null : sentNormalized,
+                                }),
+                            });
 
-                        if (!res.ok || !data.success) {
-                            const errMsg = data.errors?.nilai?.[0] || data.message || 'Gagal menyimpan otomatis';
-                            inputEl.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
-                            setHarianStatus('error', errMsg);
-                            return;
-                        }
+                            let data = {};
+                            try {
+                                data = await res.json();
+                            } catch (_) {
+                                data = {};
+                            }
 
-                        lastSaved.set(inputEl, parsed.normalized);
-                        inputEl.classList.add('ring-2', 'ring-emerald-400');
-                        setTimeout(() => inputEl.classList.remove('ring-2', 'ring-emerald-400'), 900);
+                            if (!res.ok || !data.success) {
+                                let errMsg = data.errors?.nilai?.[0] || data.message || 'Gagal menyimpan otomatis';
+                                if (res.status === 419) {
+                                    errMsg = 'Sesi habis, muat ulang halaman';
+                                }
+                                failedCells.add(inputEl);
+                                setCellVisualState(inputEl, 'error');
+                                setHarianStatus('error', errMsg);
+                                return;
+                            }
 
-                        if (data.rata_formatif !== undefined) {
-                            const savedCell = document.getElementById('saved-bulanan-' + ksId);
-                            if (savedCell) {
-                                if (data.rata_formatif !== null && data.rata_formatif !== '-') {
-                                    savedCell.innerHTML = `<span class="px-2 py-0.5 rounded-md font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">${escapeHarianHtml(data.rata_formatif)}</span>`;
-                                } else {
-                                    savedCell.innerHTML = '<span class="text-slate-400">-</span>';
+                            failedCells.delete(inputEl);
+                            lastSaved.set(inputEl, sentNormalized);
+
+                            const liveAvgEl = document.getElementById('live-avg-' + ksId);
+                            if (liveAvgEl && (data.avg_bulan !== undefined || data.avg_teori !== undefined)) {
+                                liveAvgEl.textContent = data.avg_bulan ?? data.avg_teori ?? '-';
+                            }
+
+                            if (data.rata_formatif !== undefined) {
+                                const savedCell = document.getElementById('saved-bulanan-' + ksId);
+                                if (savedCell) {
+                                    if (data.rata_formatif !== null && data.rata_formatif !== '-') {
+                                        savedCell.innerHTML = `<span class="px-2 py-0.5 rounded-md font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">${escapeHarianHtml(data.rata_formatif)}</span>`;
+                                    } else {
+                                        savedCell.innerHTML = '<span class="text-slate-400">-</span>';
+                                    }
                                 }
                             }
-                        }
 
-                        setHarianStatus('saved', 'Tersimpan otomatis ' + (data.saved_at || ''));
-                    } catch (_) {
-                        setHarianStatus('error', 'Koneksi terganggu, gagal menyimpan');
-                    } finally {
-                        pendingCount = Math.max(0, pendingCount - 1);
+                            // Hanya tampilkan hijau & selesai jika user tidak sedang mengetik nilai baru pada sel ini
+                            const latestCheck = parseHarianNilai(inputEl);
+                            if (latestCheck.valid && latestCheck.normalized === sentNormalized) {
+                                setCellVisualState(inputEl, 'saved');
+                            }
+
+                            if (pendingCount <= 1 && activeDebounceCount === 0 && failedCells.size === 0 && !queuedResave.has(inputEl)) {
+                                setHarianStatus('saved', 'Tersimpan otomatis ' + (data.saved_at || ''));
+                            }
+                        } catch (_) {
+                            failedCells.add(inputEl);
+                            setCellVisualState(inputEl, 'error');
+                            setHarianStatus('error', 'Koneksi terganggu, klik Coba Ulang');
+                        } finally {
+                            pendingCount = Math.max(0, pendingCount - 1);
+                            inFlight.delete(inputEl);
+
+                            if (queuedResave.has(inputEl)) {
+                                queuedResave.delete(inputEl);
+                                await flushHarianCell(inputEl, { keepalive });
+                            }
+                        }
+                    })();
+
+                    inFlight.set(inputEl, task);
+                    return task;
+                }
+
+                async function flushAllPendingCells(keepalive = false) {
+                    const promises = [];
+                    allCells.forEach(el => {
+                        if (el.disabled) return;
+                        const parsed = parseHarianNilai(el);
+                        const hasTimer = timers.has(el);
+                        const hasUnsaved = parsed.valid && (!lastSaved.has(el) || lastSaved.get(el) !== parsed.normalized);
+                        if (hasTimer || hasUnsaved || failedCells.has(el)) {
+                            promises.push(flushHarianCell(el, { keepalive, force: failedCells.has(el) }));
+                        } else if (inFlight.has(el)) {
+                            promises.push(inFlight.get(el));
+                        }
+                    });
+                    if (promises.length > 0) {
+                        await Promise.allSettled(promises);
                     }
                 }
 
-                form.querySelectorAll('.input-harian-cell').forEach(el => {
+                window.retryHarianAutosave = async function () {
+                    const targets = Array.from(failedCells);
+                    if (targets.length === 0) return;
+                    await Promise.allSettled(targets.map(el => flushHarianCell(el, { force: true })));
+                };
+
+                function moveVerticalFocus(currentEl, direction) {
+                    const colIdx = currentEl.dataset.colIndex;
+                    const currRow = Number(currentEl.dataset.rowIndex);
+                    if (colIdx === undefined || Number.isNaN(currRow)) return;
+
+                    let nextRow = currRow + direction;
+                    while (nextRow >= 0 && nextRow < allCells.length) {
+                        const target = form.querySelector(`.input-harian-cell[data-col-index="${colIdx}"][data-row-index="${nextRow}"]`);
+                        if (!target) break;
+                        if (!target.disabled) {
+                            target.focus();
+                            target.select();
+                            return;
+                        }
+                        nextRow += direction;
+                    }
+                }
+
+                allCells.forEach(el => {
                     const initParsed = parseHarianNilai(el);
                     lastSaved.set(el, initParsed.valid ? initParsed.normalized : el.value.trim());
+
+                    // Cegah scroll mouse mengubah angka secara tidak sengaja
+                    el.addEventListener('wheel', (e) => {
+                        if (document.activeElement === el) {
+                            e.preventDefault();
+                        }
+                    }, { passive: false });
+
+                    // Navigasi cepat seperti Excel: Enter / Panah Bawah / Panah Atas
+                    el.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            flushHarianCell(el);
+                            moveVerticalFocus(el, 1);
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            flushHarianCell(el);
+                            moveVerticalFocus(el, -1);
+                        }
+                    });
 
                     el.addEventListener('input', () => {
                         const check = parseHarianNilai(el);
                         if (!check.valid) {
                             cancelTimer(el);
-                            el.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+                            setCellVisualState(el, 'error');
                             setHarianStatus('error', 'Nilai harus 0–100 (tidak disimpan)');
                             return;
                         }
-                        el.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500');
+
+                        if (lastSaved.has(el) && lastSaved.get(el) === check.normalized && !failedCells.has(el)) {
+                            cancelTimer(el);
+                            setCellVisualState(el, 'idle');
+                            return;
+                        }
+
+                        setCellVisualState(el, 'pending');
+                        setHarianStatus('pending', 'Menyiapkan simpan otomatis...');
                         cancelTimer(el);
                         activeDebounceCount++;
                         const tid = setTimeout(() => {
                             timers.delete(el);
                             activeDebounceCount = Math.max(0, activeDebounceCount - 1);
                             flushHarianCell(el);
-                        }, 650);
+                        }, 400);
                         timers.set(el, tid);
                     });
 
+                    el.addEventListener('change', () => flushHarianCell(el));
                     el.addEventListener('blur', () => flushHarianCell(el));
                 });
+
+                // Pastikan semua nilai tersimpan sebelum berpindah bulan
+                if (bulanFilterSelect && bulanFilterForm) {
+                    bulanFilterSelect.addEventListener('change', async () => {
+                        await flushAllPendingCells(true);
+                        bulanFilterForm.submit();
+                    });
+                }
             });
         </script>
 
@@ -485,21 +732,23 @@
                                                 {{ $p->nama }}
                                             </span>
                                             <div class="flex items-center gap-1 shrink-0">
-                                                <button type="button"
-                                                        data-penilaian="{{ json_encode($pPayload) }}"
-                                                        @click="bukaModalEdit(JSON.parse($el.dataset.penilaian), 'nama')"
-                                                        class="w-5 h-5 rounded hover:bg-slate-200 text-slate-500 hover:text-blue-600 flex items-center justify-center text-[10px] cursor-pointer"
-                                                        title="Edit nama, tanggal, atau materi kolom ini">
-                                                    <i class="fa-solid fa-pen"></i>
-                                                </button>
-                                                <button type="button"
-                                                        data-id="{{ $p->id }}"
-                                                        data-nama="{{ $p->nama }}"
-                                                        onclick="konfirmasiHapusPenilaian(this.dataset.id, this.dataset.nama)"
-                                                        class="w-5 h-5 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center text-[10px] cursor-pointer"
-                                                        title="Hapus kolom penilaian ini">
-                                                    <i class="fa-solid fa-trash-can"></i>
-                                                </button>
+                                                @if(! ($isReadOnly ?? false))
+                                                    <button type="button"
+                                                            data-penilaian="{{ json_encode($pPayload) }}"
+                                                            @click="bukaModalEdit(JSON.parse($el.dataset.penilaian), 'nama')"
+                                                            class="w-5 h-5 rounded hover:bg-slate-200 text-slate-500 hover:text-blue-600 flex items-center justify-center text-[10px] cursor-pointer"
+                                                            title="Edit nama, tanggal, atau materi kolom ini">
+                                                        <i class="fa-solid fa-pen"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            data-id="{{ $p->id }}"
+                                                            data-nama="{{ $p->nama }}"
+                                                            onclick="konfirmasiHapusPenilaian(this.dataset.id, this.dataset.nama)"
+                                                            class="w-5 h-5 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center text-[10px] cursor-pointer"
+                                                            title="Hapus kolom penilaian ini">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    </button>
+                                                @endif
                                             </div>
                                         </div>
 
@@ -511,14 +760,21 @@
                                             @endif
 
                                             @if($p->lingkup_materi)
-                                                <button type="button"
-                                                        data-penilaian="{{ json_encode($pPayload) }}"
-                                                        @click="bukaModalEdit(JSON.parse($el.dataset.penilaian), 'materi')"
-                                                        class="w-full truncate text-[9px] text-slate-700 hover:text-blue-700 bg-white/90 hover:bg-blue-50 px-1.5 py-0.5 rounded border border-slate-200 hover:border-blue-300 transition cursor-pointer"
-                                                        title="Klik untuk ubah materi/TP: {{ $p->lingkup_materi }}">
-                                                    {{ $p->lingkup_materi }}
-                                                </button>
-                                            @else
+                                                @if($isReadOnly ?? false)
+                                                    <div class="w-full truncate text-[9px] text-slate-700 bg-white/90 px-1.5 py-0.5 rounded border border-slate-200"
+                                                         title="{{ $p->lingkup_materi }}">
+                                                        {{ $p->lingkup_materi }}
+                                                    </div>
+                                                @else
+                                                    <button type="button"
+                                                            data-penilaian="{{ json_encode($pPayload) }}"
+                                                            @click="bukaModalEdit(JSON.parse($el.dataset.penilaian), 'materi')"
+                                                            class="w-full truncate text-[9px] text-slate-700 hover:text-blue-700 bg-white/90 hover:bg-blue-50 px-1.5 py-0.5 rounded border border-slate-200 hover:border-blue-300 transition cursor-pointer"
+                                                            title="Klik untuk ubah materi/TP: {{ $p->lingkup_materi }}">
+                                                        {{ $p->lingkup_materi }}
+                                                    </button>
+                                                @endif
+                                            @elseif(! ($isReadOnly ?? false))
                                                 <button type="button"
                                                         data-penilaian="{{ json_encode($pPayload) }}"
                                                         @click="bukaModalEdit(JSON.parse($el.dataset.penilaian), 'materi')"
@@ -544,19 +800,29 @@
                             @foreach($kelasSiswaList as $idx => $ks)
                                 @php
                                     $rek = $rekapPerSiswa[$ks->id] ?? null;
-                                    $currAvg = $rek['avg_teori'] ?? null;
+                                    $currAvg = $rek['avg_bulan'] ?? $rek['avg_teori'] ?? null;
                                     $savedFormatifRapor = $rek['rata_formatif_rapor'] ?? null;
+                                    $isLockedRow = (bool) ($rek['is_locked'] ?? false);
+                                    $isCellDisabled = ($isReadOnly ?? false) || $isLockedRow;
                                 @endphp
                                 <tr class="hover:bg-slate-50/80 transition" id="row-siswa-{{ $ks->id }}">
                                     <td class="py-2.5 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                         {{ $idx + 1 }}
                                     </td>
                                     <td class="py-2.5 px-4 border-r border-slate-200 whitespace-nowrap sticky left-0 bg-white z-10 shadow-[1px_0_0_0_#e2e8f0]">
-                                        <div class="font-bold text-slate-900">{{ $ks->siswa->nama }}</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-bold text-slate-900">{{ $ks->siswa->nama }}</span>
+                                            @if($isLockedRow)
+                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200" title="Nilai rapor siswa ini terkunci">
+                                                    <i class="fa-solid fa-lock text-[8px]"></i>
+                                                    <span>Terkunci</span>
+                                                </span>
+                                            @endif
+                                        </div>
                                         <div class="text-[10px] text-slate-400 font-mono">NIS: {{ $ks->siswa->nis }}</div>
                                     </td>
 
-                                    @foreach($penilaianList as $p)
+                                    @foreach($penilaianList as $colIdx => $p)
                                         @php
                                             $val = $matrixHarian[$p->id][$ks->id] ?? '';
                                         @endphp
@@ -568,8 +834,16 @@
                                                    data-penilaian-id="{{ $p->id }}"
                                                    data-siswa-id="{{ $ks->id }}"
                                                    data-jenis="{{ $p->jenis }}"
+                                                   data-row-index="{{ $idx }}"
+                                                   data-col-index="{{ $colIdx }}"
+                                                   @disabled($isCellDisabled)
+                                                   @if($isLockedRow)
+                                                       title="Nilai rapor siswa ini terkunci dan tidak dapat diubah"
+                                                   @elseif($isReadOnly ?? false)
+                                                       title="Mode pantau (Read-Only)"
+                                                   @endif
                                                    oninput="hitungLiveRataRata({{ $ks->id }})"
-                                                   class="input-harian-cell w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                                                   class="input-harian-cell w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition">
                                         </td>
                                     @endforeach
 
@@ -596,32 +870,46 @@
                     </table>
                 </div>
 
-                <!-- Footer Bar Simpan -->
+                <!-- Footer Status Simpan Otomatis -->
                 <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 font-medium">
-                        <div class="flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
-                            <span>Perubahan nilai tugas harian tersimpan terpisah dari Ulangan Bulanan &amp; otomatis memperbarui Nilai Formatif Rapor.</span>
-                        </div>
-                        <span id="harianAutosaveStatus" class="hidden"></span>
+                        @if($isReadOnly ?? false)
+                            <div class="flex items-center gap-1.5 text-amber-800">
+                                <i class="fa-solid fa-eye text-amber-600"></i>
+                                <span>Anda masuk dalam mode pantau (Read-Only). Perubahan nilai tidak diaktifkan.</span>
+                            </div>
+                        @else
+                            <div class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                                <span>Simpan otomatis aktif &mdash; setiap nilai langsung tersimpan tanpa perlu tekan Simpan &amp; otomatis memperbarui Nilai Formatif Rapor. Gunakan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-mono text-slate-700">Enter</kbd> untuk lanjut ke siswa berikutnya.</span>
+                            </div>
+                            <span id="harianAutosaveStatus"
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <i class="fa-solid fa-circle-check text-[10px]"></i>
+                                <span>Siap simpan otomatis</span>
+                            </span>
+                            <button type="button"
+                                    id="btnRetryHarianAutosave"
+                                    onclick="window.retryHarianAutosave && window.retryHarianAutosave()"
+                                    class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                                <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
+                            </button>
+                        @endif
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 shrink-0">
                         <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
-                           class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition shadow-2xs">
-                            Batal
+                           class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition shadow-2xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-table-cells text-slate-500 text-[11px]"></i>
+                            <span>Lihat Rekap Bulanan</span>
                         </a>
-                        <button type="submit"
-                                class="px-5 py-2 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm flex items-center gap-2">
-                            <i class="fa-solid fa-floppy-disk"></i>
-                            <span>Simpan Nilai Harian</span>
-                        </button>
                     </div>
                 </div>
             @endif
         </div>
     </form>
 
+    @if(! ($isReadOnly ?? false))
     <!-- ============================================================== -->
     <!-- MODAL 1: TAMBAH PENILAIAN HARIAN BARU                          -->
     <!-- ============================================================== -->
@@ -925,6 +1213,15 @@
         @csrf
         @method('DELETE')
     </form>
+    @endif
+
+    <!-- Floating Indikator Status Simpan Otomatis -->
+    <div id="harianAutosavePill"
+         class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
+        <div id="harianAutosavePillInner"
+             class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
+        </div>
+    </div>
 </div>
 
 <script>

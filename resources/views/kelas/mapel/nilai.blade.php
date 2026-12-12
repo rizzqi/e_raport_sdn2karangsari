@@ -742,10 +742,19 @@
                 <div class="flex items-start space-x-3">
                     <i class="fa-solid fa-star text-amber-600 text-base mt-0.5 shrink-0"></i>
                     <div>
-                        <p class="font-bold text-sm text-amber-950">Penilaian Pembiasaan Karakter & Absensi Siswa (SIA)</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="font-bold text-sm text-amber-950">Penilaian Pembiasaan Karakter &amp; Absensi Siswa (SIA)</p>
+                            @if(! auth()->user()->isKepsek())
+                                <span data-autosave-top-badge
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                                    <span>Simpan Otomatis Aktif</span>
+                                </span>
+                            @endif
+                        </div>
                         <p class="text-amber-800 mt-0.5">
                             Isikan kehadiran (Sakit, Izin, Alpa) dan predikat butir pembiasaan: <strong>SB</strong> (Sangat Baik), <strong>B</strong> (Baik), <strong>C</strong> (Cukup), <strong>K</strong> (Kurang).
-                            Gunakan tombol <em>"Isi semua Baik"</em> untuk pengisian kilat sekelas.
+                            Setiap perubahan &amp; tombol <em>"Isi semua Baik"</em> langsung <strong>tersimpan otomatis</strong>.
                         </p>
                     </div>
                 </div>
@@ -833,6 +842,7 @@
                                             <input type="number" min="0" name="sakit[{{ $ks->id }}]" value="{{ old('sakit.' . $ks->id, $sakit) }}"
                                                    data-ks-id="{{ $ks->id }}"
                                                    data-field="sakit"
+                                                   data-row-index="{{ $idx }}"
                                                    class="input-sia-kehadiran w-14 text-center font-mono font-bold text-sm px-1.5 py-1 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none transition">
                                         </td>
                                         <!-- Izin -->
@@ -840,6 +850,7 @@
                                             <input type="number" min="0" name="izin[{{ $ks->id }}]" value="{{ old('izin.' . $ks->id, $izin) }}"
                                                    data-ks-id="{{ $ks->id }}"
                                                    data-field="izin"
+                                                   data-row-index="{{ $idx }}"
                                                    class="input-sia-kehadiran w-14 text-center font-mono font-bold text-sm px-1.5 py-1 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-400 focus:outline-none transition">
                                         </td>
                                         <!-- Alpa -->
@@ -847,6 +858,7 @@
                                             <input type="number" min="0" name="alpa[{{ $ks->id }}]" value="{{ old('alpa.' . $ks->id, $alpa) }}"
                                                    data-ks-id="{{ $ks->id }}"
                                                    data-field="alpa"
+                                                   data-row-index="{{ $idx }}"
                                                    class="input-sia-kehadiran w-14 text-center font-mono font-bold text-sm px-1.5 py-1 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-400 focus:outline-none transition">
                                         </td>
                                         <!-- Pilihan Predikat Butir Pembiasaan -->
@@ -877,6 +889,37 @@
                                 @endforelse
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Footer Status Simpan Otomatis Pembiasaan & SIA -->
+                    <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                            <span class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                                <span>Simpan otomatis aktif &mdash; kehadiran (S, I, A) &amp; predikat pembiasaan langsung tersimpan tanpa perlu tekan Simpan.</span>
+                            </span>
+                            @if(! auth()->user()->isKepsek())
+                                <span data-autosave-footer-badge
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <i class="fa-solid fa-circle-check text-[10px]"></i>
+                                    <span>Siap simpan otomatis</span>
+                                </span>
+                                <button type="button"
+                                        data-autosave-retry-btn
+                                        onclick="window.retryNilaiAutosave && window.retryNilaiAutosave()"
+                                        class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
+                                </button>
+                            @endif
+                        </div>
+                        @if($mapel)
+                            <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                               data-flush-before-nav
+                               class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                                <span>Kembali ke Nilai Rapor</span>
+                            </a>
+                        @endif
                     </div>
                 </div>
             </form>
@@ -1065,9 +1108,18 @@
                         @endif
                     </div>
 
-                    <span class="text-[11px] text-slate-500">
-                        Terpisah dari Tugas Harian &middot; rata-rata digabung otomatis ke Formatif Rapor
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if(! auth()->user()->isKepsek())
+                            <span data-autosave-top-badge
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                                <span>Simpan Otomatis Aktif</span>
+                            </span>
+                        @endif
+                        <span class="text-[11px] text-slate-500">
+                            Terpisah dari Tugas Harian &middot; rata-rata digabung otomatis ke Formatif Rapor
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -1161,6 +1213,7 @@
                                                        data-siswa-id="{{ $ks->id }}"
                                                        data-bulan="{{ $bNum }}"
                                                        data-jenis="teori"
+                                                       data-row-index="{{ $idx }}"
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
                                             </td>
@@ -1174,6 +1227,7 @@
                                                        data-siswa-id="{{ $ks->id }}"
                                                        data-bulan="{{ $bNum }}"
                                                        data-jenis="praktik"
+                                                       data-row-index="{{ $idx }}"
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-emerald-50/30 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
                                             </td>
@@ -1188,6 +1242,7 @@
                                                        title="Praktik 1 Pra-UTS (0–100) - {{ $namaSeragam }}"
                                                        data-siswa-id="{{ $ks->id }}"
                                                        data-jenis="praktik_1"
+                                                       data-row-index="{{ $idx }}"
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-white rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
                                             </td>
@@ -1199,6 +1254,7 @@
                                                        title="Praktik 2 Pra-UAS (0–100) - {{ $namaSeragam }}"
                                                        data-siswa-id="{{ $ks->id }}"
                                                        data-jenis="praktik_2"
+                                                       data-row-index="{{ $idx }}"
                                                        {{ ($d['isLocked'] ?? false) ? 'disabled' : '' }}
                                                        class="input-formatif-bulan w-16 text-center font-mono font-bold text-xs py-1.5 border border-emerald-300 bg-white rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
                                             </td>
@@ -1243,18 +1299,33 @@
                         </table>
                     </div>
 
-                    <!-- Footer Action Bar -->
+                    <!-- Footer Status Simpan Otomatis -->
                     <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="text-xs text-slate-500 flex items-center gap-1.5">
-                            <i class="fa-solid fa-circle-check text-emerald-600"></i>
-                            Ulangan Bulanan &amp; Praktikum otomatis digabung rata-rata dengan Tugas Harian ke <strong>Nilai Formatif Rapor</strong>.
+                        <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                            <span class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                                <span>Simpan otomatis aktif &mdash; Ulangan Bulanan &amp; Praktikum langsung tersimpan tanpa perlu tekan Simpan &amp; digabung otomatis ke <strong>Nilai Formatif Rapor</strong>.</span>
+                            </span>
+                            @if(! auth()->user()->isKepsek())
+                                <span data-autosave-footer-badge
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <i class="fa-solid fa-circle-check text-[10px]"></i>
+                                    <span>Siap simpan otomatis</span>
+                                </span>
+                                <button type="button"
+                                        data-autosave-retry-btn
+                                        onclick="window.retryNilaiAutosave && window.retryNilaiAutosave()"
+                                        class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
+                                </button>
+                            @endif
                         </div>
-                        @if(! $isAnyLocked)
-                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-floppy-disk"></i>
-                                <span>Simpan Nilai Bulanan</span>
-                            </button>
-                        @endif
+                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                           data-flush-before-nav
+                           class="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 shrink-0">
+                            <i class="fa-solid fa-eye text-emerald-400"></i>
+                            <span>Lihat Lembar Nilai Rapor</span>
+                        </a>
                     </div>
                 </div>
             </form>
@@ -1323,29 +1394,9 @@
 
 </div>
 
-<!-- ========================================================================================= -->
-<!-- 3. STICKY SAVE BAR (FLOATING DI BAGIAN BAWAH DENGAN INDIKATOR PERUBAHAN)                    -->
-<!-- ========================================================================================= -->
-<div id="stickySaveBar"
-     class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 transition-all duration-300 transform translate-y-24 opacity-0 pointer-events-none">
-    <div class="bg-slate-900/95 backdrop-blur-md text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/80 flex items-center gap-4">
-        <div id="dirtyIndicator" class="flex items-center text-xs font-semibold text-slate-200">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse mr-2"></span>
-            <span>Ada perubahan belum disimpan</span>
-        </div>
-        <div class="h-4 w-px bg-slate-700"></div>
-        <button type="button" onclick="submitActiveForm()"
-                class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md transition flex items-center gap-2 cursor-pointer transform hover:scale-[1.02] active:scale-[0.98]">
-            <i class="fa-solid fa-floppy-disk"></i>
-            <span>Simpan Nilai</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/30 text-white/80 font-mono font-bold">Ctrl+S</span>
-        </button>
-    </div>
-</div>
-
 <!-- Indikator Status Autosave Real-Time -->
 <div id="autosaveStatusPill"
-     class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none">
+     class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
     <div id="autosaveStatusInner"
          class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
     </div>
@@ -1377,15 +1428,16 @@
 <!-- 4. JAVASCRIPT: NAVIGASI, FILTER KELENGKAPAN, & KEYBOARD SHORTCUTS                         -->
 <!-- ========================================================================================= -->
 <script>
-    let isDirty = false;
-    let hasBulkManualChanges = false;
     let pendingAutosaveCount = 0;
     let activeDebounceCount = 0;
-    window.isSubmitting = false;
+    let autosavePillHideTimer = null;
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const elementTimers = new WeakMap();
     const lastSavedValues = new WeakMap();
+    const elementInFlight = new WeakMap();
+    const elementQueuedResave = new WeakSet();
+    const failedAutosaveElements = new Map(); // element -> retryFn
 
     function escapeHtmlText(str) {
         return String(str)
@@ -1396,37 +1448,77 @@
             .replace(/'/g, '&#039;');
     }
 
-    function setDirty(dirty = true) {
-        isDirty = dirty;
-        const saveBar = document.getElementById('stickySaveBar');
-        if (!saveBar) return;
-
-        if (dirty) {
-            saveBar.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
-            saveBar.classList.add('translate-y-0', 'opacity-100');
-        } else {
-            saveBar.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
-            saveBar.classList.remove('translate-y-0', 'opacity-100');
-        }
+    function updateAutosaveRetryButtons() {
+        const hasFailed = failedAutosaveElements.size > 0;
+        document.querySelectorAll('[data-autosave-retry-btn]').forEach(btn => {
+            btn.classList.toggle('hidden', !hasFailed);
+        });
     }
 
     function setAutosaveIndicator(state, message) {
         const pill = document.getElementById('autosaveStatusPill');
         const inner = document.getElementById('autosaveStatusInner');
-        if (!pill || !inner) return;
 
-        pill.classList.remove('hidden');
-
-        if (state === 'saving') {
-            inner.className = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-blue-50/95 text-blue-800 border-blue-200';
-            inner.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-blue-600"></i><span>${escapeHtmlText(message || 'Menyimpan otomatis...')}</span>`;
-        } else if (state === 'saved') {
-            inner.className = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-emerald-50/95 text-emerald-800 border-emerald-200';
-            inner.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>${escapeHtmlText(message || 'Tersimpan otomatis')}</span>`;
-        } else {
-            inner.className = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-rose-50/95 text-rose-800 border-rose-300';
-            inner.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600"></i><span>${escapeHtmlText(message || 'Gagal menyimpan otomatis')}</span>`;
+        if (autosavePillHideTimer) {
+            clearTimeout(autosavePillHideTimer);
+            autosavePillHideTimer = null;
         }
+
+        const safeText = escapeHtmlText(message || (state === 'saving' ? 'Menyimpan otomatis...' : (state === 'error' ? 'Gagal menyimpan otomatis' : 'Tersimpan otomatis')));
+
+        let topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        let footerClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        let pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-emerald-50/95 text-emerald-800 border-emerald-200';
+        let iconHtml = '<i class="fa-solid fa-circle-check text-[10px] text-emerald-600"></i>';
+
+        if (state === 'pending') {
+            topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+            footerClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+            pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-amber-50/95 text-amber-800 border-amber-200';
+            iconHtml = '<i class="fa-solid fa-pen text-[10px] text-amber-600"></i>';
+        } else if (state === 'saving') {
+            topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+            footerClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+            pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-blue-50/95 text-blue-800 border-blue-200';
+            iconHtml = '<i class="fa-solid fa-spinner fa-spin text-[10px] text-blue-600"></i>';
+        } else if (state === 'error') {
+            topClass = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+            footerClass = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+            pillClass = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2.5 backdrop-blur-md bg-rose-50/95 text-rose-800 border-rose-300 pointer-events-auto';
+            iconHtml = '<i class="fa-solid fa-triangle-exclamation text-[10px] text-rose-600"></i>';
+        }
+
+        const labelHtml = `${iconHtml}<span>${safeText}</span>`;
+
+        document.querySelectorAll('[data-autosave-top-badge]').forEach(el => {
+            el.className = topClass;
+            el.innerHTML = labelHtml;
+        });
+
+        document.querySelectorAll('[data-autosave-footer-badge]').forEach(el => {
+            el.className = footerClass;
+            el.innerHTML = labelHtml;
+        });
+
+        if (pill && inner) {
+            pill.classList.remove('hidden');
+            inner.className = pillClass;
+            if (state === 'error' && failedAutosaveElements.size > 0) {
+                inner.innerHTML = `${labelHtml}<button type="button" onclick="window.retryNilaiAutosave && window.retryNilaiAutosave()" class="ml-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer transition">Coba Ulang</button>`;
+            } else {
+                inner.innerHTML = labelHtml;
+            }
+
+            if (state === 'saved') {
+                autosavePillHideTimer = setTimeout(() => {
+                    if (pendingAutosaveCount === 0 && activeDebounceCount === 0 && failedAutosaveElements.size === 0) {
+                        pill.classList.add('hidden');
+                    }
+                }, 2800);
+            }
+        }
+
+        updateAutosaveRetryButtons();
     }
 
     function parseNilaiRange(inputEl) {
@@ -1448,15 +1540,24 @@
     }
 
     function flashElementSaved(el) {
-        el.classList.remove('ring-2', 'ring-rose-400');
+        el.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500', 'border-amber-400', 'bg-amber-50/40');
         el.classList.add('ring-2', 'ring-emerald-400');
         setTimeout(() => {
             el.classList.remove('ring-2', 'ring-emerald-400');
         }, 900);
     }
 
+    function markElementPending(el, isPending) {
+        if (isPending) {
+            el.classList.add('border-amber-400', 'bg-amber-50/40');
+        } else {
+            el.classList.remove('border-amber-400', 'bg-amber-50/40');
+        }
+    }
+
     function markElementError(el, hasError) {
         if (hasError) {
+            el.classList.remove('border-amber-400', 'bg-amber-50/40');
             el.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
         } else {
             el.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500');
@@ -1472,8 +1573,10 @@
         }
     }
 
-    function scheduleElementAutosave(el, flushFn, delayMs = 650) {
+    function scheduleElementAutosave(el, flushFn, delayMs = 400) {
         cancelElementTimer(el);
+        markElementPending(el, true);
+        setAutosaveIndicator('pending', 'Menyiapkan simpan otomatis...');
         activeDebounceCount++;
         const timerId = setTimeout(() => {
             elementTimers.delete(el);
@@ -1483,13 +1586,15 @@
         elementTimers.set(el, timerId);
     }
 
-    async function postAutosaveJson(url, payload) {
+    async function postAutosaveJson(url, payload, options = {}) {
+        const { keepalive = false, suppressSavedIndicator = false } = options;
         pendingAutosaveCount++;
         setAutosaveIndicator('saving', 'Menyimpan otomatis...');
 
         try {
             const response = await fetch(url, {
                 method: 'POST',
+                keepalive,
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
@@ -1508,86 +1613,105 @@
 
             if (!response.ok || !data.success) {
                 const firstFieldError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
-                const errMsg = firstFieldError || data.message || 'Gagal menyimpan otomatis';
+                let errMsg = firstFieldError || data.message || 'Gagal menyimpan otomatis';
+                if (response.status === 419) {
+                    errMsg = 'Sesi habis, muat ulang halaman';
+                }
                 setAutosaveIndicator('error', errMsg);
                 return { ok: false, status: response.status, data };
             }
 
-            const timeSuffix = data.saved_at ? ' ' + data.saved_at : '';
-            setAutosaveIndicator('saved', 'Tersimpan otomatis' + timeSuffix);
+            if (!suppressSavedIndicator && pendingAutosaveCount <= 1 && activeDebounceCount === 0 && failedAutosaveElements.size === 0) {
+                const timeSuffix = data.saved_at ? ' ' + data.saved_at : '';
+                setAutosaveIndicator('saved', 'Tersimpan otomatis' + timeSuffix);
+            }
             return { ok: true, status: response.status, data };
         } catch (err) {
-            setAutosaveIndicator('error', 'Koneksi terganggu, nilai belum tersimpan');
+            setAutosaveIndicator('error', 'Koneksi terganggu, klik Coba Ulang');
             return { ok: false, status: 0, data: {} };
         } finally {
             pendingAutosaveCount = Math.max(0, pendingAutosaveCount - 1);
-            if (!hasBulkManualChanges && pendingAutosaveCount === 0 && activeDebounceCount === 0) {
-                setDirty(false);
-            }
         }
     }
 
-    function submitActiveForm() {
-        const activeForm =
-            document.getElementById('formSingleComponent') ||
-            document.getElementById('formFormatifBulanan') ||
-            document.getElementById('formSiaPembiasaan');
-
-        if (activeForm) {
-            window.isSubmitting = true;
-            activeForm.submit();
-        }
-    }
-
+    // Mode autosave murni: cegah submit form penuh (mis. saat tekan Enter)
     ['formSingleComponent', 'formFormatifBulanan', 'formSiaPembiasaan'].forEach(id => {
         const formEl = document.getElementById(id);
         if (formEl) {
-            formEl.addEventListener('submit', () => {
-                window.isSubmitting = true;
+            formEl.addEventListener('submit', (e) => {
+                e.preventDefault();
             });
         }
     });
 
-    window.addEventListener('beforeunload', function(e) {
-        if ((isDirty || pendingAutosaveCount > 0 || activeDebounceCount > 0) && !window.isSubmitting) {
-            e.preventDefault();
-            e.returnValue = 'Ada perubahan nilai yang belum disimpan!';
+    function runCellQueued(el, runner, options = {}) {
+        if (elementInFlight.has(el)) {
+            elementQueuedResave.add(el);
+            return elementInFlight.get(el);
         }
-    });
 
-    async function flushStsSasCell(inputEl) {
+        const task = (async () => {
+            try {
+                await runner(el, options);
+            } finally {
+                elementInFlight.delete(el);
+                if (elementQueuedResave.has(el)) {
+                    elementQueuedResave.delete(el);
+                    await runCellQueued(el, runner, options);
+                }
+            }
+        })();
+
+        elementInFlight.set(el, task);
+        return task;
+    }
+
+    function flushStsSasCell(inputEl, options = {}) {
         cancelElementTimer(inputEl);
         const form = document.getElementById('formSingleComponent');
         const url = form?.dataset.autosaveUrl;
-        if (!form || !url || inputEl.disabled) return;
+        if (!form || !url || inputEl.disabled) return Promise.resolve();
 
         const parsed = parseNilaiRange(inputEl);
         if (!parsed.valid) {
             markElementError(inputEl, true);
             setAutosaveIndicator('error', 'Nilai harus 0–100 (tidak disimpan)');
-            return;
+            return Promise.resolve();
         }
         markElementError(inputEl, false);
 
-        if (lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === parsed.normalized) {
-            return;
+        if (!options.force && !failedAutosaveElements.has(inputEl) && lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === parsed.normalized) {
+            markElementPending(inputEl, false);
+            return Promise.resolve();
         }
 
-        const ksId = Number(inputEl.dataset.ksId);
-        const result = await postAutosaveJson(url, {
-            mode: form.dataset.autosaveMode,
-            kelas_siswa_id: ksId,
-            tahun: Number(form.dataset.tahun),
-            semester: form.dataset.semester,
-            nilai: parsed.num === null ? null : parsed.normalized,
-        });
+        return runCellQueued(inputEl, async (el, opts) => {
+            const current = parseNilaiRange(el);
+            if (!current.valid) return;
+            const sentNormalized = current.normalized;
+            const ksId = Number(el.dataset.ksId);
 
-        if (result.ok) {
-            lastSavedValues.set(inputEl, parsed.normalized);
-            flashElementSaved(inputEl);
-        } else {
-            markElementError(inputEl, true);
-        }
+            const result = await postAutosaveJson(url, {
+                mode: form.dataset.autosaveMode,
+                kelas_siswa_id: ksId,
+                tahun: Number(form.dataset.tahun),
+                semester: form.dataset.semester,
+                nilai: current.num === null ? null : sentNormalized,
+            }, { keepalive: Boolean(opts.keepalive), suppressSavedIndicator: elementQueuedResave.has(el) });
+
+            if (result.ok) {
+                failedAutosaveElements.delete(el);
+                lastSavedValues.set(el, sentNormalized);
+                flashElementSaved(el);
+                if (pendingAutosaveCount === 0 && activeDebounceCount === 0 && failedAutosaveElements.size === 0 && !elementQueuedResave.has(el)) {
+                    setAutosaveIndicator('saved', 'Tersimpan otomatis' + (result.data.saved_at ? ' ' + result.data.saved_at : ''));
+                }
+            } else {
+                failedAutosaveElements.set(el, () => flushStsSasCell(el, { force: true }));
+                markElementError(el, true);
+                updateAutosaveRetryButtons();
+            }
+        }, options);
     }
 
     function updateSingleComponentStatus(inputEl) {
@@ -1628,11 +1752,15 @@
             }
         }
 
+        if (lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === parsed.normalized && !failedAutosaveElements.has(inputEl)) {
+            cancelElementTimer(inputEl);
+            markElementPending(inputEl, false);
+            return;
+        }
+
         const form = document.getElementById('formSingleComponent');
         if (form && form.dataset.autosaveUrl) {
-            scheduleElementAutosave(inputEl, flushStsSasCell, 650);
-        } else {
-            setDirty(true);
+            scheduleElementAutosave(inputEl, flushStsSasCell, 400);
         }
     }
 
@@ -1684,112 +1812,83 @@
         }
     }
 
-    // Keyboard Navigation: Enter / ArrowDown pindah ke baris berikutnya, ArrowUp ke sebelumnya, Ctrl+S simpan
-    document.addEventListener('keydown', function(e) {
-        if (e.target && (e.target.classList.contains('input-nilai-sts') || e.target.classList.contains('input-nilai-sas'))) {
-            const cls = e.target.classList.contains('input-nilai-sts') ? 'input-nilai-sts' : 'input-nilai-sas';
-            const currentRow = parseInt(e.target.dataset.row);
-            const totalRows = document.querySelectorAll('.' + cls).length;
-
-            if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                const nextRow = currentRow + 1;
-                if (nextRow < totalRows) {
-                    const targetEl = document.querySelector(`.${cls}[data-row="${nextRow}"]`);
-                    if (targetEl) {
-                        targetEl.focus();
-                        targetEl.select();
-                    }
-                }
-            } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                const prevRow = currentRow - 1;
-                if (prevRow >= 0) {
-                    const targetEl = document.querySelector(`.${cls}[data-row="${prevRow}"]`);
-                    if (targetEl) {
-                        targetEl.focus();
-                        targetEl.select();
-                    }
-                }
-            }
-        }
-
-        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-            const hasActiveForm =
-                document.getElementById('formSingleComponent') ||
-                document.getElementById('formFormatifBulanan') ||
-                document.getElementById('formSiaPembiasaan');
-            if (hasActiveForm) {
-                e.preventDefault();
-                submitActiveForm();
-            }
-        }
-    });
-
-    async function flushFormatifCell(inputEl) {
+    function flushFormatifCell(inputEl, options = {}) {
         cancelElementTimer(inputEl);
         const form = document.getElementById('formFormatifBulanan');
         const url = form?.dataset.autosaveUrl;
-        if (!form || !url || inputEl.disabled) return;
+        if (!form || !url || inputEl.disabled) return Promise.resolve();
 
         const parsed = parseNilaiRange(inputEl);
         if (!parsed.valid) {
             markElementError(inputEl, true);
             setAutosaveIndicator('error', 'Nilai harus 0–100 (tidak disimpan)');
-            return;
+            return Promise.resolve();
         }
         markElementError(inputEl, false);
 
-        if (lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === parsed.normalized) {
-            return;
+        if (!options.force && !failedAutosaveElements.has(inputEl) && lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === parsed.normalized) {
+            markElementPending(inputEl, false);
+            return Promise.resolve();
         }
 
-        const ksId = Number(inputEl.dataset.siswaId);
-        const bulanRaw = inputEl.dataset.bulan;
-        const result = await postAutosaveJson(url, {
-            mode: 'formatif',
-            kelas_siswa_id: ksId,
-            tahun: Number(form.dataset.tahun),
-            semester: form.dataset.semester,
-            bulan: bulanRaw ? Number(bulanRaw) : null,
-            jenis: inputEl.dataset.jenis || 'teori',
-            nilai: parsed.num === null ? null : parsed.normalized,
-        });
+        return runCellQueued(inputEl, async (el, opts) => {
+            const current = parseNilaiRange(el);
+            if (!current.valid) return;
+            const sentNormalized = current.normalized;
+            const ksId = Number(el.dataset.siswaId);
+            const bulanRaw = el.dataset.bulan;
 
-        if (result.ok) {
-            lastSavedValues.set(inputEl, parsed.normalized);
-            flashElementSaved(inputEl);
-            const rataEl = document.getElementById('rata_formatif_' + ksId);
-            if (rataEl && result.data.rata_formatif !== undefined) {
-                const valSpan = rataEl.querySelector('[data-rata-val]');
-                const countSpan = rataEl.querySelector('[data-rata-count]');
-                if (valSpan) {
-                    valSpan.textContent = result.data.rata_formatif ?? '-';
-                } else {
-                    rataEl.textContent = result.data.rata_formatif ?? '-';
+            const result = await postAutosaveJson(url, {
+                mode: 'formatif',
+                kelas_siswa_id: ksId,
+                tahun: Number(form.dataset.tahun),
+                semester: form.dataset.semester,
+                bulan: bulanRaw ? Number(bulanRaw) : null,
+                jenis: el.dataset.jenis || 'teori',
+                nilai: current.num === null ? null : sentNormalized,
+            }, { keepalive: Boolean(opts.keepalive), suppressSavedIndicator: elementQueuedResave.has(el) });
+
+            if (result.ok) {
+                failedAutosaveElements.delete(el);
+                lastSavedValues.set(el, sentNormalized);
+                flashElementSaved(el);
+                const rataEl = document.getElementById('rata_formatif_' + ksId);
+                if (rataEl && result.data.rata_formatif !== undefined) {
+                    const valSpan = rataEl.querySelector('[data-rata-val]');
+                    const countSpan = rataEl.querySelector('[data-rata-count]');
+                    if (valSpan) {
+                        valSpan.textContent = result.data.rata_formatif ?? '-';
+                    } else {
+                        rataEl.textContent = result.data.rata_formatif ?? '-';
+                    }
+                    if (countSpan) {
+                        let filled = 0;
+                        document.querySelectorAll('.input-formatif-bulan[data-siswa-id="' + ksId + '"]').forEach(inp => {
+                            if (inp.value.trim() !== '') filled++;
+                        });
+                        countSpan.textContent = filled > 0 ? ('dari ' + filled + ' nilai') : '0 nilai';
+                    }
                 }
-                if (countSpan) {
-                    let filled = 0;
-                    document.querySelectorAll('.input-formatif-bulan[data-siswa-id="' + ksId + '"]').forEach(inp => {
-                        if (inp.value.trim() !== '') filled++;
-                    });
-                    countSpan.textContent = filled > 0 ? ('dari ' + filled + ' nilai') : '0 nilai';
+                if (pendingAutosaveCount === 0 && activeDebounceCount === 0 && failedAutosaveElements.size === 0 && !elementQueuedResave.has(el)) {
+                    setAutosaveIndicator('saved', 'Tersimpan otomatis' + (result.data.saved_at ? ' ' + result.data.saved_at : ''));
                 }
+            } else {
+                failedAutosaveElements.set(el, () => flushFormatifCell(el, { force: true }));
+                markElementError(el, true);
+                updateAutosaveRetryButtons();
             }
-        } else {
-            markElementError(inputEl, true);
-        }
+        }, options);
     }
 
-    async function flushSiaCell(inputEl, isBlur = false) {
+    function flushSiaCell(inputEl, isBlur = false, options = {}) {
         cancelElementTimer(inputEl);
         const form = document.getElementById('formSiaPembiasaan');
         const url = form?.dataset.autosavePembiasaanUrl;
-        if (!form || !url) return;
+        if (!form || !url || inputEl.disabled) return Promise.resolve();
 
         let raw = inputEl.value.trim();
         if (raw === '') {
-            if (!isBlur) return;
+            if (!isBlur) return Promise.resolve();
             raw = '0';
             inputEl.value = '0';
         }
@@ -1797,50 +1896,279 @@
         if (!/^\d+$/.test(raw)) {
             markElementError(inputEl, true);
             setAutosaveIndicator('error', 'Jumlah hari harus berupa angka >= 0');
-            return;
+            return Promise.resolve();
         }
         markElementError(inputEl, false);
 
-        if (lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === raw) {
+        if (!options.force && !failedAutosaveElements.has(inputEl) && lastSavedValues.has(inputEl) && lastSavedValues.get(inputEl) === raw) {
+            markElementPending(inputEl, false);
+            return Promise.resolve();
+        }
+
+        return runCellQueued(inputEl, async (el, opts) => {
+            const valStr = el.value.trim() === '' ? '0' : el.value.trim();
+            if (!/^\d+$/.test(valStr)) return;
+
+            const result = await postAutosaveJson(url, {
+                kelas_siswa_id: Number(el.dataset.ksId),
+                periode: form.dataset.periode,
+                field: el.dataset.field,
+                value: Number(valStr),
+            }, { keepalive: Boolean(opts.keepalive), suppressSavedIndicator: elementQueuedResave.has(el) });
+
+            if (result.ok) {
+                failedAutosaveElements.delete(el);
+                lastSavedValues.set(el, valStr);
+                flashElementSaved(el);
+                if (pendingAutosaveCount === 0 && activeDebounceCount === 0 && failedAutosaveElements.size === 0 && !elementQueuedResave.has(el)) {
+                    setAutosaveIndicator('saved', 'Tersimpan otomatis' + (result.data.saved_at ? ' ' + result.data.saved_at : ''));
+                }
+            } else {
+                failedAutosaveElements.set(el, () => flushSiaCell(el, true, { force: true }));
+                markElementError(el, true);
+                updateAutosaveRetryButtons();
+            }
+        }, options);
+    }
+
+    async function flushPembiasaanSelect(sel, options = {}) {
+        const form = document.getElementById('formSiaPembiasaan');
+        const url = form?.dataset.autosavePembiasaanUrl;
+        if (!form || !url || sel.disabled) return;
+
+        if (!options.force && !failedAutosaveElements.has(sel) && lastSavedValues.get(sel) === sel.value) {
             return;
         }
 
+        const sentValue = sel.value;
         const result = await postAutosaveJson(url, {
-            kelas_siswa_id: Number(inputEl.dataset.ksId),
+            kelas_siswa_id: Number(sel.dataset.ksId),
             periode: form.dataset.periode,
-            field: inputEl.dataset.field,
-            value: Number(raw),
-        });
+            field: 'pembiasaan',
+            pembiasaan_id: Number(sel.dataset.pembiasaanId),
+            value: sentValue,
+        }, { keepalive: Boolean(options.keepalive) });
 
         if (result.ok) {
-            lastSavedValues.set(inputEl, raw);
-            flashElementSaved(inputEl);
+            failedAutosaveElements.delete(sel);
+            lastSavedValues.set(sel, sentValue);
+            flashElementSaved(sel);
         } else {
-            markElementError(inputEl, true);
+            failedAutosaveElements.set(sel, () => flushPembiasaanSelect(sel, { force: true }));
+            markElementError(sel, true);
+            updateAutosaveRetryButtons();
         }
     }
 
-    function isiSemuaBaik(pembiasaanId) {
-        document.querySelectorAll('.select-pembiasaan-' + pembiasaanId).forEach(sel => {
-            sel.value = 'Baik';
-        });
-        hasBulkManualChanges = true;
-        setDirty(true);
+    async function batchAutosavePembiasaanSelects(selects) {
+        const form = document.getElementById('formSiaPembiasaan');
+        const url = form?.dataset.autosavePembiasaanUrl;
+        if (!form || !url || selects.length === 0) return;
+
+        const enabledSelects = selects.filter(sel => !sel.disabled);
+        if (enabledSelects.length === 0) return;
+
+        const items = enabledSelects.map(sel => ({
+            kelas_siswa_id: Number(sel.dataset.ksId),
+            field: 'pembiasaan',
+            pembiasaan_id: Number(sel.dataset.pembiasaanId),
+            value: sel.value,
+        }));
+
+        const chunkSize = 250;
+        let allOk = true;
+        let lastSavedAt = '';
+
+        for (let i = 0; i < items.length; i += chunkSize) {
+            const chunk = items.slice(i, i + chunkSize);
+            const result = await postAutosaveJson(url, {
+                periode: form.dataset.periode,
+                items: chunk,
+            }, { suppressSavedIndicator: true });
+
+            if (!result.ok) {
+                allOk = false;
+                break;
+            }
+            lastSavedAt = result.data.saved_at || lastSavedAt;
+        }
+
+        if (allOk) {
+            enabledSelects.forEach(sel => {
+                failedAutosaveElements.delete(sel);
+                lastSavedValues.set(sel, sel.value);
+                flashElementSaved(sel);
+            });
+            setAutosaveIndicator('saved', `Tersimpan otomatis (${enabledSelects.length} isian) ${lastSavedAt}`.trim());
+        } else {
+            enabledSelects.forEach(sel => {
+                failedAutosaveElements.set(sel, () => flushPembiasaanSelect(sel, { force: true }));
+            });
+            updateAutosaveRetryButtons();
+        }
     }
 
-    function isiSemuaPembiasaanSekelasBaik() {
-        document.querySelectorAll('select[class*="select-pembiasaan-"]').forEach(sel => {
-            sel.value = 'Baik';
+    async function isiSemuaBaik(pembiasaanId) {
+        const selects = Array.from(document.querySelectorAll('.select-pembiasaan-' + pembiasaanId));
+        selects.forEach(sel => {
+            if (!sel.disabled) sel.value = 'Baik';
         });
-        hasBulkManualChanges = true;
-        setDirty(true);
+        await batchAutosavePembiasaanSelects(selects);
     }
+
+    async function isiSemuaPembiasaanSekelasBaik() {
+        const selects = Array.from(document.querySelectorAll('select[class*="select-pembiasaan-"]'));
+        selects.forEach(sel => {
+            if (!sel.disabled) sel.value = 'Baik';
+        });
+        await batchAutosavePembiasaanSelects(selects);
+    }
+
+    async function flushAllNilaiPending(keepalive = false) {
+        const tasks = [];
+
+        document.querySelectorAll('.input-nilai-sts, .input-nilai-sas').forEach(el => {
+            if (el.disabled) return;
+            const p = parseNilaiRange(el);
+            if (elementTimers.has(el) || failedAutosaveElements.has(el) || (p.valid && lastSavedValues.get(el) !== p.normalized)) {
+                tasks.push(flushStsSasCell(el, { keepalive, force: failedAutosaveElements.has(el) }));
+            } else if (elementInFlight.has(el)) {
+                tasks.push(elementInFlight.get(el));
+            }
+        });
+
+        document.querySelectorAll('.input-formatif-bulan').forEach(el => {
+            if (el.disabled) return;
+            const p = parseNilaiRange(el);
+            if (elementTimers.has(el) || failedAutosaveElements.has(el) || (p.valid && lastSavedValues.get(el) !== p.normalized)) {
+                tasks.push(flushFormatifCell(el, { keepalive, force: failedAutosaveElements.has(el) }));
+            } else if (elementInFlight.has(el)) {
+                tasks.push(elementInFlight.get(el));
+            }
+        });
+
+        document.querySelectorAll('.input-sia-kehadiran').forEach(el => {
+            if (el.disabled) return;
+            const raw = el.value.trim() || '0';
+            if (elementTimers.has(el) || failedAutosaveElements.has(el) || lastSavedValues.get(el) !== raw) {
+                tasks.push(flushSiaCell(el, true, { keepalive, force: failedAutosaveElements.has(el) }));
+            } else if (elementInFlight.has(el)) {
+                tasks.push(elementInFlight.get(el));
+            }
+        });
+
+        if (tasks.length > 0) {
+            await Promise.allSettled(tasks);
+        }
+    }
+
+    window.retryNilaiAutosave = async function () {
+        const entries = Array.from(failedAutosaveElements.entries());
+        if (entries.length === 0) return;
+        await Promise.allSettled(entries.map(([, fn]) => fn()));
+    };
+
+    window.addEventListener('beforeunload', function(e) {
+        if (pendingAutosaveCount > 0 || activeDebounceCount > 0 || failedAutosaveElements.size > 0) {
+            flushAllNilaiPending(true);
+            e.preventDefault();
+            e.returnValue = 'Ada perubahan nilai yang sedang disimpan!';
+        }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            flushAllNilaiPending(true);
+        }
+    });
+
+    window.addEventListener('pagehide', () => {
+        flushAllNilaiPending(true);
+    });
+
+    function moveVerticalBySelector(selector, currentRow, direction) {
+        let nextRow = currentRow + direction;
+        while (nextRow >= 0 && nextRow < 500) {
+            const target = document.querySelector(`${selector}[data-row-index="${nextRow}"], ${selector}[data-row="${nextRow}"]`);
+            if (!target) break;
+            if (!target.disabled && target.offsetParent !== null) {
+                target.focus();
+                target.select();
+                return;
+            }
+            nextRow += direction;
+        }
+    }
+
+    // Keyboard Navigation: Enter / ArrowDown pindah ke baris berikutnya, ArrowUp ke sebelumnya, Ctrl+S flush autosave
+    document.addEventListener('keydown', function(e) {
+        if (!e.target) return;
+
+        if (e.target.classList.contains('input-nilai-sts') || e.target.classList.contains('input-nilai-sas')) {
+            const cls = e.target.classList.contains('input-nilai-sts') ? '.input-nilai-sts' : '.input-nilai-sas';
+            const currentRow = parseInt(e.target.dataset.row, 10);
+
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                flushStsSasCell(e.target);
+                moveVerticalBySelector(cls, currentRow, 1);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                flushStsSasCell(e.target);
+                moveVerticalBySelector(cls, currentRow, -1);
+            }
+        } else if (e.target.classList.contains('input-formatif-bulan')) {
+            if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                flushFormatifCell(e.target);
+                const jenis = e.target.dataset.jenis || '';
+                const bulan = e.target.dataset.bulan;
+                const colSelector = bulan
+                    ? `.input-formatif-bulan[data-jenis="${jenis}"][data-bulan="${bulan}"]`
+                    : `.input-formatif-bulan[data-jenis="${jenis}"]`;
+                moveVerticalBySelector(colSelector, parseInt(e.target.dataset.rowIndex, 10), e.key === 'ArrowUp' ? -1 : 1);
+            }
+        } else if (e.target.classList.contains('input-sia-kehadiran')) {
+            if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                flushSiaCell(e.target, true);
+                const field = e.target.dataset.field || '';
+                moveVerticalBySelector(`.input-sia-kehadiran[data-field="${field}"]`, parseInt(e.target.dataset.rowIndex, 10), e.key === 'ArrowUp' ? -1 : 1);
+            }
+        }
+
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+            const hasAutosaveForm =
+                document.getElementById('formSingleComponent') ||
+                document.getElementById('formFormatifBulanan') ||
+                document.getElementById('formSiaPembiasaan') ||
+                document.getElementById('formEkstrakurikuler');
+            if (hasAutosaveForm) {
+                e.preventDefault();
+                flushAllNilaiPending(false).then(() => {
+                    if (failedAutosaveElements.size === 0 && pendingAutosaveCount === 0) {
+                        setAutosaveIndicator('saved', 'Semua nilai sudah tersimpan otomatis');
+                    }
+                });
+            }
+        }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
-        // 1. Bind STS & SAS onblur flush + seed initial normalized values
+        // Cegah scroll mouse mengubah angka secara tidak sengaja pada semua input angka nilai
+        document.querySelectorAll('.input-nilai-sts, .input-nilai-sas, .input-formatif-bulan, .input-sia-kehadiran').forEach(el => {
+            el.addEventListener('wheel', (e) => {
+                if (document.activeElement === el) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+        });
+
+        // 1. Bind STS & SAS onblur/onchange flush + seed initial normalized values
         document.querySelectorAll('.input-nilai-sts, .input-nilai-sas').forEach(el => {
             const parsed = parseNilaiRange(el);
             lastSavedValues.set(el, parsed.valid ? parsed.normalized : el.value.trim());
+            el.addEventListener('change', () => flushStsSasCell(el));
             el.addEventListener('blur', () => flushStsSasCell(el));
         });
 
@@ -1857,8 +2185,14 @@
                     return;
                 }
                 markElementError(el, false);
-                scheduleElementAutosave(el, flushFormatifCell, 650);
+                if (lastSavedValues.has(el) && lastSavedValues.get(el) === check.normalized && !failedAutosaveElements.has(el)) {
+                    cancelElementTimer(el);
+                    markElementPending(el, false);
+                    return;
+                }
+                scheduleElementAutosave(el, flushFormatifCell, 400);
             });
+            el.addEventListener('change', () => flushFormatifCell(el));
             el.addEventListener('blur', () => flushFormatifCell(el));
         });
 
@@ -1874,33 +2208,24 @@
                     return;
                 }
                 markElementError(el, false);
-                scheduleElementAutosave(el, () => flushSiaCell(el, false), 650);
+                scheduleElementAutosave(el, () => flushSiaCell(el, false), 400);
             });
+            el.addEventListener('change', () => flushSiaCell(el, true));
             el.addEventListener('blur', () => flushSiaCell(el, true));
         });
 
         document.querySelectorAll('.select-pembiasaan-autosave').forEach(sel => {
             lastSavedValues.set(sel, sel.value);
-            sel.addEventListener('change', async () => {
-                const form = document.getElementById('formSiaPembiasaan');
-                const url = form?.dataset.autosavePembiasaanUrl;
-                if (!form || !url) return;
+            sel.addEventListener('change', () => flushPembiasaanSelect(sel));
+        });
 
-                if (lastSavedValues.get(sel) === sel.value) return;
-
-                const result = await postAutosaveJson(url, {
-                    kelas_siswa_id: Number(sel.dataset.ksId),
-                    periode: form.dataset.periode,
-                    field: 'pembiasaan',
-                    pembiasaan_id: Number(sel.dataset.pembiasaanId),
-                    value: sel.value,
-                });
-
-                if (result.ok) {
-                    lastSavedValues.set(sel, sel.value);
-                    flashElementSaved(sel);
-                } else {
-                    markElementError(sel, true);
+        // Flush perubahan yang masih tertunda sebelum navigasi ke Lembar Nilai Rapor
+        document.querySelectorAll('[data-flush-before-nav]').forEach(link => {
+            link.addEventListener('click', async (e) => {
+                if (pendingAutosaveCount > 0 || activeDebounceCount > 0 || failedAutosaveElements.size > 0) {
+                    e.preventDefault();
+                    await flushAllNilaiPending(true);
+                    window.location.href = link.href;
                 }
             });
         });
@@ -1912,13 +2237,13 @@
         }
 
         @if(auth()->user()->isKepsek())
-        // Mode Pantau Kepala Sekolah (Read-Only): kunci seluruh input & tombol simpan pada form nilai
+        // Mode Pantau Kepala Sekolah (Read-Only): kunci seluruh input & tombol aksi tulis pada form nilai
         document.querySelectorAll('form input:not([type="hidden"]), form select, form textarea').forEach(el => {
             if (el.closest('.dropdown')) return;
             el.setAttribute('disabled', 'disabled');
             el.classList.add('cursor-not-allowed', 'bg-slate-50/80');
         });
-        document.querySelectorAll('form button[type="submit"], [onclick*="modalKosongkan"], [onclick*="modalTambahKolom"]').forEach(btn => {
+        document.querySelectorAll('form button[type="submit"], [onclick*="modalKosongkan"], [onclick*="modalTambahKolom"], [onclick*="isiSemua"], [onclick*="fillAllEkskul"]').forEach(btn => {
             if (btn.closest('.dropdown')) return;
             btn.classList.add('hidden');
         });

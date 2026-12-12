@@ -916,11 +916,84 @@ class NilaiMapelController extends Controller
     }
 
     /**
-     * AJAX Autosave Endpoint: Simpan per sel untuk Tab Pembiasaan & Kehadiran (SIA).
+     * AJAX Autosave Endpoint: Simpan per sel atau batch untuk Tab Pembiasaan & Kehadiran (SIA).
      */
     public function autosavePembiasaan(Kelas $kelas, Request $request): JsonResponse
     {
         $this->authorizeAkses($kelas, false);
+
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $validated = $request->validate([
+                'periode' => ['required', 'in:sts,sas'],
+                'items' => ['required', 'array', 'min:1', 'max:500'],
+                'items.*.kelas_siswa_id' => ['required', 'integer'],
+                'items.*.field' => ['required', 'in:sakit,izin,alpa,pembiasaan'],
+                'items.*.pembiasaan_id' => ['nullable', 'integer'],
+                'items.*.value' => ['required'],
+            ]);
+
+            $periode = $validated['periode'];
+            $validKsIds = $kelas->kelasSiswa()->pluck('id')->all();
+            $validPembiasaanIds = Pembiasaan::pluck('id')->all();
+            $validPredikats = ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Bimbingan'];
+
+            foreach ($validated['items'] as $item) {
+                if (! in_array((int) $item['kelas_siswa_id'], $validKsIds, true)) {
+                    abort(404);
+                }
+
+                if ($item['field'] === 'pembiasaan') {
+                    if (! in_array((int) ($item['pembiasaan_id'] ?? 0), $validPembiasaanIds, true)) {
+                        abort(404);
+                    }
+                    if (! in_array((string) $item['value'], $validPredikats, true)) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Predikat pembiasaan tidak valid.',
+                        ], 422);
+                    }
+                }
+            }
+
+            DB::transaction(function () use ($validated, $periode): void {
+                $kehadiranUpdates = [];
+
+                foreach ($validated['items'] as $item) {
+                    $ksId = (int) $item['kelas_siswa_id'];
+                    $field = $item['field'];
+
+                    if ($field === 'pembiasaan') {
+                        NilaiPembiasaan::updateOrCreate([
+                            'kelas_siswa_id' => $ksId,
+                            'pembiasaan_id' => (int) $item['pembiasaan_id'],
+                            'periode' => $periode,
+                        ], [
+                            'predikat' => (string) $item['value'],
+                        ]);
+                    } else {
+                        $kehadiranUpdates[$ksId][$field] = max(0, (int) $item['value']);
+                    }
+                }
+
+                foreach ($kehadiranUpdates as $ksId => $fields) {
+                    $kehadiran = Kehadiran::firstOrNew([
+                        'kelas_siswa_id' => $ksId,
+                        'periode' => $periode,
+                    ]);
+                    foreach ($fields as $col => $jumlah) {
+                        $kehadiran->{$col} = $jumlah;
+                    }
+                    $kehadiran->save();
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tersimpan otomatis',
+                'saved_count' => count($validated['items']),
+                'saved_at' => now()->format('H:i:s'),
+            ]);
+        }
 
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],

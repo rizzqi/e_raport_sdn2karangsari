@@ -127,23 +127,28 @@
     </div>
 
     <!-- Form Utama Matriks SIA & Pembiasaan -->
-    <form id="formSiaPembiasaan" action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}" method="POST">
+    <form id="formSiaPembiasaan"
+          action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}"
+          method="POST"
+          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id) }}"
+          data-periode="{{ $periode }}">
         @csrf
         <input type="hidden" name="periode" value="{{ $periode }}">
 
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
-                        <i class="fa-solid fa-table-list text-amber-500 mr-2"></i> Matriks Nilai Karakter & Kehadiran &bull; Periode {{ strtoupper($periode) }}
-                    </h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Total {{ $kelasSiswaList->count() }} siswa. Isi jumlah hari ketidakhadiran (S, I, A) dan tentukan predikat pembiasaan.</p>
-                </div>
-
-                <div class="flex items-center space-x-2">
-                    <button type="submit" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center">
-                        <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan SIA & Pembiasaan
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
+                            <i class="fa-solid fa-table-list text-amber-500 mr-2"></i> Matriks Nilai Karakter &amp; Kehadiran &bull; Periode {{ strtoupper($periode) }}
+                        </h2>
+                        <span id="siaAutosaveTopBadge"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+                            <span>Simpan Otomatis Aktif</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Total {{ $kelasSiswaList->count() }} siswa. Isi jumlah hari ketidakhadiran (S, I, A) dan predikat pembiasaan &mdash; semua perubahan langsung tersimpan otomatis.</p>
                 </div>
             </div>
 
@@ -210,21 +215,30 @@
                                     <input type="number" min="0" max="365"
                                         name="sakit[{{ $ks->id }}]"
                                         value="{{ $sakitVal }}"
-                                        class="input-sia input-sakit w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        data-ks-id="{{ $ks->id }}"
+                                        data-field="sakit"
+                                        data-row-index="{{ $idx }}"
+                                        class="input-sia input-sakit w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                                         oninput="updateSiaRowTotal(this)">
                                 </td>
                                 <td class="py-2 px-1.5 text-center bg-blue-50/20 border-r border-slate-100">
                                     <input type="number" min="0" max="365"
                                         name="izin[{{ $ks->id }}]"
                                         value="{{ $izinVal }}"
-                                        class="input-sia input-izin w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        data-ks-id="{{ $ks->id }}"
+                                        data-field="izin"
+                                        data-row-index="{{ $idx }}"
+                                        class="input-sia input-izin w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                                         oninput="updateSiaRowTotal(this)">
                                 </td>
                                 <td class="py-2 px-1.5 text-center bg-blue-50/20 border-r border-slate-100">
                                     <input type="number" min="0" max="365"
                                         name="alpa[{{ $ks->id }}]"
                                         value="{{ $alpaVal }}"
-                                        class="input-sia input-alpa w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        data-ks-id="{{ $ks->id }}"
+                                        data-field="alpa"
+                                        data-row-index="{{ $idx }}"
+                                        class="input-sia input-alpa w-14 text-center py-1.5 px-1 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                                         oninput="updateSiaRowTotal(this)">
                                 </td>
                                 <td class="py-2 px-1.5 text-center bg-blue-100/30 border-r border-slate-100 font-bold text-xs text-blue-900 total-sia-cell">
@@ -251,8 +265,10 @@
                                     @endphp
                                     <td class="py-2 px-1.5 text-center bg-amber-50/10 border-r border-slate-100 last:border-r-0">
                                         <select name="predikat[{{ $ks->id }}][{{ $p->id }}]"
+                                            data-ks-id="{{ $ks->id }}"
+                                            data-pembiasaan-id="{{ $p->id }}"
                                             data-pembiasaan-nama="{{ $p->nama }}"
-                                            class="select-pembiasaan w-full text-xs font-semibold py-1.5 px-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 {{ $predAktif === 'Sangat Baik' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : ($predAktif === 'Baik' ? 'bg-white text-slate-800' : ($predAktif === 'Cukup' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-rose-50 text-rose-900 border-rose-300')) }}"
+                                            class="select-pembiasaan w-full text-xs font-semibold py-1.5 px-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 transition {{ $predAktif === 'Sangat Baik' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : ($predAktif === 'Baik' ? 'bg-white text-slate-800' : ($predAktif === 'Cukup' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-rose-50 text-rose-900 border-rose-300')) }}"
                                             onchange="updateSelectColor(this)">
                                             <option value="Sangat Baik" {{ $predAktif === 'Sangat Baik' ? 'selected' : '' }}>Sangat Baik (SB)</option>
                                             <option value="Baik" {{ $predAktif === 'Baik' ? 'selected' : '' }}>Baik (B)</option>
@@ -273,21 +289,42 @@
                 </table>
             </div>
 
-            <!-- Sticky Bottom Toolbar Simpan -->
-            <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky bottom-0 z-20">
-                <div class="text-xs text-slate-500 flex items-center space-x-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>Pastikan Anda menekan tombol simpan setelah mengubah data.</span>
-                </div>
-
-                <div class="flex items-center space-x-2">
-                    <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-md transition flex items-center">
-                        <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Semua SIA & Pembiasaan
+            <!-- Bottom Status Simpan Otomatis -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                        <span>Simpan otomatis aktif &mdash; perubahan kehadiran (S, I, A), predikat pembiasaan, dan tombol aksi massal langsung tersimpan tanpa perlu tekan Simpan.</span>
+                    </span>
+                    <span id="siaAutosaveFooterBadge"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <i class="fa-solid fa-circle-check text-[10px]"></i>
+                        <span>Siap simpan otomatis</span>
+                    </span>
+                    <button type="button"
+                            id="btnRetrySiaAutosave"
+                            onclick="window.retrySiaStandaloneAutosave && window.retrySiaStandaloneAutosave()"
+                            class="hidden px-3 py-1 rounded-full text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                        <i class="fa-solid fa-rotate-right mr-1"></i>Coba Simpan Ulang
                     </button>
                 </div>
+
+                <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id, 'periode' => $periode]) }}"
+                   class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs shadow-2xs transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-table-cells text-emerald-600"></i>
+                    <span>Kembali ke Input Nilai Mapel</span>
+                </a>
             </div>
         </div>
     </form>
+
+    <!-- Floating Indikator Status Autosave -->
+    <div id="siaAutosavePill"
+         class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
+        <div id="siaAutosavePillInner"
+             class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
+        </div>
+    </div>
 
 </div>
 
@@ -406,6 +443,286 @@
     const HARI_EFEKTIF = {{ $stdHariEfektif }};
     const MIN_PERSEN_HADIR = {{ $stdMinHadir }};
     const BATAS_ALPA = {{ $stdBatasAlpa }};
+    const siaForm = document.getElementById('formSiaPembiasaan');
+    const siaAutosaveUrl = siaForm?.dataset.autosaveUrl || '';
+    const siaPeriode = siaForm?.dataset.periode || 'sts';
+    const siaCsrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const siaTimers = new WeakMap();
+    const siaLastSaved = new WeakMap();
+    const siaInFlight = new WeakMap();
+    const siaQueued = new WeakSet();
+    const siaFailed = new Map();
+    let siaPendingCount = 0;
+    let siaDebounceCount = 0;
+    let siaPillTimer = null;
+
+    if (siaForm) {
+        siaForm.addEventListener('submit', (e) => e.preventDefault());
+    }
+
+    function escapeSiaHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function setSiaStatus(state, text) {
+        const topBadge = document.getElementById('siaAutosaveTopBadge');
+        const footerBadge = document.getElementById('siaAutosaveFooterBadge');
+        const retryBtn = document.getElementById('btnRetrySiaAutosave');
+        const pill = document.getElementById('siaAutosavePill');
+        const pillInner = document.getElementById('siaAutosavePillInner');
+
+        if (siaPillTimer) {
+            clearTimeout(siaPillTimer);
+            siaPillTimer = null;
+        }
+
+        const safeText = escapeSiaHtml(text || '');
+        let topCls = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        let footCls = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        let pillCls = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-emerald-50/95 text-emerald-800 border-emerald-200';
+        let icon = '<i class="fa-solid fa-circle-check text-[10px]"></i>';
+
+        if (state === 'saving') {
+            topCls = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+            footCls = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+            pillCls = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-blue-50/95 text-blue-800 border-blue-200';
+            icon = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>';
+        } else if (state === 'error') {
+            topCls = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+            footCls = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300';
+            pillCls = 'px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2.5 backdrop-blur-md bg-rose-50/95 text-rose-800 border-rose-300 pointer-events-auto';
+            icon = '<i class="fa-solid fa-triangle-exclamation text-[10px]"></i>';
+        }
+
+        const html = `${icon}<span>${safeText}</span>`;
+        if (topBadge) {
+            topBadge.className = topCls;
+            topBadge.innerHTML = html;
+        }
+        if (footerBadge) {
+            footerBadge.className = footCls;
+            footerBadge.innerHTML = html;
+        }
+        if (retryBtn) {
+            retryBtn.classList.toggle('hidden', siaFailed.size === 0);
+        }
+        if (pill && pillInner) {
+            pill.classList.remove('hidden');
+            pillInner.className = pillCls;
+            if (state === 'error' && siaFailed.size > 0) {
+                pillInner.innerHTML = `${html}<button type="button" onclick="window.retrySiaStandaloneAutosave && window.retrySiaStandaloneAutosave()" class="ml-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">Coba Ulang</button>`;
+            } else {
+                pillInner.innerHTML = html;
+            }
+            if (state === 'saved') {
+                siaPillTimer = setTimeout(() => {
+                    if (siaPendingCount === 0 && siaDebounceCount === 0 && siaFailed.size === 0) {
+                        pill.classList.add('hidden');
+                    }
+                }, 2800);
+            }
+        }
+    }
+
+    async function postSiaJson(payload, options = {}) {
+        const { keepalive = false, suppressSaved = false } = options;
+        siaPendingCount++;
+        setSiaStatus('saving', 'Menyimpan otomatis...');
+
+        try {
+            const res = await fetch(siaAutosaveUrl, {
+                method: 'POST',
+                keepalive,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': siaCsrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            let data = {};
+            try {
+                data = await res.json();
+            } catch (_) {
+                data = {};
+            }
+
+            if (!res.ok || !data.success) {
+                const msg = res.status === 419 ? 'Sesi habis, muat ulang halaman' : (data.message || 'Gagal menyimpan otomatis');
+                setSiaStatus('error', msg);
+                return { ok: false, data };
+            }
+
+            if (!suppressSaved && siaPendingCount <= 1 && siaDebounceCount === 0 && siaFailed.size === 0) {
+                setSiaStatus('saved', 'Tersimpan otomatis ' + (data.saved_at || ''));
+            }
+            return { ok: true, data };
+        } catch (_) {
+            setSiaStatus('error', 'Koneksi terganggu, klik Coba Ulang');
+            return { ok: false, data: {} };
+        } finally {
+            siaPendingCount = Math.max(0, siaPendingCount - 1);
+        }
+    }
+
+    function cancelSiaTimer(el) {
+        const tid = siaTimers.get(el);
+        if (tid) {
+            clearTimeout(tid);
+            siaTimers.delete(el);
+            siaDebounceCount = Math.max(0, siaDebounceCount - 1);
+        }
+    }
+
+    function flashSiaSaved(el) {
+        el.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500');
+        el.classList.add('ring-2', 'ring-emerald-400');
+        setTimeout(() => el.classList.remove('ring-2', 'ring-emerald-400'), 800);
+    }
+
+    function flushStandaloneSiaInput(inputEl, isBlur = false, options = {}) {
+        cancelSiaTimer(inputEl);
+        if (!siaAutosaveUrl || inputEl.disabled) return Promise.resolve();
+
+        let raw = inputEl.value.trim();
+        if (raw === '') {
+            if (!isBlur) return Promise.resolve();
+            raw = '0';
+            inputEl.value = '0';
+            updateSiaRowTotal(inputEl);
+        }
+        if (!/^\d+$/.test(raw)) {
+            inputEl.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+            setSiaStatus('error', 'Jumlah hari harus berupa angka >= 0');
+            return Promise.resolve();
+        }
+        inputEl.classList.remove('ring-2', 'ring-rose-400', 'border-rose-500');
+
+        if (!options.force && !siaFailed.has(inputEl) && siaLastSaved.get(inputEl) === raw) {
+            return Promise.resolve();
+        }
+
+        if (siaInFlight.has(inputEl)) {
+            siaQueued.add(inputEl);
+            return siaInFlight.get(inputEl);
+        }
+
+        const task = (async () => {
+            try {
+                const valStr = inputEl.value.trim() === '' ? '0' : inputEl.value.trim();
+                const res = await postSiaJson({
+                    kelas_siswa_id: Number(inputEl.dataset.ksId),
+                    periode: siaPeriode,
+                    field: inputEl.dataset.field,
+                    value: Number(valStr),
+                }, { keepalive: Boolean(options.keepalive), suppressSaved: siaQueued.has(inputEl) });
+
+                if (res.ok) {
+                    siaFailed.delete(inputEl);
+                    siaLastSaved.set(inputEl, valStr);
+                    flashSiaSaved(inputEl);
+                    if (siaPendingCount === 0 && siaDebounceCount === 0 && siaFailed.size === 0 && !siaQueued.has(inputEl)) {
+                        setSiaStatus('saved', 'Tersimpan otomatis ' + (res.data.saved_at || ''));
+                    }
+                } else {
+                    siaFailed.set(inputEl, () => flushStandaloneSiaInput(inputEl, true, { force: true }));
+                    inputEl.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+                }
+            } finally {
+                siaInFlight.delete(inputEl);
+                if (siaQueued.has(inputEl)) {
+                    siaQueued.delete(inputEl);
+                    await flushStandaloneSiaInput(inputEl, isBlur, options);
+                }
+            }
+        })();
+
+        siaInFlight.set(inputEl, task);
+        return task;
+    }
+
+    async function flushStandalonePembiasaanSelect(sel, options = {}) {
+        if (!siaAutosaveUrl || sel.disabled) return;
+        if (!options.force && !siaFailed.has(sel) && siaLastSaved.get(sel) === sel.value) return;
+
+        const sentValue = sel.value;
+        const res = await postSiaJson({
+            kelas_siswa_id: Number(sel.dataset.ksId),
+            periode: siaPeriode,
+            field: 'pembiasaan',
+            pembiasaan_id: Number(sel.dataset.pembiasaanId),
+            value: sentValue,
+        }, { keepalive: Boolean(options.keepalive) });
+
+        if (res.ok) {
+            siaFailed.delete(sel);
+            siaLastSaved.set(sel, sentValue);
+            flashSiaSaved(sel);
+        } else {
+            siaFailed.set(sel, () => flushStandalonePembiasaanSelect(sel, { force: true }));
+            sel.classList.add('ring-2', 'ring-rose-400', 'border-rose-500');
+        }
+    }
+
+    async function postSiaBatchItems(items, elementsToMark) {
+        if (!siaAutosaveUrl || items.length === 0) return;
+
+        const chunkSize = 250;
+        let allOk = true;
+        let savedAt = '';
+
+        for (let i = 0; i < items.length; i += chunkSize) {
+            const res = await postSiaJson({
+                periode: siaPeriode,
+                items: items.slice(i, i + chunkSize),
+            }, { suppressSaved: true });
+
+            if (!res.ok) {
+                allOk = false;
+                break;
+            }
+            savedAt = res.data.saved_at || savedAt;
+        }
+
+        if (allOk) {
+            elementsToMark.forEach(el => {
+                siaFailed.delete(el);
+                siaLastSaved.set(el, el.value.trim());
+                flashSiaSaved(el);
+            });
+            setSiaStatus('saved', `Tersimpan otomatis (${items.length} isian) ${savedAt}`.trim());
+        }
+    }
+
+    window.retrySiaStandaloneAutosave = async function () {
+        const entries = Array.from(siaFailed.entries());
+        if (entries.length === 0) return;
+        await Promise.allSettled(entries.map(([, fn]) => fn()));
+    };
+
+    function flushAllStandaloneSia(keepalive = false) {
+        document.querySelectorAll('#formSiaPembiasaan .input-sia').forEach(el => {
+            if (el.disabled) return;
+            const raw = el.value.trim() || '0';
+            if (siaTimers.has(el) || siaFailed.has(el) || siaLastSaved.get(el) !== raw) {
+                flushStandaloneSiaInput(el, true, { keepalive, force: siaFailed.has(el) });
+            }
+        });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushAllStandaloneSia(true);
+    });
+    window.addEventListener('pagehide', () => flushAllStandaloneSia(true));
+    window.addEventListener('beforeunload', (e) => {
+        if (siaPendingCount > 0 || siaDebounceCount > 0 || siaFailed.size > 0) {
+            flushAllStandaloneSia(true);
+            e.preventDefault();
+            e.returnValue = 'Ada data SIA & Pembiasaan yang sedang disimpan!';
+        }
+    });
 
     function updateSiaRowTotal(input) {
         const row = input.closest('tr');
@@ -438,8 +755,9 @@
         }
     }
 
-    function sinkronRekomendasiSiaKePembiasaan() {
-        let updatedCount = 0;
+    async function sinkronRekomendasiSiaKePembiasaan() {
+        const items = [];
+        const selects = [];
         document.querySelectorAll('#formSiaPembiasaan tbody tr[data-siswa-id]').forEach(row => {
             const s = parseInt(row.querySelector('.input-sakit')?.value) || 0;
             const i = parseInt(row.querySelector('.input-izin')?.value) || 0;
@@ -448,7 +766,6 @@
             const hadir = Math.max(0, HARI_EFEKTIF - total);
             const persen = HARI_EFEKTIF > 0 ? (hadir / HARI_EFEKTIF) * 100 : 100;
 
-            // Logika usulan predikat karakter kemandirian / kedisiplinan berbasis SIA
             let usulan = 'Baik';
             if (a === 0 && persen >= 90) {
                 usulan = 'Sangat Baik';
@@ -465,12 +782,20 @@
                 if (nama.includes('mandiri') || nama.includes('disiplin') || nama.includes('tertib') || nama.includes('tanggung jawab')) {
                     sel.value = usulan;
                     updateSelectColor(sel);
-                    updatedCount++;
+                    selects.push(sel);
+                    items.push({
+                        kelas_siswa_id: Number(sel.dataset.ksId),
+                        field: 'pembiasaan',
+                        pembiasaan_id: Number(sel.dataset.pembiasaanId),
+                        value: usulan,
+                    });
                 }
             });
         });
 
-        alert('Rekomendasi karakter (Kemandirian & Kedisiplinan) berhasil disinkronkan dari data SIA pada ' + updatedCount + ' kolom siswa.\n\nSebagai wali kelas, Anda berhak mengubah (override) nilai tersebut jika ada pertimbangan khusus sebelum menyimpan.');
+        if (items.length > 0) {
+            await postSiaBatchItems(items, selects);
+        }
     }
 
     function updateSelectColor(select) {
@@ -490,27 +815,83 @@
         }
     }
 
-    function setSemuaPredikat(predikat) {
-        if (!confirm('Ubah semua predikat pembiasaan di layar ini menjadi "' + predikat + '"? (Perubahan belum disimpan ke server)')) {
+    async function setSemuaPredikat(predikat) {
+        if (!confirm('Ubah dan simpan otomatis semua predikat pembiasaan menjadi "' + predikat + '"?')) {
             return;
         }
-        document.querySelectorAll('.select-pembiasaan').forEach(sel => {
+        const selects = Array.from(document.querySelectorAll('#formSiaPembiasaan .select-pembiasaan'));
+        const items = [];
+        selects.forEach(sel => {
             sel.value = predikat;
             updateSelectColor(sel);
+            items.push({
+                kelas_siswa_id: Number(sel.dataset.ksId),
+                field: 'pembiasaan',
+                pembiasaan_id: Number(sel.dataset.pembiasaanId),
+                value: predikat,
+            });
         });
+        await postSiaBatchItems(items, selects);
     }
 
-    function resetSemuaSia() {
-        if (!confirm('Kosongkan semua isian Sakit, Izin, dan Alpa di layar ini menjadi 0? (Perubahan belum disimpan ke server)')) {
+    async function resetSemuaSia() {
+        if (!confirm('Kosongkan dan simpan otomatis semua isian Sakit, Izin, dan Alpa menjadi 0?')) {
             return;
         }
-        document.querySelectorAll('.input-sia').forEach(inp => {
+        const inputs = Array.from(document.querySelectorAll('#formSiaPembiasaan .input-sia'));
+        const items = [];
+        inputs.forEach(inp => {
             inp.value = 0;
+            updateSiaRowTotal(inp);
+            items.push({
+                kelas_siswa_id: Number(inp.dataset.ksId),
+                field: inp.dataset.field,
+                value: 0,
+            });
         });
-        document.querySelectorAll('.total-sia-cell').forEach(cell => {
-            cell.textContent = 0;
-        });
+        await postSiaBatchItems(items, inputs);
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('#formSiaPembiasaan .input-sia').forEach(el => {
+            siaLastSaved.set(el, el.value.trim() || '0');
+            el.addEventListener('wheel', (e) => {
+                if (document.activeElement === el) e.preventDefault();
+            }, { passive: false });
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    flushStandaloneSiaInput(el, true);
+                    const field = el.dataset.field;
+                    const currRow = Number(el.dataset.rowIndex);
+                    const dir = e.key === 'ArrowUp' ? -1 : 1;
+                    const target = document.querySelector(`#formSiaPembiasaan .input-sia[data-field="${field}"][data-row-index="${currRow + dir}"]`);
+                    if (target && !target.disabled) {
+                        target.focus();
+                        target.select();
+                    }
+                }
+            });
+            el.addEventListener('input', () => {
+                cancelSiaTimer(el);
+                siaDebounceCount++;
+                setSiaStatus('saving', 'Menyiapkan simpan otomatis...');
+                const tid = setTimeout(() => {
+                    siaTimers.delete(el);
+                    siaDebounceCount = Math.max(0, siaDebounceCount - 1);
+                    flushStandaloneSiaInput(el, false);
+                }, 400);
+                siaTimers.set(el, tid);
+            });
+            el.addEventListener('change', () => flushStandaloneSiaInput(el, true));
+            el.addEventListener('blur', () => flushStandaloneSiaInput(el, true));
+        });
+
+        document.querySelectorAll('#formSiaPembiasaan .select-pembiasaan').forEach(sel => {
+            siaLastSaved.set(sel, sel.value);
+            sel.addEventListener('change', () => flushStandalonePembiasaanSelect(sel));
+        });
+    });
 
     function switchSiaImportTab(tab) {
         const btnFile = document.getElementById('siaTabBtnFile');

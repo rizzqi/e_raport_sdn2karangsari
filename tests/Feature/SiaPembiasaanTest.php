@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Ekstrakurikuler;
 use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
+use App\Models\Nilai;
 use App\Models\NilaiPembiasaan;
 use App\Models\Pembiasaan;
 use App\Models\Sekolah;
@@ -325,5 +327,141 @@ class SiaPembiasaanTest extends TestCase
         $this->assertFalse($hasilNolAlpa['is_peringatan_kehadiran']);
         $this->assertTrue($hasilBanyakAlpa['is_peringatan_kehadiran']);
         $this->assertNotEquals($hasilNolAlpa['catatan_wali_otomatis'], $hasilBanyakAlpa['catatan_wali_otomatis']);
+    }
+
+    public function test_halaman_sia_pembiasaan_dan_input_siswa_berjalan_mode_simpan_otomatis(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $ks = $kelas->kelasSiswa()->firstOrFail();
+
+        $siaPage = $this->actingAs($admin)->get(route('kelas.sia-pembiasaan.index', $kelas->id));
+        $siaPage->assertOk();
+        $siaPage->assertSee('Simpan Otomatis Aktif');
+        $siaPage->assertDontSee('Simpan Semua SIA & Pembiasaan');
+
+        $siswaPage = $this->actingAs($admin)->get(route('nilai.input.siswa', [
+            'kelas' => $kelas->id,
+            'kelasSiswa' => $ks->id,
+            'periode' => 'sts',
+        ]));
+        $siswaPage->assertOk();
+        $siswaPage->assertSee('Simpan Otomatis Aktif');
+        $siswaPage->assertDontSee('Simpan Nilai Siswa');
+    }
+
+    public function test_autosave_input_nilai_per_siswa_simpan_semua_komponen_dan_validasi(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $ks = $kelas->kelasSiswa()->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $pembiasaan = Pembiasaan::aktif()->firstOrFail();
+        $ekskul = Ekstrakurikuler::aktif()->first();
+
+        $url = route('nilai.autosave.siswa', [
+            'kelas' => $kelas->id,
+            'kelasSiswa' => $ks->id,
+        ]);
+
+        // 1. Autosave Nilai Mapel
+        $this->actingAs($admin)->postJson($url, [
+            'periode' => 'sts',
+            'type' => 'sumatif',
+            'mapel_id' => $mapel->id,
+            'nilai' => 88.5,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('nilai', [
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'periode' => 'sts',
+            'sumatif' => 88.5,
+        ]);
+
+        // Tolak rentang > 100
+        $this->actingAs($admin)->postJson($url, [
+            'periode' => 'sts',
+            'type' => 'sumatif',
+            'mapel_id' => $mapel->id,
+            'nilai' => 150,
+        ])->assertStatus(422);
+
+        // 2. Autosave Pembiasaan
+        $this->actingAs($admin)->postJson($url, [
+            'periode' => 'sts',
+            'type' => 'pembiasaan',
+            'pembiasaan_id' => $pembiasaan->id,
+            'predikat' => 'Sangat Baik',
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('nilai_pembiasaan', [
+            'kelas_siswa_id' => $ks->id,
+            'pembiasaan_id' => $pembiasaan->id,
+            'periode' => 'sts',
+            'predikat' => 'Sangat Baik',
+        ]);
+
+        // 3. Autosave Kehadiran SIA
+        $this->actingAs($admin)->postJson($url, [
+            'periode' => 'sts',
+            'type' => 'kehadiran',
+            'field' => 'izin',
+            'value' => 3,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('kehadiran', [
+            'kelas_siswa_id' => $ks->id,
+            'periode' => 'sts',
+            'izin' => 3,
+        ]);
+
+        // 4. Autosave Ekstrakurikuler (simpan lalu hapus saat kosong)
+        if ($ekskul) {
+            $this->actingAs($admin)->postJson($url, [
+                'periode' => 'sts',
+                'type' => 'ekstrakurikuler',
+                'ekstrakurikuler_id' => $ekskul->id,
+                'predikat' => 'Baik',
+                'keterangan' => 'Aktif latihan',
+            ])->assertOk()->assertJson(['success' => true]);
+
+            $this->assertDatabaseHas('nilai_ekstrakurikuler', [
+                'kelas_siswa_id' => $ks->id,
+                'ekstrakurikuler_id' => $ekskul->id,
+                'periode' => 'sts',
+                'predikat' => 'Baik',
+                'keterangan' => 'Aktif latihan',
+            ]);
+
+            $this->actingAs($admin)->postJson($url, [
+                'periode' => 'sts',
+                'type' => 'ekstrakurikuler',
+                'ekstrakurikuler_id' => $ekskul->id,
+                'predikat' => '',
+                'keterangan' => '',
+            ])->assertOk()->assertJson(['success' => true]);
+
+            $this->assertDatabaseMissing('nilai_ekstrakurikuler', [
+                'kelas_siswa_id' => $ks->id,
+                'ekstrakurikuler_id' => $ekskul->id,
+                'periode' => 'sts',
+            ]);
+        }
+
+        // 5. Isolasi kelas: siswa kelas lain ditolak 404
+        $kelasLain = Kelas::where('id', '!=', $kelas->id)->first();
+        if ($kelasLain && $kelasLain->kelasSiswa()->exists()) {
+            $ksLain = $kelasLain->kelasSiswa()->firstOrFail();
+            $this->actingAs($admin)->postJson(route('nilai.autosave.siswa', [
+                'kelas' => $kelas->id,
+                'kelasSiswa' => $ksLain->id,
+            ]), [
+                'periode' => 'sts',
+                'type' => 'kehadiran',
+                'field' => 'sakit',
+                'value' => 1,
+            ])->assertStatus(404);
+        }
     }
 }

@@ -992,4 +992,116 @@ class NilaiTerpaduMapelTest extends TestCase
             'nilai' => 90,
         ])->assertStatus(403);
     }
+
+    public function test_semua_tab_input_nilai_terpadu_berjalan_mode_simpan_otomatis_tanpa_tombol_simpan_manual(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        // 1. Tab Formatif Bulanan
+        $formatif = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+        ]));
+        $formatif->assertOk();
+        $formatif->assertSee('Simpan Otomatis Aktif');
+        $formatif->assertDontSee('Simpan Nilai Bulanan');
+        $formatif->assertDontSee('id="stickySaveBar"', false);
+
+        // 2. Tab STS
+        $sts = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'sts',
+        ]));
+        $sts->assertOk();
+        $sts->assertSee('Simpan Otomatis Aktif');
+        $sts->assertDontSee('Simpan Nilai STS');
+
+        // 3. Tab SAS
+        $sas = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'sas',
+        ]));
+        $sas->assertOk();
+        $sas->assertSee('Simpan Otomatis Aktif');
+        $sas->assertDontSee('Simpan Nilai SAS');
+
+        // 4. Tab Pembiasaan & SIA
+        $pembiasaan = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'pembiasaan',
+        ]));
+        $pembiasaan->assertOk();
+        $pembiasaan->assertSee('Simpan Otomatis Aktif');
+        $pembiasaan->assertDontSee('id="stickySaveBar"', false);
+    }
+
+    public function test_autosave_pembiasaan_batch_menyimpan_massal_dan_menolak_siswa_kelas_lain(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $siswaList = $kelas->kelasSiswa()->take(2)->get();
+        $this->assertGreaterThanOrEqual(1, $siswaList->count());
+        $pembiasaan = Pembiasaan::aktif()->firstOrFail();
+
+        $items = [];
+        foreach ($siswaList as $ks) {
+            $items[] = [
+                'kelas_siswa_id' => $ks->id,
+                'field' => 'pembiasaan',
+                'pembiasaan_id' => $pembiasaan->id,
+                'value' => 'Sangat Baik',
+            ];
+            $items[] = [
+                'kelas_siswa_id' => $ks->id,
+                'field' => 'sakit',
+                'value' => 2,
+            ];
+        }
+
+        $res = $this->actingAs($admin)->postJson(route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id), [
+            'periode' => 'sts',
+            'items' => $items,
+        ]);
+
+        $res->assertOk()->assertJson([
+            'success' => true,
+            'saved_count' => count($items),
+        ]);
+
+        foreach ($siswaList as $ks) {
+            $this->assertDatabaseHas('nilai_pembiasaan', [
+                'kelas_siswa_id' => $ks->id,
+                'pembiasaan_id' => $pembiasaan->id,
+                'periode' => 'sts',
+                'predikat' => 'Sangat Baik',
+            ]);
+            $this->assertDatabaseHas('kehadiran', [
+                'kelas_siswa_id' => $ks->id,
+                'periode' => 'sts',
+                'sakit' => 2,
+            ]);
+        }
+
+        // Isolasi kelas: siswa kelas lain ditolak 404
+        $kelasLain = Kelas::where('id', '!=', $kelas->id)->first();
+        if ($kelasLain && $kelasLain->kelasSiswa()->exists()) {
+            $ksLain = $kelasLain->kelasSiswa()->firstOrFail();
+            $this->actingAs($admin)->postJson(route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id), [
+                'periode' => 'sts',
+                'items' => [[
+                    'kelas_siswa_id' => $ksLain->id,
+                    'field' => 'pembiasaan',
+                    'pembiasaan_id' => $pembiasaan->id,
+                    'value' => 'Baik',
+                ]],
+            ])->assertStatus(404);
+        }
+    }
 }
