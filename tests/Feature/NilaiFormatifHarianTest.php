@@ -1007,4 +1007,87 @@ class NilaiFormatifHarianTest extends TestCase
         $response->assertDontSee('Simpan Otomatis Aktif');
         $response->assertDontSee('Tambah Kolom');
     }
+
+    public function test_navigasi_bulan_prev_next_pada_formatif_harian_menyesuaikan_batas_semester(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'urutan' => 1,
+        ]);
+
+        // Bulan tengah (Agustus = 8): punya tombol Prev (Juli) & Next (September) di toolbar dan footer
+        $tengah = $this->actingAs($admin)->get(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 8,
+        ]));
+        $tengah->assertOk();
+        $tengah->assertSee('data-harian-bulan-toolbar', false);
+        $tengah->assertSee('data-harian-bulan-footer', false);
+        $tengah->assertSee('data-harian-bulan-nav="prev"', false);
+        $tengah->assertSee('data-harian-bulan-nav="next"', false);
+        $tengah->assertSee('Lanjut: September');
+        $tengah->assertSee('Bulan sebelumnya: Juli 2026');
+        $tengah->assertSee('Bulan berikutnya: September 2026');
+
+        // Bulan pertama semester ganjil (Juli = 7): hanya punya tombol Next (Agustus), tidak punya link Prev
+        $awal = $this->actingAs($admin)->get(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 7,
+        ]));
+        $awal->assertOk();
+        $awal->assertDontSee('data-harian-bulan-nav="prev"', false);
+        $awal->assertSee('data-harian-bulan-nav="next"', false);
+        $awal->assertSee('Sudah di bulan pertama semester');
+        $awal->assertSee('Lanjut: Agustus');
+
+        // Bulan terakhir semester ganjil (Desember = 12): hanya punya tombol Prev (November), tidak punya link Next
+        $akhir = $this->actingAs($admin)->get(route('kelas.mapel.formatif-harian', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 12,
+        ]));
+        $akhir->assertOk();
+        $akhir->assertSee('data-harian-bulan-nav="prev"', false);
+        $akhir->assertDontSee('data-harian-bulan-nav="next"', false);
+        $akhir->assertSee('Sudah di bulan terakhir semester');
+        $akhir->assertSee('Bulan sebelumnya: November 2026');
+    }
+
+    public function test_navigasi_bulan_prev_next_pada_formatif_bulanan_dan_parameter_bulan_awal(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        $response = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => 2026,
+            'bulan' => 9,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('activeBulan: 9,', false);
+        $response->assertSee('data-formatif-bulan-toolbar', false);
+        $response->assertSee('data-formatif-bulan-footer', false);
+        $response->assertSee('data-formatif-bulan-nav="prev"', false);
+        $response->assertSee('data-formatif-bulan-nav="next"', false);
+        $response->assertSee('data-formatif-bulan-footer-nav="prev"', false);
+        $response->assertSee('data-formatif-bulan-footer-nav="next"', false);
+    }
 }

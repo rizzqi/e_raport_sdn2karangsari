@@ -932,8 +932,11 @@
     @if($tab === 'formatif')
         @php
             $defaultTabBulan = array_key_first($bulanSemester);
+            $requestedBulan = (int) request('bulan', 0);
             $currMonthNum = now()->month;
-            if (isset($bulanSemester[$currMonthNum])) {
+            if ($requestedBulan > 0 && isset($bulanSemester[$requestedBulan])) {
+                $defaultTabBulan = $requestedBulan;
+            } elseif (isset($bulanSemester[$currMonthNum])) {
                 $defaultTabBulan = $currMonthNum;
             }
             $harianBaseUrl = route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun]);
@@ -981,6 +984,7 @@
                 }
             }
             $bulanLabelsJson = collect($bulanSemester)->mapWithKeys(fn ($nama, $num) => [$num => $nama])->all();
+            $bulanOrderJson = array_values(array_map('intval', array_keys($bulanSemester)));
         @endphp
         <div class="space-y-3"
              x-data="{
@@ -989,7 +993,52 @@
                  terisiBulan: @js($terisiBulanInit),
                  showPrak1: {{ $hasPrak1Init ? 'true' : 'false' }},
                  showPrak2: {{ $hasPrak2Init ? 'true' : 'false' }},
+                 bulanOrder: @js($bulanOrderJson),
                  bulanLabels: @js($bulanLabelsJson),
+                 activeBulanIndex() {
+                     return this.bulanOrder.indexOf(Number(this.activeBulan));
+                 },
+                 prevBulanNum() {
+                     const idx = this.activeBulanIndex();
+                     return idx > 0 ? this.bulanOrder[idx - 1] : null;
+                 },
+                 nextBulanNum() {
+                     const idx = this.activeBulanIndex();
+                     return idx >= 0 && idx < this.bulanOrder.length - 1 ? this.bulanOrder[idx + 1] : null;
+                 },
+                 goToBulan(targetBulan, focusFirst = false) {
+                     if (targetBulan === null || targetBulan === undefined) {
+                         return;
+                     }
+                     this.activeBulan = Number(targetBulan);
+                     if (focusFirst) {
+                         this.$nextTick(() => {
+                             const tableWrap = document.getElementById('formatifBulananTableWrap');
+                             if (tableWrap) {
+                                 tableWrap.scrollTo({ top: 0, behavior: 'smooth' });
+                             }
+                             const candidates = Array.from(document.querySelectorAll('.input-formatif-bulan:not(:disabled)'));
+                             const firstVisible = candidates.find(el => Number(el.dataset.bulan) === Number(this.activeBulan) && el.offsetParent !== null);
+                             if (firstVisible) {
+                                 firstVisible.focus({ preventScroll: true });
+                                 firstVisible.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                 firstVisible.select();
+                             }
+                         });
+                     }
+                 },
+                 goPrevBulan(focusFirst = false) {
+                     const prev = this.prevBulanNum();
+                     if (prev !== null) {
+                         this.goToBulan(prev, focusFirst);
+                     }
+                 },
+                 goNextBulan(focusFirst = false) {
+                     const next = this.nextBulanNum();
+                     if (next !== null) {
+                         this.goToBulan(next, focusFirst);
+                     }
+                 },
                  ensureBulan(b) {
                      if (!this.kolomBulan[b]) {
                          this.kolomBulan[b] = { fmt: true, prak: false };
@@ -1016,25 +1065,49 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs divide-y divide-slate-100 text-xs">
                 <!-- Baris 1: Tab Bulan & Aksi -->
                 <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl font-bold overflow-x-auto max-w-full">
-                        @foreach($bulanSemester as $bNum => $bNama)
-                            @php $cntHarian = $harianCountPerBulan[$bNum] ?? 0; @endphp
-                            <button type="button"
-                                    @click="activeBulan = {{ $bNum }}"
-                                    :class="activeBulan === {{ $bNum }} ? 'bg-white text-slate-950 shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'"
-                                    class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer shrink-0">
-                                <span>{{ strtoupper(substr($bNama, 0, 3)) }}</span>
-                                <span x-show="terisiBulan[{{ $bNum }}]"
-                                      class="w-1.5 h-1.5 rounded-full bg-emerald-500"
-                                      title="Sudah ada nilai ulangan/praktikum bulan ini"></span>
-                                @if($cntHarian > 0)
-                                    <span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-200/90 text-slate-600"
-                                          title="{{ $cntHarian }} kolom tugas harian di bulan {{ $bNama }}">
-                                        {{ $cntHarian }}H
-                                    </span>
-                                @endif
-                            </button>
-                        @endforeach
+                    <div class="flex items-center gap-1.5 max-w-full" data-formatif-bulan-toolbar>
+                        <button type="button"
+                                @click="goPrevBulan(true)"
+                                :disabled="prevBulanNum() === null"
+                                :title="prevBulanNum() !== null ? 'Bulan sebelumnya: ' + bulanLabels[prevBulanNum()] : 'Sudah di bulan pertama semester'"
+                                aria-label="Bulan sebelumnya"
+                                data-formatif-bulan-nav="prev"
+                                class="w-8 h-8 rounded-xl border text-xs font-bold transition flex items-center justify-center shrink-0"
+                                :class="prevBulanNum() !== null ? 'bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-200/90 cursor-pointer' : 'bg-slate-100/80 text-slate-300 border-slate-200/70 cursor-not-allowed'">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </button>
+
+                        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl font-bold overflow-x-auto max-w-full">
+                            @foreach($bulanSemester as $bNum => $bNama)
+                                @php $cntHarian = $harianCountPerBulan[$bNum] ?? 0; @endphp
+                                <button type="button"
+                                        @click="activeBulan = {{ $bNum }}"
+                                        :class="activeBulan === {{ $bNum }} ? 'bg-white text-slate-950 shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'"
+                                        class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer shrink-0">
+                                    <span>{{ strtoupper(substr($bNama, 0, 3)) }}</span>
+                                    <span x-show="terisiBulan[{{ $bNum }}]"
+                                          class="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                          title="Sudah ada nilai ulangan/praktikum bulan ini"></span>
+                                    @if($cntHarian > 0)
+                                        <span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-200/90 text-slate-600"
+                                              title="{{ $cntHarian }} kolom tugas harian di bulan {{ $bNama }}">
+                                            {{ $cntHarian }}H
+                                        </span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+
+                        <button type="button"
+                                @click="goNextBulan(true)"
+                                :disabled="nextBulanNum() === null"
+                                :title="nextBulanNum() !== null ? 'Bulan berikutnya: ' + bulanLabels[nextBulanNum()] : 'Sudah di bulan terakhir semester'"
+                                aria-label="Bulan berikutnya"
+                                data-formatif-bulan-nav="next"
+                                class="w-8 h-8 rounded-xl border text-xs font-bold transition flex items-center justify-center shrink-0"
+                                :class="nextBulanNum() !== null ? 'bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border-slate-200/90 hover:border-emerald-300 cursor-pointer' : 'bg-slate-100/80 text-slate-300 border-slate-200/70 cursor-not-allowed'">
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -1135,7 +1208,7 @@
                 <input type="hidden" name="semester" value="{{ $semester }}">
 
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden relative z-0">
-                    <div class="overflow-x-auto max-h-[70vh]">
+                    <div id="formatifBulananTableWrap" class="overflow-x-auto max-h-[70vh]">
                         <table class="w-full text-left text-xs border-collapse">
                             <thead class="sticky top-0 z-20">
                                 <tr class="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
@@ -1320,12 +1393,36 @@
                                 </button>
                             @endif
                         </div>
-                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
-                           data-flush-before-nav
-                           class="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 shrink-0">
-                            <i class="fa-solid fa-eye text-emerald-400"></i>
-                            <span>Lihat Lembar Nilai Rapor</span>
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0" data-formatif-bulan-footer>
+                            <button type="button"
+                                    x-show="prevBulanNum() !== null"
+                                    x-cloak
+                                    @click="goPrevBulan(true)"
+                                    data-formatif-bulan-footer-nav="prev"
+                                    :title="prevBulanNum() !== null ? 'Kembali ke bulan ' + bulanLabels[prevBulanNum()] : ''"
+                                    class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                                <span x-text="prevBulanNum() !== null ? bulanLabels[prevBulanNum()] : ''"></span>
+                            </button>
+
+                            <button type="button"
+                                    x-show="nextBulanNum() !== null"
+                                    x-cloak
+                                    @click="goNextBulan(true)"
+                                    data-formatif-bulan-footer-nav="next"
+                                    :title="nextBulanNum() !== null ? 'Lanjut input ke bulan ' + bulanLabels[nextBulanNum()] : ''"
+                                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <span>Lanjut: <span x-text="nextBulanNum() !== null ? bulanLabels[nextBulanNum()] : ''"></span></span>
+                                <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                            </button>
+
+                            <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
+                               data-flush-before-nav
+                               class="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-eye text-emerald-400"></i>
+                                <span>Lihat Lembar Nilai Rapor</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
             </form>

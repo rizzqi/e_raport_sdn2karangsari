@@ -93,6 +93,19 @@
         ];
     })->all();
     $panduanSingkat = 'Tugas/penilaian harian tersimpan terpisah dari Ulangan Bulanan dan otomatis digabung rata-rata ke Nilai Formatif Rapor.';
+
+    $bulanKeys = array_keys($daftarBulanSemester);
+    $currentBulanIdx = array_search($bulan, $bulanKeys, true);
+    $prevBulan = ($currentBulanIdx !== false && $currentBulanIdx > 0) ? $bulanKeys[$currentBulanIdx - 1] : null;
+    $nextBulan = ($currentBulanIdx !== false && $currentBulanIdx < count($bulanKeys) - 1) ? $bulanKeys[$currentBulanIdx + 1] : null;
+    $prevBulanNama = $prevBulan !== null ? ($daftarBulanSemester[$prevBulan] ?? null) : null;
+    $nextBulanNama = $nextBulan !== null ? ($daftarBulanSemester[$nextBulan] ?? null) : null;
+    $prevBulanUrl = $prevBulan !== null
+        ? route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun, 'bulan' => $prevBulan])
+        : null;
+    $nextBulanUrl = $nextBulan !== null
+        ? route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun, 'bulan' => $nextBulan])
+        : null;
 @endphp
 <div class="space-y-3.5" x-data="formatifHarianModalState()" @keydown.escape.window="modalTambah = false; modalEdit = false; modalKosongkan = false">
 
@@ -180,23 +193,57 @@
                     ])
                 @endif
 
-                <form id="formFilterBulanFormatifHarian"
-                      action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
-                      method="GET"
-                      class="relative inline-flex items-center shrink-0">
-                    <input type="hidden" name="tahun" value="{{ $tahun }}">
-                    <i class="fa-regular fa-calendar text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
-                    <select id="selectBulanFormatifHarian"
-                            name="bulan"
-                            aria-label="Pilih bulan penilaian"
-                            class="bg-white border border-slate-200/90 hover:border-slate-300 font-bold text-slate-800 rounded-xl pl-8 pr-7 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none cursor-pointer transition">
-                        @foreach($daftarBulanSemester as $bNum => $bNama)
-                            <option value="{{ $bNum }}" {{ $bulan == $bNum ? 'selected' : '' }}>
-                                {{ $bNama }} {{ $tahun }}
-                            </option>
-                        @endforeach
-                    </select>
-                </form>
+                <div class="inline-flex items-center gap-1 shrink-0" data-harian-bulan-toolbar>
+                    @if($prevBulanUrl)
+                        <a href="{{ $prevBulanUrl }}"
+                           data-harian-bulan-nav="prev"
+                           title="Bulan sebelumnya: {{ $prevBulanNama }} {{ $tahun }}"
+                           aria-label="Bulan sebelumnya: {{ $prevBulanNama }}"
+                           class="w-8 h-8 rounded-xl bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200/90 transition flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </a>
+                    @else
+                        <span class="w-8 h-8 rounded-xl bg-slate-100/80 text-slate-300 border border-slate-200/70 flex items-center justify-center shrink-0 cursor-not-allowed"
+                              aria-disabled="true"
+                              title="Sudah di bulan pertama semester">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </span>
+                    @endif
+
+                    <form id="formFilterBulanFormatifHarian"
+                          action="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id]) }}"
+                          method="GET"
+                          class="relative inline-flex items-center shrink-0">
+                        <input type="hidden" name="tahun" value="{{ $tahun }}">
+                        <i class="fa-regular fa-calendar text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
+                        <select id="selectBulanFormatifHarian"
+                                name="bulan"
+                                aria-label="Pilih bulan penilaian"
+                                class="bg-white border border-slate-200/90 hover:border-slate-300 font-bold text-slate-800 rounded-xl pl-8 pr-7 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none cursor-pointer transition">
+                            @foreach($daftarBulanSemester as $bNum => $bNama)
+                                <option value="{{ $bNum }}" {{ $bulan == $bNum ? 'selected' : '' }}>
+                                    {{ $bNama }} {{ $tahun }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+
+                    @if($nextBulanUrl)
+                        <a href="{{ $nextBulanUrl }}"
+                           data-harian-bulan-nav="next"
+                           title="Bulan berikutnya: {{ $nextBulanNama }} {{ $tahun }}"
+                           aria-label="Bulan berikutnya: {{ $nextBulanNama }}"
+                           class="w-8 h-8 rounded-xl bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200/90 hover:border-emerald-300 transition flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </a>
+                    @else
+                        <span class="w-8 h-8 rounded-xl bg-slate-100/80 text-slate-300 border border-slate-200/70 flex items-center justify-center shrink-0 cursor-not-allowed"
+                              aria-disabled="true"
+                              title="Sudah di bulan terakhir semester">
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </span>
+                    @endif
+                </div>
             </div>
 
             <!-- Tengah: Statistik Ringkas Satu Baris -->
@@ -228,7 +275,8 @@
                     <span>Cetak F4</span>
                 </a>
 
-                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
+                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun, 'bulan' => $bulan]) }}"
+                   data-harian-flush-nav
                    class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-200/90 transition flex items-center gap-1.5"
                    title="Lihat rekap formatif bulanan">
                     <i class="fa-solid fa-table-cells text-slate-500 text-[11px]"></i>
@@ -663,13 +711,23 @@
                     el.addEventListener('blur', () => flushHarianCell(el));
                 });
 
-                // Pastikan semua nilai tersimpan sebelum berpindah bulan
+                // Pastikan semua nilai tersimpan sebelum berpindah bulan atau pindah halaman
                 if (bulanFilterSelect && bulanFilterForm) {
                     bulanFilterSelect.addEventListener('change', async () => {
                         await flushAllPendingCells(true);
                         bulanFilterForm.submit();
                     });
                 }
+
+                document.querySelectorAll('[data-harian-bulan-nav], [data-harian-flush-nav]').forEach(link => {
+                    link.addEventListener('click', async (e) => {
+                        if (pendingCount > 0 || activeDebounceCount > 0 || failedCells.size > 0) {
+                            e.preventDefault();
+                            await flushAllPendingCells(true);
+                            window.location.href = link.href;
+                        }
+                    });
+                });
             });
         </script>
 
@@ -685,6 +743,26 @@
                     <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
                         Belum ada penilaian harian pada bulan <strong>{{ $namaBulan }} {{ $tahun }}</strong>. Gunakan tombol <strong>+ Tambah Kolom</strong> pada toolbar di atas untuk mulai menginput nilai (misal: Harian 1, Tugas 1, atau TP 1).
                     </p>
+                    @if($prevBulanUrl || $nextBulanUrl)
+                        <div class="mt-5 flex flex-wrap items-center justify-center gap-2" data-harian-bulan-empty-nav>
+                            @if($prevBulanUrl)
+                                <a href="{{ $prevBulanUrl }}"
+                                   data-harian-bulan-nav="prev"
+                                   class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition inline-flex items-center gap-1.5">
+                                    <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                                    <span>{{ $prevBulanNama }}</span>
+                                </a>
+                            @endif
+                            @if($nextBulanUrl)
+                                <a href="{{ $nextBulanUrl }}"
+                                   data-harian-bulan-nav="next"
+                                   class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm inline-flex items-center gap-1.5">
+                                    <span>Lanjut: {{ $nextBulanNama }}</span>
+                                    <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                                </a>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @else
                 <div class="overflow-x-auto">
@@ -897,8 +975,29 @@
                         @endif
                     </div>
 
-                    <div class="flex items-center gap-2 shrink-0">
-                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
+                    <div class="flex flex-wrap items-center gap-2 shrink-0" data-harian-bulan-footer>
+                        @if($prevBulanUrl)
+                            <a href="{{ $prevBulanUrl }}"
+                               data-harian-bulan-nav="prev"
+                               class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition shadow-2xs flex items-center gap-1.5"
+                               title="Pindah ke bulan sebelumnya ({{ $prevBulanNama }} {{ $tahun }})">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                                <span>{{ $prevBulanNama }}</span>
+                            </a>
+                        @endif
+
+                        @if($nextBulanUrl)
+                            <a href="{{ $nextBulanUrl }}"
+                               data-harian-bulan-nav="next"
+                               class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5"
+                               title="Lanjut input ke bulan berikutnya ({{ $nextBulanNama }} {{ $tahun }})">
+                                <span>Lanjut: {{ $nextBulanNama }}</span>
+                                <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                            </a>
+                        @endif
+
+                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun, 'bulan' => $bulan]) }}"
+                           data-harian-flush-nav
                            class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition shadow-2xs flex items-center gap-1.5">
                             <i class="fa-solid fa-table-cells text-slate-500 text-[11px]"></i>
                             <span>Lihat Rekap Bulanan</span>
