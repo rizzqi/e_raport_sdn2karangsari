@@ -645,19 +645,39 @@ class HitungNilaiService
         }
 
         // =========================================================================
-        // 1. DATASET AKADEMIK: RAPOR, UTS, UAS, FORMATIF RATA & BULANAN (JUL-DES)
+        // 1. DATASET AKADEMIK: RAPOR, UTS, UAS, FORMATIF RATA & BULANAN (SESUAI SEMESTER)
         // =========================================================================
+        $semesterLower = strtolower($kelas?->tahunAjaran?->semester ?? 'ganjil');
+        $bulanSemester = $semesterLower === 'genap'
+            ? [1, 2, 3, 4, 5, 6]
+            : [7, 8, 9, 10, 11, 12];
+
         $raporMapelRecords = count($kelasSiswaIds) > 0 ? NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)->get() : collect();
-        $formatifBulananRecords = count($kelasSiswaIds) > 0 ? NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)->get() : collect();
+        $formatifBulananRecords = count($kelasSiswaIds) > 0
+            ? NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)
+                ->whereIn('bulan', $bulanSemester)
+                ->orderBy('tahun')
+                ->get()
+            : collect();
         $nilaiRegulerRecords = count($kelasSiswaIds) > 0 ? Nilai::whereIn('kelas_siswa_id', $kelasSiswaIds)->get() : collect();
+
+        $penilaianHarianList = ($kelas && count($kelasSiswaIds) > 0)
+            ? PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+                ->whereIn('bulan', $bulanSemester)
+                ->get(['id', 'mapel_id', 'bulan', 'jenis'])
+            : collect();
+        $nilaiHarianRecords = $penilaianHarianList->isNotEmpty()
+            ? NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianHarianList->pluck('id'))
+                ->whereIn('kelas_siswa_id', $kelasSiswaIds)
+                ->whereNotNull('nilai')
+                ->get(['penilaian_formatif_harian_id', 'kelas_siswa_id', 'nilai'])
+            : collect();
 
         $matrixRapor = [];
         $matrixUts = [];
         $matrixUas = [];
         $matrixFormatif = [];
-        $matrixFormatifBulan = [
-            7 => [], 8 => [], 9 => [], 10 => [], 11 => [], 12 => [],
-        ];
+        $matrixFormatifBulan = array_fill_keys($bulanSemester, []);
 
         // Isi matriks Rapor dari rekapSiswaByRank
         foreach ($rekapSiswaByRank as $item) {
@@ -707,26 +727,76 @@ class HitungNilaiService
             }
         }
 
-        // Isi Formatif Bulanan per bulan (7 = Juli s.d. 12 = Desember)
-        $formatifSums = [];
-        $formatifCounts = [];
+        // Isi Formatif Bulanan & Harian per bulan sesuai semester aktif
+        $bulananKomponen = [];
         foreach ($formatifBulananRecords as $nfb) {
-            $ksId = $nfb->kelas_siswa_id;
-            $mId = $nfb->mapel_id;
+            $ksId = (int) $nfb->kelas_siswa_id;
+            $mId = (int) $nfb->mapel_id;
             $b = (int) $nfb->bulan;
-            $v = $nfb->nilai_formatif !== null ? (float) $nfb->nilai_formatif : null;
-            if ($v !== null && isset($matrixFormatifBulan[$b])) {
-                $matrixFormatifBulan[$b][$ksId][$mId] = $v;
-                $formatifSums[$ksId][$mId] = ($formatifSums[$ksId][$mId] ?? 0.0) + $v;
-                $formatifCounts[$ksId][$mId] = ($formatifCounts[$ksId][$mId] ?? 0) + 1;
+            if (! isset($matrixFormatifBulan[$b])) {
+                continue;
+            }
+            if ($nfb->nilai !== null) {
+                $bulananKomponen[$ksId][$mId][$b]['nilai'] = (float) $nfb->nilai;
+            }
+            if ($nfb->nilai_praktik !== null) {
+                $bulananKomponen[$ksId][$mId][$b]['praktik'] = (float) $nfb->nilai_praktik;
             }
         }
 
-        // Fallback rata formatif jika rata_formatif di rapor mapel belum dihitung
-        foreach ($formatifSums as $ksId => $mMap) {
-            foreach ($mMap as $mId => $sumVal) {
-                if (! isset($matrixFormatif[$ksId][$mId]) && ($formatifCounts[$ksId][$mId] ?? 0) > 0) {
-                    $matrixFormatif[$ksId][$mId] = round($sumVal / $formatifCounts[$ksId][$mId], 2);
+        if ($penilaianHarianList->isNotEmpty() && $nilaiHarianRecords->isNotEmpty()) {
+            $penilaianMeta = $penilaianHarianList->keyBy('id');
+            $harianBuckets = [];
+            foreach ($nilaiHarianRecords as $nh) {
+                $meta = $penilaianMeta->get($nh->penilaian_formatif_harian_id);
+                if (! $meta) {
+                    continue;
+                }
+                $ksId = (int) $nh->kelas_siswa_id;
+                $mId = (int) $meta->mapel_id;
+                $b = (int) $meta->bulan;
+                if (! isset($matrixFormatifBulan[$b])) {
+                    continue;
+                }
+                $jenisKey = $meta->jenis === 'praktik' ? 'harian_praktik' : 'harian_teori';
+                $harianBuckets[$ksId][$mId][$b][$jenisKey][] = (float) $nh->nilai;
+            }
+
+            foreach ($harianBuckets as $ksId => $perMapel) {
+                foreach ($perMapel as $mId => $perBulan) {
+                    foreach ($perBulan as $b => $jenisVals) {
+                        if (! empty($jenisVals['harian_teori'])) {
+                            $vals = $jenisVals['harian_teori'];
+                            $bulananKomponen[$ksId][$mId][$b]['harian_teori'] = round(array_sum($vals) / count($vals), 1);
+                        }
+                        if (! empty($jenisVals['harian_praktik'])) {
+                            $vals = $jenisVals['harian_praktik'];
+                            $bulananKomponen[$ksId][$mId][$b]['harian_praktik'] = round(array_sum($vals) / count($vals), 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach ($bulananKomponen as $ksId => $perMapel) {
+            foreach ($perMapel as $mId => $perBulan) {
+                $semuaKomponenMapel = [];
+                foreach ($perBulan as $b => $komp) {
+                    $nilaiBulanIni = [];
+                    foreach (['nilai', 'praktik', 'harian_teori', 'harian_praktik'] as $k) {
+                        if (isset($komp[$k]) && $komp[$k] !== null) {
+                            $nilaiBulanIni[] = (float) $komp[$k];
+                            $semuaKomponenMapel[] = (float) $komp[$k];
+                        }
+                    }
+                    if (count($nilaiBulanIni) > 0) {
+                        $matrixFormatifBulan[$b][$ksId][$mId] = round(array_sum($nilaiBulanIni) / count($nilaiBulanIni), 2);
+                    }
+                }
+
+                // Fallback rata formatif semester jika rata_formatif di rapor mapel belum tersimpan
+                if (! isset($matrixFormatif[$ksId][$mId]) && count($semuaKomponenMapel) > 0) {
+                    $matrixFormatif[$ksId][$mId] = round(array_sum($semuaKomponenMapel) / count($semuaKomponenMapel), 2);
                 }
             }
         }
@@ -737,13 +807,20 @@ class HitungNilaiService
             'uts' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixUts, $kelasSiswaList),
             'uas' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixUas, $kelasSiswaList),
             'formatif' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatif, $kelasSiswaList),
-            'formatif_7' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[7], $kelasSiswaList),
-            'formatif_8' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[8], $kelasSiswaList),
-            'formatif_9' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[9], $kelasSiswaList),
-            'formatif_10' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[10], $kelasSiswaList),
-            'formatif_11' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[11], $kelasSiswaList),
-            'formatif_12' => $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[12], $kelasSiswaList),
         ];
+        foreach ($bulanSemester as $b) {
+            $akademik['formatif_'.$b] = $this->buildAkademikSubDataset($mapels, $chartMapelKkm, $matrixFormatifBulan[$b], $kelasSiswaList);
+        }
+
+        $bulanFormatifMeta = [];
+        foreach ($bulanSemester as $b) {
+            $bulanFormatifMeta[] = [
+                'bulan' => $b,
+                'nama' => NilaiFormatifBulanan::NAMA_BULAN[$b] ?? "Bulan {$b}",
+                'has_data' => (bool) ($akademik['formatif_'.$b]['has_data'] ?? false),
+            ];
+        }
+        $rentangBulanLabel = $semesterLower === 'genap' ? 'Jan - Jun' : 'Jul - Des';
 
         // =========================================================================
         // 2. DATASET PERBANDINGAN NILAI (FORMATIF, UTS, UAS, RAPOR BERDAMPINGAN)
@@ -1068,11 +1145,19 @@ class HitungNilaiService
         }
 
         // Active default akademik dataset
-        $defaultAkademik = $akademik['rapor']['has_data'] ? $akademik['rapor'] : ($akademik['formatif']['has_data'] ? $akademik['formatif'] : ($akademik['uts']['has_data'] ? $akademik['uts'] : $akademik['rapor']));
+        $defaultAkademik = $akademik['rapor']['has_data']
+            ? $akademik['rapor']
+            : ($akademik['formatif']['has_data']
+                ? $akademik['formatif']
+                : ($akademik['uts']['has_data']
+                    ? $akademik['uts']
+                    : ($akademik['uas']['has_data'] ? $akademik['uas'] : $akademik['rapor'])));
 
         return [
             'has_data' => $defaultAkademik['has_data'] || $perbandingan['has_data'] || $chartKehadiran['has_data'] || $chartPembiasaan['has_data'],
             'akademik' => $akademik,
+            'bulan_formatif_meta' => $bulanFormatifMeta,
+            'rentang_bulan_label' => $rentangBulanLabel,
             'perbandingan' => $perbandingan,
             'mapel' => $defaultAkademik['mapel'],
             'distribusi' => $defaultAkademik['distribusi'],

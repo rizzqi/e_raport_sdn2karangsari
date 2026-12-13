@@ -506,24 +506,32 @@
                                 Semesteran / UAS
                             </button>
 
-                            <button type="button" @click="jenisNilai = 'formatif'; if(!bulanFormatif) switchJenisNilai('formatif')"
+                            <button type="button" @click="jenisNilai = 'formatif'; switchJenisNilai('formatif', bulanFormatif)"
                                     :class="jenisNilai === 'formatif' ? 'bg-blue-600 text-white font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'"
                                     class="px-2.5 py-1 rounded-lg transition text-xs font-semibold cursor-pointer">
                                 Formatif Bulanan
                             </button>
 
-                            <!-- Sub-Select Bulan Formatif (Jul-Des) -->
+                            <!-- Sub-Select Bulan Formatif (Dinamis Sesuai Semester + Indikator Data) -->
+                            @php
+                                $rentangBulanLabel = $rekapData['chart_data']['rentang_bulan_label'] ?? 'Jul - Des';
+                                $bulanMetaList = $rekapData['chart_data']['bulan_formatif_meta'] ?? [
+                                    ['bulan' => 7, 'nama' => 'Juli', 'has_data' => false],
+                                    ['bulan' => 8, 'nama' => 'Agustus', 'has_data' => false],
+                                    ['bulan' => 9, 'nama' => 'September', 'has_data' => false],
+                                    ['bulan' => 10, 'nama' => 'Oktober', 'has_data' => false],
+                                    ['bulan' => 11, 'nama' => 'November', 'has_data' => false],
+                                    ['bulan' => 12, 'nama' => 'Desember', 'has_data' => false],
+                                ];
+                            @endphp
                             <div x-show="jenisNilai === 'formatif'" class="flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-blue-200">
                                 <select id="selectBulanFormatif" x-model="bulanFormatif"
                                         @change="switchJenisNilai('formatif', $event.target.value)"
                                         class="text-xs font-bold text-slate-800 bg-transparent border-none focus:ring-0 p-0 pr-4 cursor-pointer">
-                                    <option value="">Rata-rata (Jul - Des)</option>
-                                    <option value="7">Juli</option>
-                                    <option value="8">Agustus</option>
-                                    <option value="9">September</option>
-                                    <option value="10">Oktober</option>
-                                    <option value="11">November</option>
-                                    <option value="12">Desember</option>
+                                    <option value="">Rata-rata ({{ $rentangBulanLabel }})</option>
+                                    @foreach($bulanMetaList as $bm)
+                                        <option value="{{ $bm['bulan'] }}">{{ $bm['nama'] }} {{ $bm['has_data'] ? '• Ada Data' : '(Kosong)' }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>
@@ -1741,6 +1749,12 @@
         // 6. Inisialisasi Grafik Capaian Pembiasaan Siswa - Donut & Bar per Aspek
         initPembiasaanDonutChart();
         initPembiasaanChart();
+
+        const initJenis = @json($jenisNilai ?? 'rapor');
+        const initBulan = @json((string) ($bulan ?? ''));
+        if ((initJenis && initJenis !== 'rapor') || initBulan !== '') {
+            window.switchJenisNilai(initJenis || 'rapor', initBulan);
+        }
     }
 
     let currentRentangMode = 'semua';
@@ -2664,6 +2678,12 @@
     // Bekerja secara instan tanpa reload halaman
     // -------------------------------------------------------------
     const namaBulanMap = {
+        '1': 'Januari',
+        '2': 'Februari',
+        '3': 'Maret',
+        '4': 'April',
+        '5': 'Mei',
+        '6': 'Juni',
         '7': 'Juli',
         '8': 'Agustus',
         '9': 'September',
@@ -2677,6 +2697,7 @@
 
         let key = 'rapor';
         let labelText = 'Nilai Rapor Akhir';
+        const rentangLabel = (rawChartData.rentang_bulan_label || 'JUL - DES').toUpperCase();
 
         if (type === 'formatif') {
             if (bulan && rawChartData.akademik['formatif_' + bulan]) {
@@ -2684,7 +2705,7 @@
                 labelText = 'Formatif Bulan: ' + (namaBulanMap[bulan] || ('Bulan ' + bulan));
             } else {
                 key = 'formatif';
-                labelText = 'Formatif Bulanan: Rata-rata 6 Bulan (JUL - DES)';
+                labelText = 'Formatif Bulanan: Rata-rata 6 Bulan (' + rentangLabel + ')';
             }
         } else if (type === 'uts') {
             key = 'uts';
@@ -2697,13 +2718,16 @@
             labelText = 'Nilai Rapor Akhir';
         }
 
-        const labelEl = document.getElementById('active-jenis-label');
-        if (labelEl) {
-            labelEl.innerHTML = 'Menampilkan grafik: <strong>' + labelText + '</strong>';
-        }
-
         const dataset = rawChartData.akademik[key] || rawChartData;
         currentActiveAkademik = dataset;
+
+        const labelEl = document.getElementById('active-jenis-label');
+        if (labelEl) {
+            const emptyBadge = dataset && dataset.has_data === false
+                ? ' <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Belum ada nilai</span>'
+                : '';
+            labelEl.innerHTML = 'Menampilkan grafik: <strong>' + labelText + '</strong>' + emptyBadge;
+        }
 
         // 1. Update Grafik Mapel vs KKM
         if (chartMapelInstance && dataset.mapel) {

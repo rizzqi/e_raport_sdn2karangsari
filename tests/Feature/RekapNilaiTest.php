@@ -7,8 +7,11 @@ use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\MataPelajaran;
 use App\Models\Nilai;
+use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
 use App\Models\Pembiasaan;
+use App\Models\PenilaianFormatifHarian;
 use App\Models\Siswa;
 use App\Models\User;
 use App\Services\HitungNilaiService;
@@ -440,5 +443,56 @@ class RekapNilaiTest extends TestCase
         $response->assertSee('REKAPITULASI NILAI BULANAN (FORMATIF)');
         $response->assertSee('Rata-rata Otomatis');
         $response->assertSee($kelas->nama);
+    }
+
+    public function test_chart_data_formatif_bulanan_membaca_kolom_nilai_praktik_dan_harian(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::with('tahunAjaran')->first();
+        $ks = $kelas->kelasSiswa()->first();
+        $mapel = $kelas->mataPelajaran()->first();
+
+        NilaiFormatifBulanan::where('kelas_siswa_id', $ks->id)->delete();
+        PenilaianFormatifHarian::where('kelas_id', $kelas->id)->delete();
+
+        // 1. Isi nilai & nilai_praktik pada bulan Desember (12) -> rata-rata (80 + 90) / 2 = 85
+        NilaiFormatifBulanan::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 12,
+            'nilai' => 80,
+            'nilai_praktik' => 90,
+        ]);
+
+        // 2. Isi nilai harian murni pada bulan November (11) -> 88
+        $penilaianHarian = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => 11,
+            'urutan' => 1,
+            'nama' => 'Tugas Harian 1',
+            'jenis' => 'teori',
+        ]);
+        NilaiFormatifHarian::create([
+            'penilaian_formatif_harian_id' => $penilaianHarian->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 88,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('rekap.kelas', ['kelas' => $kelas->id, 'periode' => 'sas']));
+        $response->assertStatus(200);
+        $response->assertSee('Desember • Ada Data');
+        $response->assertSee('November • Ada Data');
+
+        $rekapData = $response->viewData('rekapData');
+        $chartData = $rekapData['chart_data'];
+
+        $this->assertTrue($chartData['akademik']['formatif_12']['has_data']);
+        $this->assertEquals(85.0, $chartData['akademik']['formatif_12']['mapel']['averages'][0]);
+
+        $this->assertTrue($chartData['akademik']['formatif_11']['has_data']);
+        $this->assertEquals(88.0, $chartData['akademik']['formatif_11']['mapel']['averages'][0]);
     }
 }
