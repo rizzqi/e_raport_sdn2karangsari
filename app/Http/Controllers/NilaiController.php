@@ -52,25 +52,19 @@ class NilaiController extends Controller
             ->get()
             ->keyBy('mapel_id');
 
-        $pembiasaanList = NilaiPembiasaan::where('kelas_siswa_id', $kelasSiswa->id)
-            ->where('periode', $periode)
-            ->get()
-            ->keyBy('pembiasaan_id');
+        $pembiasaanList = HitungNilaiService::getPembiasaanKelasMap([$kelasSiswa->id])->get($kelasSiswa->id, collect());
 
         $ekskulList = Ekstrakurikuler::aktif()->orderBy('urutan')->get();
-        $nilaiEkskulMap = NilaiEkstrakurikuler::where('kelas_siswa_id', $kelasSiswa->id)
-            ->where('periode', $periode)
-            ->get()
+        $nilaiEkskulMap = HitungNilaiService::getEkstrakurikulerRawMap([$kelasSiswa->id])
             ->keyBy('ekstrakurikuler_id');
 
-        $kehadiran = Kehadiran::firstOrCreate([
-            'kelas_siswa_id' => $kelasSiswa->id,
-            'periode' => $periode,
-        ], [
-            'sakit' => 0,
-            'izin' => 0,
-            'alpa' => 0,
-        ]);
+        $kehadiran = HitungNilaiService::getKehadiranKelasMap([$kelasSiswa->id])->get($kelasSiswa->id)
+            ?? new Kehadiran([
+                'kelas_siswa_id' => $kelasSiswa->id,
+                'sakit' => 0,
+                'izin' => 0,
+                'alpa' => 0,
+            ]);
 
         $hasilPerhitungan = $this->hitungService->hitungNilaiSiswa($kelasSiswa, $periode);
 
@@ -138,29 +132,21 @@ class NilaiController extends Controller
                 ]);
             }
 
-            // 2. Simpan Pembiasaan
+            // 2. Simpan Pembiasaan (terpadu lintas STS/SAS)
             foreach ($pembiasaans as $pem) {
                 $predikat = $predikatData[$pem->id] ?? 'Baik';
-                NilaiPembiasaan::updateOrCreate([
-                    'kelas_siswa_id' => $kelasSiswa->id,
-                    'pembiasaan_id' => $pem->id,
-                    'periode' => $periode,
-                ], [
-                    'predikat' => $predikat,
-                ]);
+                HitungNilaiService::simpanPembiasaanTerpadu($kelasSiswa->id, $pem->id, $predikat);
             }
 
-            // 3. Simpan Kehadiran
-            Kehadiran::updateOrCreate([
-                'kelas_siswa_id' => $kelasSiswa->id,
-                'periode' => $periode,
-            ], [
-                'sakit' => (int) $request->input('sakit', 0),
-                'izin' => (int) $request->input('izin', 0),
-                'alpa' => (int) $request->input('alpa', 0),
-            ]);
+            // 3. Simpan Kehadiran (terpadu lintas STS/SAS)
+            HitungNilaiService::simpanKehadiranTerpadu(
+                $kelasSiswa->id,
+                (int) $request->input('sakit', 0),
+                (int) $request->input('izin', 0),
+                (int) $request->input('alpa', 0)
+            );
 
-            // 4. Simpan Ekstrakurikuler (opsional, hapus jika - Tidak Ikut -)
+            // 4. Simpan Ekstrakurikuler (terpadu lintas STS/SAS, hapus jika - Tidak Ikut -)
             if ($hasEkskulInput) {
                 foreach ($ekskulList as $eks) {
                     $row = $ekskulInput[$eks->id] ?? null;
@@ -171,21 +157,7 @@ class NilaiController extends Controller
                     $predikat = trim((string) ($row['predikat'] ?? ''));
                     $keterangan = trim((string) ($row['keterangan'] ?? ''));
 
-                    if (in_array($predikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
-                        NilaiEkstrakurikuler::updateOrCreate([
-                            'kelas_siswa_id' => $kelasSiswa->id,
-                            'ekstrakurikuler_id' => $eks->id,
-                            'periode' => $periode,
-                        ], [
-                            'predikat' => $predikat,
-                            'keterangan' => $keterangan !== '' ? $keterangan : null,
-                        ]);
-                    } else {
-                        NilaiEkstrakurikuler::where('kelas_siswa_id', $kelasSiswa->id)
-                            ->where('ekstrakurikuler_id', $eks->id)
-                            ->where('periode', $periode)
-                            ->delete();
-                    }
+                    HitungNilaiService::simpanEkstrakurikulerTerpadu($kelasSiswa->id, $eks->id, $predikat, $keterangan);
                 }
             }
         });
@@ -265,13 +237,7 @@ class NilaiController extends Controller
                 ], 422);
             }
 
-            NilaiPembiasaan::updateOrCreate([
-                'kelas_siswa_id' => $kelasSiswa->id,
-                'pembiasaan_id' => $pembiasaanId,
-                'periode' => $periode,
-            ], [
-                'predikat' => $predikat,
-            ]);
+            HitungNilaiService::simpanPembiasaanTerpadu($kelasSiswa->id, $pembiasaanId, $predikat);
         } elseif ($type === 'kehadiran') {
             $field = $validated['field'] ?? null;
             if (! in_array($field, ['sakit', 'izin', 'alpa'], true)) {
@@ -281,12 +247,7 @@ class NilaiController extends Controller
                 ], 422);
             }
 
-            $kehadiran = Kehadiran::firstOrNew([
-                'kelas_siswa_id' => $kelasSiswa->id,
-                'periode' => $periode,
-            ]);
-            $kehadiran->{$field} = max(0, (int) ($validated['value'] ?? 0));
-            $kehadiran->save();
+            HitungNilaiService::simpanKehadiranFieldTerpadu($kelasSiswa->id, $field, max(0, (int) ($validated['value'] ?? 0)));
         } else {
             $ekskulId = (int) ($validated['ekstrakurikuler_id'] ?? 0);
             abort_unless(Ekstrakurikuler::where('id', $ekskulId)->exists(), 404);
@@ -294,28 +255,14 @@ class NilaiController extends Controller
             $predikat = trim((string) ($validated['predikat'] ?? ''));
             $keterangan = trim((string) ($validated['keterangan'] ?? ''));
 
-            if ($predikat === '') {
-                NilaiEkstrakurikuler::where('kelas_siswa_id', $kelasSiswa->id)
-                    ->where('ekstrakurikuler_id', $ekskulId)
-                    ->where('periode', $periode)
-                    ->delete();
-            } else {
-                if (! in_array($predikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Predikat ekstrakurikuler tidak valid.',
-                    ], 422);
-                }
-
-                NilaiEkstrakurikuler::updateOrCreate([
-                    'kelas_siswa_id' => $kelasSiswa->id,
-                    'ekstrakurikuler_id' => $ekskulId,
-                    'periode' => $periode,
-                ], [
-                    'predikat' => $predikat,
-                    'keterangan' => $keterangan !== '' ? $keterangan : null,
-                ]);
+            if ($predikat !== '' && ! in_array($predikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Predikat ekstrakurikuler tidak valid.',
+                ], 422);
             }
+
+            HitungNilaiService::simpanEkstrakurikulerTerpadu($kelasSiswa->id, $ekskulId, $predikat, $keterangan);
         }
 
         return response()->json([
@@ -833,26 +780,19 @@ class NilaiController extends Controller
                     }
                 }
 
-                // Simpan data Kehadiran (SIA) jika kolomnya terdeteksi di baris
+                // Simpan data Kehadiran (SIA) terpadu jika kolomnya terdeteksi di baris
                 if ($colSakit !== null || $colIzin !== null || $colAlpa !== null) {
                     $sakitVal = $colSakit !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colSakit] ?? '0')))) : 0;
                     $izinVal = $colIzin !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colIzin] ?? '0')))) : 0;
                     $alpaVal = $colAlpa !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colAlpa] ?? '0')))) : 0;
 
-                    Kehadiran::updateOrCreate([
-                        'kelas_siswa_id' => $matchedKs->id,
-                        'periode' => $periode,
-                    ], [
-                        'sakit' => $sakitVal,
-                        'izin' => $izinVal,
-                        'alpa' => $alpaVal,
-                    ]);
+                    HitungNilaiService::simpanKehadiranTerpadu($matchedKs->id, $sakitVal, $izinVal, $alpaVal);
 
                     $siaUpdatedCount++;
                     $siswaTerupdate[$matchedKs->id] = true;
                 }
 
-                // Simpan Nilai Pembiasaan jika kolomnya terdeteksi di baris
+                // Simpan Nilai Pembiasaan terpadu jika kolomnya terdeteksi di baris
                 foreach ($colPembiasaanMap as $cIdx => $pId) {
                     $rawPred = trim((string) ($row[$cIdx] ?? ''));
                     if ($rawPred === '' || $rawPred === '-') {
@@ -861,13 +801,7 @@ class NilaiController extends Controller
 
                     $pred = $this->normalizePredikat($rawPred);
 
-                    NilaiPembiasaan::updateOrCreate([
-                        'kelas_siswa_id' => $matchedKs->id,
-                        'pembiasaan_id' => $pId,
-                        'periode' => $periode,
-                    ], [
-                        'predikat' => $pred,
-                    ]);
+                    HitungNilaiService::simpanPembiasaanTerpadu($matchedKs->id, $pId, $pred);
 
                     $pembiasaanTerupdate[$pId] = true;
                     $siswaTerupdate[$matchedKs->id] = true;
@@ -1109,18 +1043,15 @@ class NilaiController extends Controller
     }
 
     /**
-     * Tampilan matriks input kehadiran (SIA) dan karakter pembiasaan untuk satu rombel kelas.
+     * Tampilan matriks input kehadiran (SIA) dan karakter pembiasaan untuk satu rombel kelas (1 input terpadu).
      */
     public function inputSiaPembiasaan(Kelas $kelas, Request $request)
     {
         $this->authorizeAksesKelas($kelas);
 
-        $periode = $request->input('periode', 'sts');
-        if (! in_array($periode, ['sts', 'sas'])) {
-            $periode = 'sts';
-        }
-
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $periode = $semester === 'genap' ? 'sas' : 'sts';
 
         $kelasSiswaList = $kelas->kelasSiswa()
             ->with('siswa')
@@ -1129,16 +1060,10 @@ class NilaiController extends Controller
             ->values();
 
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
+        $ksIds = $kelasSiswaList->pluck('id');
 
-        $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaList->pluck('id'))
-            ->where('periode', $periode)
-            ->get()
-            ->keyBy('kelas_siswa_id');
-
-        $nilaiPemGroup = NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaList->pluck('id'))
-            ->where('periode', $periode)
-            ->get()
-            ->groupBy('kelas_siswa_id');
+        $kehadiranList = HitungNilaiService::getKehadiranKelasMap($ksIds);
+        $nilaiPemGroup = HitungNilaiService::getPembiasaanKelasMap($ksIds);
 
         $sekolah = $kelas->sekolah ?? Sekolah::first();
 
@@ -1154,21 +1079,20 @@ class NilaiController extends Controller
     }
 
     /**
-     * Simpan matriks input kehadiran (SIA) dan karakter pembiasaan untuk satu rombel kelas.
+     * Simpan matriks input kehadiran (SIA) dan karakter pembiasaan untuk satu rombel kelas (terpadu lintas STS/SAS).
      */
     public function simpanSiaPembiasaan(Request $request, Kelas $kelas)
     {
         $this->authorizeAksesKelas($kelas);
 
         $request->validate([
-            'periode' => 'required|in:sts,sas',
+            'periode' => 'nullable|in:sts,sas',
             'sakit' => 'nullable|array',
             'izin' => 'nullable|array',
             'alpa' => 'nullable|array',
             'predikat' => 'nullable|array',
         ]);
 
-        $periode = $request->input('periode', 'sts');
         $sakitData = $request->input('sakit', []);
         $izinData = $request->input('izin', []);
         $alpaData = $request->input('alpa', []);
@@ -1179,57 +1103,43 @@ class NilaiController extends Controller
 
         $updatedCount = 0;
 
-        foreach ($kelas->kelasSiswa as $ks) {
-            $s = max(0, (int) ($sakitData[$ks->id] ?? 0));
-            $i = max(0, (int) ($izinData[$ks->id] ?? 0));
-            $a = max(0, (int) ($alpaData[$ks->id] ?? 0));
+        DB::transaction(function () use ($kelas, $sakitData, $izinData, $alpaData, $predikatData, $pembiasaans, $validPredikats, &$updatedCount): void {
+            foreach ($kelas->kelasSiswa as $ks) {
+                $s = max(0, (int) ($sakitData[$ks->id] ?? 0));
+                $i = max(0, (int) ($izinData[$ks->id] ?? 0));
+                $a = max(0, (int) ($alpaData[$ks->id] ?? 0));
 
-            Kehadiran::updateOrCreate([
-                'kelas_siswa_id' => $ks->id,
-                'periode' => $periode,
-            ], [
-                'sakit' => $s,
-                'izin' => $i,
-                'alpa' => $a,
-            ]);
+                HitungNilaiService::simpanKehadiranTerpadu($ks->id, $s, $i, $a);
 
-            foreach ($pembiasaans as $p) {
-                $pred = $predikatData[$ks->id][$p->id] ?? 'Baik';
-                if (! in_array($pred, $validPredikats)) {
-                    $pred = $this->normalizePredikat($pred);
+                foreach ($pembiasaans as $p) {
+                    $pred = $predikatData[$ks->id][$p->id] ?? 'Baik';
+                    if (! in_array($pred, $validPredikats)) {
+                        $pred = $this->normalizePredikat($pred);
+                    }
+
+                    HitungNilaiService::simpanPembiasaanTerpadu($ks->id, $p->id, $pred);
                 }
 
-                NilaiPembiasaan::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'pembiasaan_id' => $p->id,
-                    'periode' => $periode,
-                ], [
-                    'predikat' => $pred,
-                ]);
+                $updatedCount++;
             }
+        });
 
-            $updatedCount++;
-        }
-
-        return redirect()->back()->with('success', "Berhasil menyimpan data kehadiran (SIA) dan nilai pembiasaan untuk {$updatedCount} siswa (Periode ".strtoupper($periode).').');
+        return redirect()->back()->with('success', "Berhasil menyimpan data kehadiran (SIA) dan nilai pembiasaan untuk {$updatedCount} siswa.");
     }
 
     /**
-     * Tarik akumulasi data absensi bulanan ke nilai kehadiran (SIA) rapor semester ini.
+     * Tarik akumulasi data absensi bulanan semester aktif ke nilai kehadiran (SIA) rapor secara terpadu.
      */
     public function tarikDariAbsensiBulanan(Request $request, Kelas $kelas)
     {
         $this->authorizeAksesKelas($kelas);
 
-        $periode = $request->input('periode', 'sts');
         $tahun = (int) ($request->input('tahun', now()->year));
         $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
 
-        if ($semester === 'genap') {
-            $bulanList = ($periode === 'sts') ? [1, 2, 3] : [1, 2, 3, 4, 5, 6];
-        } else {
-            $bulanList = ($periode === 'sts') ? [7, 8, 9] : [7, 8, 9, 10, 11, 12];
-        }
+        $bulanList = $semester === 'genap'
+            ? [1, 2, 3, 4, 5, 6]
+            : [7, 8, 9, 10, 11, 12];
 
         $syncCount = 0;
         foreach ($kelas->kelasSiswa as $ks) {
@@ -1239,23 +1149,21 @@ class NilaiController extends Controller
                 ->get();
 
             if ($records->isNotEmpty()) {
-                Kehadiran::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'periode' => $periode,
-                ], [
-                    'sakit' => $records->sum('sakit'),
-                    'izin' => $records->sum('izin'),
-                    'alpa' => $records->sum('alpa'),
-                ]);
+                HitungNilaiService::simpanKehadiranTerpadu(
+                    $ks->id,
+                    (int) $records->sum('sakit'),
+                    (int) $records->sum('izin'),
+                    (int) $records->sum('alpa')
+                );
                 $syncCount++;
             }
         }
 
         if ($syncCount === 0) {
-            return redirect()->back()->with('warning', "Belum ada catatan absensi bulanan pada tahun {$tahun} untuk periode ".strtoupper($periode).'.');
+            return redirect()->back()->with('warning', "Belum ada catatan absensi bulanan pada tahun {$tahun} untuk semester ini.");
         }
 
-        return redirect()->back()->with('success', "Berhasil menarik data akumulasi kehadiran bulanan untuk {$syncCount} siswa (Periode ".strtoupper($periode).').');
+        return redirect()->back()->with('success', "Berhasil menarik data akumulasi kehadiran bulanan untuk {$syncCount} siswa.");
     }
 
     /**
@@ -1264,11 +1172,6 @@ class NilaiController extends Controller
     public function downloadTemplateSiaPembiasaan(Kelas $kelas, Request $request)
     {
         $this->authorizeAksesKelas($kelas);
-
-        $periode = strtolower($request->query('periode', 'sts'));
-        if (! in_array($periode, ['sts', 'sas'])) {
-            $periode = 'sts';
-        }
 
         $format = strtolower($request->query('format', 'xlsx'));
 
@@ -1279,16 +1182,10 @@ class NilaiController extends Controller
             ->values();
 
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
+        $ksIds = $kelasSiswaList->pluck('id');
 
-        $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaList->pluck('id'))
-            ->where('periode', $periode)
-            ->get()
-            ->keyBy('kelas_siswa_id');
-
-        $nilaiPemGroup = NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaList->pluck('id'))
-            ->where('periode', $periode)
-            ->get()
-            ->groupBy('kelas_siswa_id');
+        $kehadiranList = HitungNilaiService::getKehadiranKelasMap($ksIds);
+        $nilaiPemGroup = HitungNilaiService::getPembiasaanKelasMap($ksIds);
 
         $headers = ['No', 'NIS', 'Nama Siswa', 'Sakit', 'Izin', 'Alpa'];
         foreach ($pembiasaans as $p) {
@@ -1311,7 +1208,7 @@ class NilaiController extends Controller
                 $alpa,
             ];
 
-            $studentPem = $nilaiPemGroup->get($ks->id, collect())->keyBy('pembiasaan_id');
+            $studentPem = $nilaiPemGroup->get($ks->id, collect());
             foreach ($pembiasaans as $p) {
                 $np = $studentPem->get($p->id);
                 $row[] = $np ? $np->predikat : 'Baik';
@@ -1323,7 +1220,7 @@ class NilaiController extends Controller
         $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));
 
         if ($format === 'csv') {
-            $filename = "template_sia_pembiasaan_{$namaFileLabel}_".strtoupper($periode).'.csv';
+            $filename = "template_sia_pembiasaan_{$namaFileLabel}.csv";
             $responseHeaders = [
                 'Content-Type' => 'text/csv; charset=UTF-8',
                 'Content-Disposition' => "attachment; filename=\"{$filename}\"",
@@ -1342,7 +1239,7 @@ class NilaiController extends Controller
             return response()->stream($callback, 200, $responseHeaders);
         }
 
-        $filename = "template_sia_pembiasaan_{$namaFileLabel}_".strtoupper($periode).'.xlsx';
+        $filename = "template_sia_pembiasaan_{$namaFileLabel}.xlsx";
 
         return ExcelWriter::downloadResponse($headers, $dataRows, $filename, 'SIA dan Pembiasaan');
     }
@@ -1355,7 +1252,7 @@ class NilaiController extends Controller
         $this->authorizeAksesKelas($kelas);
 
         $request->validate([
-            'periode' => 'required|in:sts,sas',
+            'periode' => 'nullable|in:sts,sas',
             'file_excel' => 'nullable|file|mimes:xlsx,csv,txt,pdf|max:10240',
             'data_teks' => 'nullable|string',
         ]);
@@ -1389,7 +1286,7 @@ class NilaiController extends Controller
         }
         $detailStr = ! empty($details) ? ' ('.implode(', ', $details).')' : '';
 
-        return redirect()->back()->with('success', "Berhasil mengimpor SIA & Pembiasaan untuk {$hasil['sukses']} siswa{$detailStr} (Periode ".strtoupper($periode).').');
+        return redirect()->back()->with('success', "Berhasil mengimpor SIA & Pembiasaan untuk {$hasil['sukses']} siswa{$detailStr}.");
     }
 
     /**
@@ -1589,26 +1486,19 @@ class NilaiController extends Controller
                 continue;
             }
 
-            // Simpan Kehadiran (SIA)
+            // Simpan Kehadiran (SIA) secara terpadu
             if ($colSakit !== null || $colIzin !== null || $colAlpa !== null) {
                 $sakitVal = $colSakit !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colSakit] ?? '0')))) : 0;
                 $izinVal = $colIzin !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colIzin] ?? '0')))) : 0;
                 $alpaVal = $colAlpa !== null ? max(0, (int) ExcelReader::cleanNumberString(trim((string) ($row[$colAlpa] ?? '0')))) : 0;
 
-                Kehadiran::updateOrCreate([
-                    'kelas_siswa_id' => $matchedKs->id,
-                    'periode' => $periode,
-                ], [
-                    'sakit' => $sakitVal,
-                    'izin' => $izinVal,
-                    'alpa' => $alpaVal,
-                ]);
+                HitungNilaiService::simpanKehadiranTerpadu($matchedKs->id, $sakitVal, $izinVal, $alpaVal);
 
                 $siaUpdatedCount++;
                 $siswaTerupdate[$matchedKs->id] = true;
             }
 
-            // Simpan Nilai Pembiasaan
+            // Simpan Nilai Pembiasaan secara terpadu
             foreach ($colPembiasaanMap as $cIdx => $pId) {
                 $rawPred = trim((string) ($row[$cIdx] ?? ''));
                 if ($rawPred === '' || $rawPred === '-') {
@@ -1617,13 +1507,7 @@ class NilaiController extends Controller
 
                 $pred = $this->normalizePredikat($rawPred);
 
-                NilaiPembiasaan::updateOrCreate([
-                    'kelas_siswa_id' => $matchedKs->id,
-                    'pembiasaan_id' => $pId,
-                    'periode' => $periode,
-                ], [
-                    'predikat' => $pred,
-                ]);
+                HitungNilaiService::simpanPembiasaanTerpadu($matchedKs->id, $pId, $pred);
 
                 $pembiasaanTerupdate[$pId] = true;
                 $siswaTerupdate[$matchedKs->id] = true;
@@ -1733,22 +1617,14 @@ class NilaiController extends Controller
                 }
             }
 
-            // Opsi: Kosongkan Kehadiran jika dicentang
+            // Opsi: Kosongkan Kehadiran secara terpadu jika dicentang
             if ($request->boolean('kosongkan_kehadiran')) {
-                $queryKehadiran = Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaIds);
-                if (in_array($periode, ['sts', 'sas'], true)) {
-                    $queryKehadiran->where('periode', $periode);
-                }
-                $deletedKehadiranCount = $queryKehadiran->delete();
+                $deletedKehadiranCount = Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaIds)->delete();
             }
 
-            // Opsi: Kosongkan Pembiasaan jika dicentang
+            // Opsi: Kosongkan Pembiasaan secara terpadu jika dicentang
             if ($request->boolean('kosongkan_pembiasaan')) {
-                $queryPembiasaan = NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaIds);
-                if (in_array($periode, ['sts', 'sas'], true)) {
-                    $queryPembiasaan->where('periode', $periode);
-                }
-                $deletedPembiasaanCount = $queryPembiasaan->delete();
+                $deletedPembiasaanCount = NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaIds)->delete();
             }
         });
 

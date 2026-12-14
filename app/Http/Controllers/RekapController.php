@@ -70,20 +70,9 @@ class RekapController extends Controller
         $kelasSiswaList = $kelas->kelasSiswa()->with('siswa')->get();
         $rekapData = $this->hitungService->hitungRekapKelas($kelasSiswaList, $periode, $sortBy);
 
-        // Ambil kehadiran untuk seluruh siswa di kelas
+        // Ambil kehadiran terpadu untuk seluruh siswa di kelas (lintas STS/SAS)
         $ksIds = $kelasSiswaList->pluck('id');
-        $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', in_array($periode, ['sas', 'semester']) ? 'sas' : 'sts')
-            ->get()
-            ->keyBy('kelas_siswa_id');
-
-        // Jika periode sas belum diisi absensinya, otomatis ambil dari sts
-        if ($kehadiranList->isEmpty() && in_array($periode, ['sas', 'semester'])) {
-            $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', 'sts')
-                ->get()
-                ->keyBy('kelas_siswa_id');
-        }
+        $kehadiranList = HitungNilaiService::getKehadiranKelasMap($ksIds);
 
         $sekolah = $kelas->sekolah ?? Sekolah::first() ?? new Sekolah;
         $printConfig = $sekolah->resolvePrintConfig(

@@ -401,15 +401,15 @@ class NilaiMapelController extends Controller
             $rataRataNilaiRapor = $countMapelValid > 0 ? round($totalNilaiRapor / $countMapelValid, 1) : null;
             $predikatRataRata = NilaiRaporMapel::hitungPredikat($rataRataNilaiRapor);
 
-            // Kehadiran Siswa
-            $kehadiranActiveSiswa = Kehadiran::firstOrCreate([
-                'kelas_siswa_id' => $activeKelasSiswa->id,
-                'periode' => $semester === 'genap' ? 'sas' : 'sts',
-            ], [
-                'sakit' => 0,
-                'izin' => 0,
-                'alpa' => 0,
-            ]);
+            // Kehadiran Siswa (terpadu lintas STS/SAS)
+            $kehadiranActiveSiswa = HitungNilaiService::getKehadiranKelasMap([$activeKelasSiswa->id])
+                ->get($activeKelasSiswa->id)
+                ?? new Kehadiran([
+                    'kelas_siswa_id' => $activeKelasSiswa->id,
+                    'sakit' => 0,
+                    'izin' => 0,
+                    'alpa' => 0,
+                ]);
 
             // Rekap Leger Sekelas (Semua Siswa x Semua Mapel)
             $allRaporKelas = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
@@ -487,34 +487,20 @@ class NilaiMapelController extends Controller
             return $k->tingkat ?? 999;
         })->values();
 
-        // Data Tab Pembiasaan & Kehadiran (SIA)
+        // Data Tab Pembiasaan & Kehadiran (SIA) — Terpadu 1 Input (tanpa pemisahan STS/SAS)
         $periodeSia = $semester === 'genap' ? 'sas' : 'sts';
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
-        $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', $periodeSia)
-            ->get()
-            ->keyBy('kelas_siswa_id');
-        $nilaiPemGroup = NilaiPembiasaan::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', $periodeSia)
-            ->get()
-            ->groupBy('kelas_siswa_id');
+        $kehadiranList = HitungNilaiService::getKehadiranKelasMap($ksIds);
+        $nilaiPemGroup = HitungNilaiService::getPembiasaanKelasMap($ksIds);
         $countPembiasaan = NilaiPembiasaan::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', $periodeSia)
             ->distinct('kelas_siswa_id')
             ->count('kelas_siswa_id');
 
-        // Data Tab Ekstrakurikuler
-        $requestedPeriodeEkskul = strtolower((string) $request->input('periode', ''));
-        $periodeEkskul = in_array($requestedPeriodeEkskul, ['sts', 'sas'], true)
-            ? $requestedPeriodeEkskul
-            : $periodeSia;
+        // Data Tab Ekstrakurikuler — Terpadu 1 Input (tanpa pemisahan STS/SAS)
+        $periodeEkskul = $periodeSia;
         $ekskulList = Ekstrakurikuler::aktif()->orderBy('urutan')->get();
-        $nilaiEkskulMap = NilaiEkstrakurikuler::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', $periodeEkskul)
-            ->get()
-            ->keyBy(fn (NilaiEkstrakurikuler $item): string => $item->kelas_siswa_id.'_'.$item->ekstrakurikuler_id);
+        $nilaiEkskulMap = HitungNilaiService::getEkstrakurikulerRawMap($ksIds);
         $countEkskulSiswa = NilaiEkstrakurikuler::whereIn('kelas_siswa_id', $ksIds)
-            ->where('periode', $periodeEkskul)
             ->distinct('kelas_siswa_id')
             ->count('kelas_siswa_id');
 
@@ -924,7 +910,7 @@ class NilaiMapelController extends Controller
 
         if ($request->has('items') && is_array($request->input('items'))) {
             $validated = $request->validate([
-                'periode' => ['required', 'in:sts,sas'],
+                'periode' => ['nullable', 'in:sts,sas'],
                 'items' => ['required', 'array', 'min:1', 'max:500'],
                 'items.*.kelas_siswa_id' => ['required', 'integer'],
                 'items.*.field' => ['required', 'in:sakit,izin,alpa,pembiasaan'],
@@ -932,7 +918,6 @@ class NilaiMapelController extends Controller
                 'items.*.value' => ['required'],
             ]);
 
-            $periode = $validated['periode'];
             $validKsIds = $kelas->kelasSiswa()->pluck('id')->all();
             $validPembiasaanIds = Pembiasaan::pluck('id')->all();
             $validPredikats = ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Bimbingan'];
@@ -955,7 +940,7 @@ class NilaiMapelController extends Controller
                 }
             }
 
-            DB::transaction(function () use ($validated, $periode): void {
+            DB::transaction(function () use ($validated): void {
                 $kehadiranUpdates = [];
 
                 foreach ($validated['items'] as $item) {
@@ -963,27 +948,25 @@ class NilaiMapelController extends Controller
                     $field = $item['field'];
 
                     if ($field === 'pembiasaan') {
-                        NilaiPembiasaan::updateOrCreate([
-                            'kelas_siswa_id' => $ksId,
-                            'pembiasaan_id' => (int) $item['pembiasaan_id'],
-                            'periode' => $periode,
-                        ], [
-                            'predikat' => (string) $item['value'],
-                        ]);
+                        HitungNilaiService::simpanPembiasaanTerpadu(
+                            $ksId,
+                            (int) $item['pembiasaan_id'],
+                            (string) $item['value']
+                        );
                     } else {
                         $kehadiranUpdates[$ksId][$field] = max(0, (int) $item['value']);
                     }
                 }
 
-                foreach ($kehadiranUpdates as $ksId => $fields) {
-                    $kehadiran = Kehadiran::firstOrNew([
-                        'kelas_siswa_id' => $ksId,
-                        'periode' => $periode,
-                    ]);
-                    foreach ($fields as $col => $jumlah) {
-                        $kehadiran->{$col} = $jumlah;
+                if (! empty($kehadiranUpdates)) {
+                    $existingMap = HitungNilaiService::getKehadiranKelasMap(array_keys($kehadiranUpdates));
+                    foreach ($kehadiranUpdates as $ksId => $fields) {
+                        $existing = $existingMap->get($ksId);
+                        $sakit = $fields['sakit'] ?? ($existing ? (int) $existing->sakit : 0);
+                        $izin = $fields['izin'] ?? ($existing ? (int) $existing->izin : 0);
+                        $alpa = $fields['alpa'] ?? ($existing ? (int) $existing->alpa : 0);
+                        HitungNilaiService::simpanKehadiranTerpadu($ksId, $sakit, $izin, $alpa);
                     }
-                    $kehadiran->save();
                 }
             });
 
@@ -997,7 +980,7 @@ class NilaiMapelController extends Controller
 
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],
-            'periode' => ['required', 'in:sts,sas'],
+            'periode' => ['nullable', 'in:sts,sas'],
             'field' => ['required', 'in:sakit,izin,alpa,pembiasaan'],
             'pembiasaan_id' => ['nullable', 'integer'],
             'value' => ['required'],
@@ -1006,7 +989,6 @@ class NilaiMapelController extends Controller
         $ksId = (int) $validated['kelas_siswa_id'];
         abort_unless($kelas->kelasSiswa()->where('id', $ksId)->exists(), 404);
 
-        $periode = $validated['periode'];
         $field = $validated['field'];
 
         if ($field === 'pembiasaan') {
@@ -1021,21 +1003,9 @@ class NilaiMapelController extends Controller
                 ], 422);
             }
 
-            NilaiPembiasaan::updateOrCreate([
-                'kelas_siswa_id' => $ksId,
-                'pembiasaan_id' => $pembiasaanId,
-                'periode' => $periode,
-            ], [
-                'predikat' => $predikat,
-            ]);
+            HitungNilaiService::simpanPembiasaanTerpadu($ksId, $pembiasaanId, $predikat);
         } else {
-            $jumlah = max(0, (int) $validated['value']);
-            $kehadiran = Kehadiran::firstOrNew([
-                'kelas_siswa_id' => $ksId,
-                'periode' => $periode,
-            ]);
-            $kehadiran->{$field} = $jumlah;
-            $kehadiran->save();
+            HitungNilaiService::simpanKehadiranFieldTerpadu($ksId, $field, max(0, (int) $validated['value']));
         }
 
         return response()->json([
@@ -1067,14 +1037,14 @@ class NilaiMapelController extends Controller
     }
 
     /**
-     * Simpan Nilai Ekstrakurikuler sekelas untuk satu periode (STS / SAS).
+     * Simpan Nilai Ekstrakurikuler sekelas secara terpadu (1 input berlaku untuk seluruh raport semester ini).
      */
     public function simpanEkstrakurikuler(Request $request, Kelas $kelas): RedirectResponse
     {
         $this->authorizeAkses($kelas, false);
 
         $validated = $request->validate([
-            'periode' => ['required', 'in:sts,sas'],
+            'periode' => ['nullable', 'in:sts,sas'],
             'tahun' => ['nullable', 'integer'],
             'ekskul' => ['nullable', 'array'],
             'ekskul.*.*' => ['nullable', 'array'],
@@ -1082,13 +1052,12 @@ class NilaiMapelController extends Controller
             'ekskul.*.*.keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $periode = (string) $validated['periode'];
         $tahun = (int) ($validated['tahun'] ?? now()->year);
         $validKsIds = KelasSiswa::where('kelas_id', $kelas->id)->pluck('id')->all();
         $validEkskulIds = Ekstrakurikuler::pluck('id')->all();
         $ekskulInput = $request->input('ekskul', []);
 
-        DB::transaction(function () use ($ekskulInput, $validKsIds, $validEkskulIds, $periode): void {
+        DB::transaction(function () use ($ekskulInput, $validKsIds, $validEkskulIds): void {
             foreach ($ekskulInput as $ksId => $items) {
                 $ksId = (int) $ksId;
                 if (! in_array($ksId, $validKsIds, true) || ! is_array($items)) {
@@ -1104,21 +1073,7 @@ class NilaiMapelController extends Controller
                     $predikat = trim((string) ($row['predikat'] ?? ''));
                     $keterangan = trim((string) ($row['keterangan'] ?? ''));
 
-                    if (in_array($predikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
-                        NilaiEkstrakurikuler::updateOrCreate([
-                            'kelas_siswa_id' => $ksId,
-                            'ekstrakurikuler_id' => $ekskulId,
-                            'periode' => $periode,
-                        ], [
-                            'predikat' => $predikat,
-                            'keterangan' => $keterangan !== '' ? $keterangan : null,
-                        ]);
-                    } else {
-                        NilaiEkstrakurikuler::where('kelas_siswa_id', $ksId)
-                            ->where('ekstrakurikuler_id', $ekskulId)
-                            ->where('periode', $periode)
-                            ->delete();
-                    }
+                    HitungNilaiService::simpanEkstrakurikulerTerpadu($ksId, $ekskulId, $predikat, $keterangan);
                 }
             }
         });
@@ -1126,14 +1081,13 @@ class NilaiMapelController extends Controller
         return redirect()
             ->route('kelas.ekstrakurikuler.index', [
                 'kelas' => $kelas->id,
-                'periode' => $periode,
                 'tahun' => $tahun,
             ])
-            ->with('success', 'Data nilai ekstrakurikuler ('.strtoupper($periode).') berhasil disimpan.');
+            ->with('success', 'Data nilai ekstrakurikuler berhasil disimpan.');
     }
 
     /**
-     * Autosave real-time satu sel predikat & keterangan ekstrakurikuler siswa.
+     * Autosave real-time satu sel predikat & keterangan ekstrakurikuler siswa (terpadu lintas STS/SAS).
      */
     public function autosaveEkstrakurikuler(
         Request $request,
@@ -1145,14 +1099,13 @@ class NilaiMapelController extends Controller
         $validated = $request->validate([
             'kelas_siswa_id' => ['required', 'integer'],
             'ekstrakurikuler_id' => ['required', 'integer', 'exists:ekstrakurikuler,id'],
-            'periode' => ['required', 'in:sts,sas'],
+            'periode' => ['nullable', 'in:sts,sas'],
             'predikat' => ['nullable', 'string', 'in:Sangat Baik,Baik,Cukup,Perlu Bimbingan'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
         $ksId = (int) $validated['kelas_siswa_id'];
         $ekskulId = (int) $validated['ekstrakurikuler_id'];
-        $periode = (string) $validated['periode'];
 
         $belongsToKelas = KelasSiswa::where('id', $ksId)
             ->where('kelas_id', $kelas->id)
@@ -1168,12 +1121,9 @@ class NilaiMapelController extends Controller
         $predikat = trim((string) ($validated['predikat'] ?? ''));
         $keterangan = trim((string) ($validated['keterangan'] ?? ''));
 
-        if ($predikat === '') {
-            NilaiEkstrakurikuler::where('kelas_siswa_id', $ksId)
-                ->where('ekstrakurikuler_id', $ekskulId)
-                ->where('periode', $periode)
-                ->delete();
+        $isSaved = HitungNilaiService::simpanEkstrakurikulerTerpadu($ksId, $ekskulId, $predikat, $keterangan);
 
+        if (! $isSaved) {
             return response()->json([
                 'success' => true,
                 'status' => 'deleted',
@@ -1184,15 +1134,6 @@ class NilaiMapelController extends Controller
         }
 
         $ekskul = Ekstrakurikuler::findOrFail($ekskulId);
-
-        NilaiEkstrakurikuler::updateOrCreate([
-            'kelas_siswa_id' => $ksId,
-            'ekstrakurikuler_id' => $ekskulId,
-            'periode' => $periode,
-        ], [
-            'predikat' => $predikat,
-            'keterangan' => $keterangan !== '' ? $keterangan : null,
-        ]);
 
         return response()->json([
             'success' => true,
@@ -1322,6 +1263,453 @@ class NilaiMapelController extends Controller
             'tab' => 'formatif',
             'tahun' => $tahun,
         ])->with('success', 'Nilai Formatif Bulanan untuk '.$mapel->nama.' berhasil disimpan dan rata-rata otomatis diperbarui.');
+    }
+
+    /**
+     * AJAX Bulk Action: Isi Nilai Seragam 1 Kelas untuk bulan aktif pada Formatif Bulanan.
+     */
+    public function isiSeragamFormatif(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
+    {
+        $this->authorizeAkses($kelas, false);
+
+        if ($request->has('nilai')) {
+            $raw = $request->input('nilai');
+            $trimmed = $raw !== null ? trim((string) $raw) : '';
+            $request->merge([
+                'nilai' => $trimmed === '' ? null : str_replace(',', '.', $trimmed),
+            ]);
+        }
+
+        $validated = $request->validate([
+            'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'semester' => ['required', 'in:ganjil,genap'],
+            'bulan' => ['required', 'integer', 'min:1', 'max:12'],
+            'komponen' => ['required', 'in:teori,praktik,keduanya'],
+            'nilai' => ['required', 'numeric', 'min:0', 'max:100'],
+            'mode' => ['required', 'in:kosong_saja,timpa'],
+        ], [
+            'nilai.required' => 'Masukkan nilai seragam (0–100) terlebih dahulu.',
+            'nilai.numeric' => 'Nilai harus berupa angka.',
+            'nilai.min' => 'Nilai minimal adalah 0.',
+            'nilai.max' => 'Nilai maksimal adalah 100.',
+        ]);
+
+        $tahun = (int) $validated['tahun'];
+        $semester = strtolower($validated['semester']);
+        $bulan = (int) $validated['bulan'];
+        $komponen = $validated['komponen'];
+        $nilai = round((float) $validated['nilai'], 1);
+        $mode = $validated['mode'];
+
+        $bulanSemester = $this->getBulanSemester($semester);
+        if (! array_key_exists($bulan, $bulanSemester)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bulan yang dipilih tidak sesuai dengan semester aktif.',
+            ], 422);
+        }
+
+        $allKsIds = $kelas->kelasSiswa()->pluck('id');
+        if ($allKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Belum ada siswa terdaftar di kelas ini.',
+            ], 422);
+        }
+
+        $lockedKsIds = NilaiRaporMapel::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
+            ->where('is_locked', true)
+            ->pluck('kelas_siswa_id')
+            ->all();
+
+        $unlockedKsIds = $allKsIds->reject(fn ($id): bool => in_array($id, $lockedKsIds, true))->values();
+        if ($unlockedKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Seluruh nilai rapor pada mata pelajaran ini sedang terkunci.',
+            ], 403);
+        }
+
+        $existingBulan = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $unlockedKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('bulan', $bulan)
+            ->get()
+            ->keyBy('kelas_siswa_id');
+
+        $updatedCells = 0;
+        $changedKsIds = [];
+
+        DB::transaction(function () use (
+            $unlockedKsIds,
+            $existingBulan,
+            $mapel,
+            $tahun,
+            $semester,
+            $bulan,
+            $komponen,
+            $nilai,
+            $mode,
+            &$updatedCells,
+            &$changedKsIds
+        ): void {
+            foreach ($unlockedKsIds as $ksId) {
+                $rec = $existingBulan->get($ksId) ?? new NilaiFormatifBulanan([
+                    'kelas_siswa_id' => $ksId,
+                    'mapel_id' => $mapel->id,
+                    'tahun' => $tahun,
+                    'bulan' => $bulan,
+                ]);
+
+                $dirty = false;
+
+                if (in_array($komponen, ['teori', 'keduanya'], true)) {
+                    if ($mode === 'timpa' || $rec->nilai === null) {
+                        $rec->nilai = $nilai;
+                        $dirty = true;
+                        $updatedCells++;
+                    }
+                }
+
+                if (in_array($komponen, ['praktik', 'keduanya'], true)) {
+                    if ($mode === 'timpa' || $rec->nilai_praktik === null) {
+                        $rec->nilai_praktik = $nilai;
+                        $dirty = true;
+                        $updatedCells++;
+                    }
+                }
+
+                if ($dirty) {
+                    $rec->save();
+                    $changedKsIds[] = (int) $ksId;
+                }
+            }
+
+            foreach ($changedKsIds as $ksId) {
+                HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
+            }
+        });
+
+        $summary = $this->buildFormatifBulananResponsePayload($kelas, $mapel, $allKsIds->all(), $tahun, $semester, array_keys($bulanSemester));
+
+        $namaBulan = $bulanSemester[$bulan];
+        $message = $updatedCells > 0
+            ? "Berhasil mengisi nilai {$nilai} untuk {$updatedCells} isian pada bulan {$namaBulan}."
+            : "Semua siswa pada bulan {$namaBulan} sudah memiliki nilai (tidak ada sel kosong yang diubah).";
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'updated_cells' => $updatedCells,
+            'changed_students' => count($changedKsIds),
+            'saved_at' => now()->format('H:i:s'),
+            ...$summary,
+        ]);
+    }
+
+    /**
+     * AJAX Bulk Action: Salin Nilai Formatif Bulanan dari bulan sumber ke bulan-bulan tujuan dalam semester aktif.
+     */
+    public function salinBulanFormatif(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
+    {
+        $this->authorizeAkses($kelas, false);
+
+        $validated = $request->validate([
+            'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'semester' => ['required', 'in:ganjil,genap'],
+            'bulan_sumber' => ['required', 'integer', 'min:1', 'max:12'],
+            'target_bulan' => ['required', 'array', 'min:1'],
+            'target_bulan.*' => ['required', 'integer', 'min:1', 'max:12'],
+            'salin_ulangan' => ['nullable', 'boolean'],
+            'salin_praktik' => ['nullable', 'boolean'],
+            'mode' => ['required', 'in:kosong_saja,timpa'],
+        ]);
+
+        $tahun = (int) $validated['tahun'];
+        $semester = strtolower($validated['semester']);
+        $bulanSumber = (int) $validated['bulan_sumber'];
+        $salinUlangan = (bool) ($validated['salin_ulangan'] ?? false);
+        $salinPraktik = (bool) ($validated['salin_praktik'] ?? false);
+        $mode = $validated['mode'];
+
+        if (! $salinUlangan && ! $salinPraktik) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pilih minimal satu komponen penilaian (Ulangan Bulanan atau Praktikum) untuk disalin.',
+            ], 422);
+        }
+
+        $bulanSemester = $this->getBulanSemester($semester);
+        if (! array_key_exists($bulanSumber, $bulanSemester)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bulan sumber tidak sesuai dengan semester aktif.',
+            ], 422);
+        }
+
+        $targetBulan = collect($validated['target_bulan'])
+            ->map(fn ($b): int => (int) $b)
+            ->filter(fn (int $b): bool => $b !== $bulanSumber && array_key_exists($b, $bulanSemester))
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($targetBulan)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pilih minimal satu bulan tujuan selain bulan sumber.',
+            ], 422);
+        }
+
+        $allKsIds = $kelas->kelasSiswa()->pluck('id');
+        if ($allKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Belum ada siswa terdaftar di kelas ini.',
+            ], 422);
+        }
+
+        $lockedKsIds = NilaiRaporMapel::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
+            ->where('is_locked', true)
+            ->pluck('kelas_siswa_id')
+            ->all();
+
+        $unlockedKsIds = $allKsIds->reject(fn ($id): bool => in_array($id, $lockedKsIds, true))->values();
+        if ($unlockedKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Seluruh nilai rapor pada mata pelajaran ini sedang terkunci.',
+            ], 403);
+        }
+
+        $sourceRecords = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $unlockedKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('bulan', $bulanSumber)
+            ->get()
+            ->keyBy('kelas_siswa_id');
+
+        $hasAnySourceValue = $sourceRecords->contains(function (NilaiFormatifBulanan $rec) use ($salinUlangan, $salinPraktik): bool {
+            return ($salinUlangan && $rec->nilai !== null) || ($salinPraktik && $rec->nilai_praktik !== null);
+        });
+
+        if (! $hasAnySourceValue) {
+            return response()->json([
+                'success' => false,
+                'message' => "Belum ada nilai pada bulan {$bulanSemester[$bulanSumber]} untuk disalin.",
+            ], 422);
+        }
+
+        $existingTargets = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $unlockedKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $targetBulan)
+            ->get()
+            ->keyBy(fn (NilaiFormatifBulanan $r): string => $r->kelas_siswa_id.'_'.$r->bulan);
+
+        $updatedCells = 0;
+        $changedKsSet = [];
+        $affectedMonthsSet = [];
+
+        DB::transaction(function () use (
+            $unlockedKsIds,
+            $sourceRecords,
+            $existingTargets,
+            $targetBulan,
+            $mapel,
+            $tahun,
+            $semester,
+            $salinUlangan,
+            $salinPraktik,
+            $mode,
+            &$updatedCells,
+            &$changedKsSet,
+            &$affectedMonthsSet
+        ): void {
+            foreach ($unlockedKsIds as $ksId) {
+                $src = $sourceRecords->get($ksId);
+                if (! $src) {
+                    continue;
+                }
+
+                $srcUlangan = $salinUlangan && $src->nilai !== null ? (float) $src->nilai : null;
+                $srcPraktik = $salinPraktik && $src->nilai_praktik !== null ? (float) $src->nilai_praktik : null;
+
+                if ($srcUlangan === null && $srcPraktik === null) {
+                    continue;
+                }
+
+                foreach ($targetBulan as $tBulan) {
+                    $key = $ksId.'_'.$tBulan;
+                    $target = $existingTargets->get($key) ?? new NilaiFormatifBulanan([
+                        'kelas_siswa_id' => $ksId,
+                        'mapel_id' => $mapel->id,
+                        'tahun' => $tahun,
+                        'bulan' => $tBulan,
+                    ]);
+
+                    $dirty = false;
+
+                    if ($srcUlangan !== null && ($mode === 'timpa' || $target->nilai === null)) {
+                        $target->nilai = $srcUlangan;
+                        $dirty = true;
+                        $updatedCells++;
+                    }
+
+                    if ($srcPraktik !== null && ($mode === 'timpa' || $target->nilai_praktik === null)) {
+                        $target->nilai_praktik = $srcPraktik;
+                        $dirty = true;
+                        $updatedCells++;
+                    }
+
+                    if ($dirty) {
+                        $target->save();
+                        $changedKsSet[(int) $ksId] = true;
+                        $affectedMonthsSet[$tBulan] = true;
+                    }
+                }
+            }
+
+            foreach (array_keys($changedKsSet) as $ksId) {
+                HitungNilaiService::syncFormatifToRaporMapel($ksId, $mapel, $tahun, $semester);
+            }
+        });
+
+        $summary = $this->buildFormatifBulananResponsePayload($kelas, $mapel, $allKsIds->all(), $tahun, $semester, array_keys($bulanSemester));
+        $affectedMonths = array_values(array_keys($affectedMonthsSet));
+
+        $namaSumber = $bulanSemester[$bulanSumber];
+        $message = $updatedCells > 0
+            ? "Berhasil menyalin nilai {$namaSumber} ke ".count($affectedMonths)." bulan ({$updatedCells} isian diperbarui)."
+            : 'Semua bulan tujuan sudah memiliki nilai (tidak ada sel kosong yang diubah).';
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'updated_cells' => $updatedCells,
+            'affected_months' => $affectedMonths,
+            'saved_at' => now()->format('H:i:s'),
+            ...$summary,
+        ]);
+    }
+
+    /**
+     * Susun payload state Formatif Bulanan terkini untuk menyinkronkan DOM & Alpine secara real-time.
+     *
+     * @param  array<int, int>  $allKsIds
+     * @param  array<int, int>  $bulanNumbers
+     * @return array<string, mixed>
+     */
+    protected function buildFormatifBulananResponsePayload(
+        Kelas $kelas,
+        MataPelajaran $mapel,
+        array $allKsIds,
+        int $tahun,
+        string $semester,
+        array $bulanNumbers
+    ): array {
+        $allRecords = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanNumbers)
+            ->get();
+
+        $raporMap = NilaiRaporMapel::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
+            ->get()
+            ->keyBy('kelas_siswa_id');
+
+        $harianMap = HitungNilaiService::getRataHarianPerBulan(
+            $allKsIds,
+            $kelas->id,
+            $mapel->id,
+            $tahun,
+            $bulanNumbers
+        );
+
+        $isAgama = $mapel->getJenisFormatif() === 'agama';
+        $isPjok = $mapel->getJenisFormatif() === 'pjok';
+
+        $nilaiMap = [];
+        $praktikMap = [];
+        $rataMap = [];
+        $terisiBulan = [];
+        $kolomBulan = [];
+
+        foreach ($bulanNumbers as $bNum) {
+            $terisiBulan[$bNum] = false;
+            $kolomBulan[$bNum] = ['fmt' => false, 'prak' => $isPjok];
+        }
+
+        $groupedByKs = $allRecords->groupBy('kelas_siswa_id');
+
+        foreach ($allKsIds as $ksId) {
+            $ksRecs = ($groupedByKs->get($ksId) ?? collect())->keyBy('bulan');
+            $bulanNilai = [];
+            $bulanPraktik = [];
+
+            foreach ($bulanNumbers as $bNum) {
+                $r = $ksRecs->get($bNum);
+                $vFmt = ($r && $r->nilai !== null) ? (float) $r->nilai : null;
+                $vPrak = ($r && $r->nilai_praktik !== null) ? (float) $r->nilai_praktik : null;
+
+                $bulanNilai[$bNum] = $vFmt;
+                $bulanPraktik[$bNum] = $vPrak;
+
+                $nilaiMap[$ksId][$bNum] = $vFmt !== null ? HitungNilaiService::formatAngka($vFmt) : '';
+                $praktikMap[$ksId][$bNum] = $vPrak !== null ? HitungNilaiService::formatAngka($vPrak) : '';
+
+                if ($vFmt !== null) {
+                    $terisiBulan[$bNum] = true;
+                    $kolomBulan[$bNum]['fmt'] = true;
+                }
+                if ($vPrak !== null) {
+                    $terisiBulan[$bNum] = true;
+                    $kolomBulan[$bNum]['prak'] = true;
+                }
+            }
+
+            $recRapor = $raporMap->get($ksId);
+            $valPrak1 = ($isAgama && $recRapor && $recRapor->praktik_1 !== null) ? (float) $recRapor->praktik_1 : null;
+            $valPrak2 = ($isAgama && $recRapor && $recRapor->praktik_2 !== null) ? (float) $recRapor->praktik_2 : null;
+
+            $hasil = HitungNilaiService::hitungRataFormatifDariKomponen(
+                $bulanNilai,
+                $bulanPraktik,
+                $harianMap[$ksId] ?? [],
+                $bulanNumbers,
+                $isAgama,
+                $valPrak1,
+                $valPrak2
+            );
+
+            $rataMap[$ksId] = [
+                'rata' => $hasil['rata'] !== null ? HitungNilaiService::formatAngka($hasil['rata']) : '-',
+                'count' => $hasil['count'],
+            ];
+        }
+
+        foreach ($bulanNumbers as $bNum) {
+            if (! $kolomBulan[$bNum]['fmt'] && ! $kolomBulan[$bNum]['prak']) {
+                $kolomBulan[$bNum]['fmt'] = true;
+            }
+        }
+
+        return [
+            'nilai_map' => $nilaiMap,
+            'praktik_map' => $praktikMap,
+            'rata_map' => $rataMap,
+            'terisi_bulan' => $terisiBulan,
+            'kolom_bulan' => $kolomBulan,
+        ];
     }
 
     /**
@@ -1655,17 +2043,15 @@ class NilaiMapelController extends Controller
             }
         }
 
-        // Kehadiran Siswa
+        // Kehadiran Siswa (terpadu lintas STS/SAS)
         if ($request->has('kehadiran')) {
             $kehadiranData = $request->input('kehadiran', []);
-            Kehadiran::updateOrCreate([
-                'kelas_siswa_id' => $kelasSiswa->id,
-                'periode' => $semester === 'genap' ? 'sas' : 'sts',
-            ], [
-                'sakit' => max(0, (int) ($kehadiranData['sakit'] ?? 0)),
-                'izin' => max(0, (int) ($kehadiranData['izin'] ?? 0)),
-                'alpa' => max(0, (int) ($kehadiranData['alpa'] ?? 0)),
-            ]);
+            HitungNilaiService::simpanKehadiranTerpadu(
+                $kelasSiswa->id,
+                max(0, (int) ($kehadiranData['sakit'] ?? 0)),
+                max(0, (int) ($kehadiranData['izin'] ?? 0)),
+                max(0, (int) ($kehadiranData['alpa'] ?? 0))
+            );
         }
 
         $namaSiswa = $kelasSiswa->siswa->nama ?? 'Siswa';

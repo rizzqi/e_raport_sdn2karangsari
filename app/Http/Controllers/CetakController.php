@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kehadiran;
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\MataPelajaran;
 use App\Models\NilaiFormatifBulanan;
-use App\Models\NilaiPembiasaan;
 use App\Models\Pembiasaan;
 use App\Models\Raport;
 use App\Models\Sekolah;
@@ -244,13 +242,8 @@ class CetakController extends Controller
             $tahunAjaran = $kelas->tahunAjaran;
             $hasilNilai = $this->hitungService->hitungNilaiSiswa($ks, $periode, null, null, null, $filterMapelId);
             $pembiasaanList = Pembiasaan::aktif()->get();
-            $nilaiPemList = NilaiPembiasaan::where('kelas_siswa_id', $ks->id)
-                ->where('periode', $periode)
-                ->get()
-                ->keyBy('pembiasaan_id');
-            $kehadiran = Kehadiran::where('kelas_siswa_id', $ks->id)
-                ->where('periode', $periode)
-                ->first();
+            $nilaiPemList = HitungNilaiService::getPembiasaanKelasMap([$ks->id])->get($ks->id, collect());
+            $kehadiran = HitungNilaiService::getKehadiranKelasMap([$ks->id])->get($ks->id);
 
             Raport::create([
                 'kelas_siswa_id' => $ks->id,
@@ -393,14 +386,8 @@ class CetakController extends Controller
             }
 
             $ksIds = $ksList->pluck('id');
-            $allNilaiPem = NilaiPembiasaan::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', $periode)
-                ->get()
-                ->groupBy('kelas_siswa_id');
-            $allKehadiran = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', $periode)
-                ->get()
-                ->keyBy('kelas_siswa_id');
+            $allNilaiPem = HitungNilaiService::getPembiasaanKelasMap($ksIds);
+            $allKehadiran = HitungNilaiService::getKehadiranKelasMap($ksIds);
             $ekskulSiswaMap = $this->hitungService->getEkstrakurikulerSiswaMap($ksIds, $periode);
 
             $laporanSiswa = [];
@@ -425,7 +412,7 @@ class CetakController extends Controller
                     'hasilNilai' => $hasilNilai,
                     'totalNilai' => $totalNilai,
                     'rataNilai' => $rataNilai,
-                    'nilaiPemList' => isset($allNilaiPem[$ks->id]) ? $allNilaiPem[$ks->id]->keyBy('pembiasaan_id') : collect(),
+                    'nilaiPemList' => $allNilaiPem->get($ks->id, collect()),
                     'ekskulListSiswa' => $ekskulSiswaMap->get($ks->id, []),
                     'kehadiran' => $allKehadiran->get($ks->id) ?? (object) ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
                 ];

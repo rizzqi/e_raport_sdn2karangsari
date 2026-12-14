@@ -318,13 +318,11 @@ class HitungNilaiService
         // -------------------------------------------------------------------------
         // INTEGRASI KEHADIRAN (SIA) KE KARAKTER & SYARAT KELAYAKAN KENAIKAN KELAS
         // -------------------------------------------------------------------------
-        // Gunakan pre-loaded kehadiran jika tersedia, jika tidak query sendiri
+        // Gunakan pre-loaded kehadiran jika tersedia, jika tidak ambil dari sumber terpadu (lintas STS/SAS)
         if ($preloadedKehadiran !== null) {
             $kehadiran = $preloadedKehadiran->first();
         } else {
-            $kehadiran = Kehadiran::where('kelas_siswa_id', $kelasSiswa->id)
-                ->where('periode', $periode)
-                ->first();
+            $kehadiran = self::getKehadiranKelasMap([$kelasSiswa->id])->get($kelasSiswa->id);
         }
         $sakit = $kehadiran ? (int) $kehadiran->sakit : 0;
         $izin = $kehadiran ? (int) $kehadiran->izin : 0;
@@ -479,12 +477,9 @@ class HitungNilaiService
                 ->groupBy('kelas_siswa_id')
             : collect();
 
-        /** @var Collection $allKehadiran Semua Kehadiran untuk periode ini, dikelompokkan per kelas_siswa_id */
-        $allKehadiran = count($allKelasSiswaIds) > 0
-            ? Kehadiran::whereIn('kelas_siswa_id', $allKelasSiswaIds)
-                ->where('periode', $periode)
-                ->get()
-                ->groupBy('kelas_siswa_id')
+        /** @var Collection<int, Kehadiran> $allKehadiranMap Semua Kehadiran terpadu, key per kelas_siswa_id */
+        $allKehadiranMap = count($allKelasSiswaIds) > 0
+            ? self::getKehadiranKelasMap($allKelasSiswaIds)
             : collect();
         // -----------------------------------------------------------------------
 
@@ -503,7 +498,8 @@ class HitungNilaiService
             }
 
             $raporMapelSiswa = ($allRaporMapel->get($ks->id) ?? collect())->keyBy('mapel_id');
-            $kehadiranSiswa = $allKehadiran->get($ks->id) ?? collect();
+            $kehadiranRec = $allKehadiranMap->get($ks->id);
+            $kehadiranSiswa = $kehadiranRec ? collect([$kehadiranRec]) : collect();
 
             $hasil = $this->hitungNilaiSiswa(
                 $ks,
@@ -875,15 +871,8 @@ class HitungNilaiService
         // =========================================================================
         // 3. KEHADIRAN (SIA) MANDIRI: DONAT, BAR SISWA (SORT ALPA DESC), TREN BULAN
         // =========================================================================
-        $kehadiranRecords = count($kelasSiswaIds) > 0 ? Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaIds)
-            ->where('periode', in_array($periode, ['sas', 'semester']) ? 'sas' : 'sts')
-            ->get() : collect();
-
-        if ($kehadiranRecords->isEmpty() && in_array($periode, ['sas', 'semester'])) {
-            $kehadiranRecords = count($kelasSiswaIds) > 0 ? Kehadiran::whereIn('kelas_siswa_id', $kelasSiswaIds)
-                ->where('periode', 'sts')
-                ->get() : collect();
-        }
+        $kehadiranByKs = count($kelasSiswaIds) > 0 ? self::getKehadiranKelasMap($kelasSiswaIds) : collect();
+        $kehadiranRecords = $kehadiranByKs->values();
 
         $totalSakit = (int) $kehadiranRecords->sum('sakit');
         $totalIzin = (int) $kehadiranRecords->sum('izin');
@@ -892,7 +881,6 @@ class HitungNilaiService
 
         $siswaHadirPenuh = 0;
         $siswaPernahAbsen = 0;
-        $kehadiranByKs = $kehadiranRecords->keyBy('kelas_siswa_id');
 
         $siswaBar = [];
         $hariEfektif = $sekolah ? $sekolah->getHariEfektif() : 108;
@@ -1001,15 +989,9 @@ class HitungNilaiService
         // 4. PEMBIASAAN MANDIRI: PREDIKAT, BAR PER ASPEK, SISWA "PERLU BIMBINGAN"
         // =========================================================================
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
-        $nilaiPembiasaanRecords = count($kelasSiswaIds) > 0 ? NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaIds)
-            ->where('periode', $periode)
-            ->get() : collect();
-
-        if ($nilaiPembiasaanRecords->isEmpty() && in_array($periode, ['sas', 'semester'])) {
-            $nilaiPembiasaanRecords = count($kelasSiswaIds) > 0 ? NilaiPembiasaan::whereIn('kelas_siswa_id', $kelasSiswaIds)
-                ->where('periode', 'sts')
-                ->get() : collect();
-        }
+        $nilaiPembiasaanRecords = count($kelasSiswaIds) > 0
+            ? self::getPembiasaanKelasMap($kelasSiswaIds)->flatten(1)
+            : collect();
 
         $npByMap = [];
         $siswaPerluBimbinganMap = [];
@@ -1876,24 +1858,229 @@ class HitungNilaiService
     }
 
     /**
-     * Ambil daftar nilai ekstrakurikuler terformat yang diikuti siswa dalam satu periode, dikelompokkan per kelas_siswa_id.
+     * Daftar slot periode pada tabel non-mapel yang disinkronkan sebagai satu sumber data terpadu per semester.
+     *
+     * @var array<int, string>
+     */
+    public const PERIODE_TERPADU = ['sts', 'sas'];
+
+    /**
+     * Ambil peta Kehadiran (SIA) terpadu per kelas_siswa_id tanpa pemisahan STS/SAS.
      *
      * @param  Collection<int, int>|array<int, int>  $kelasSiswaIds
-     * @return Collection<int, array<int, array{ekstrakurikuler_id: int, nama: string, predikat: string, keterangan: string}>>
+     * @return Collection<int, Kehadiran>
      */
-    public function getEkstrakurikulerSiswaMap(Collection|array $kelasSiswaIds, string $periode): Collection
+    public static function getKehadiranKelasMap(Collection|array $kelasSiswaIds): Collection
     {
-        $ids = collect($kelasSiswaIds)->filter()->unique()->values();
+        $ids = collect($kelasSiswaIds)->filter()->map(fn ($id): int => (int) $id)->unique()->values();
         if ($ids->isEmpty()) {
             return collect();
         }
 
-        return NilaiEkstrakurikuler::query()
+        $grouped = Kehadiran::query()
+            ->whereIn('kelas_siswa_id', $ids)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('kelas_siswa_id');
+
+        return $grouped->map(function (Collection $records): Kehadiran {
+            $first = $records->first();
+            $firstTotal = (int) $first->sakit + (int) $first->izin + (int) $first->alpa;
+            $firstIsEmptyPlaceholder = $firstTotal === 0
+                && $first->created_at !== null
+                && $first->updated_at !== null
+                && $first->created_at->equalTo($first->updated_at);
+
+            if ($firstIsEmptyPlaceholder) {
+                $nonZero = $records->first(fn (Kehadiran $k): bool => ((int) $k->sakit + (int) $k->izin + (int) $k->alpa) > 0);
+                if ($nonZero !== null) {
+                    return $nonZero;
+                }
+            }
+
+            return $first;
+        });
+    }
+
+    /**
+     * Ambil peta NilaiPembiasaan terpadu per kelas_siswa_id (berisi koleksi keyed by pembiasaan_id) tanpa pemisahan STS/SAS.
+     *
+     * @param  Collection<int, int>|array<int, int>  $kelasSiswaIds
+     * @return Collection<int, Collection<int, NilaiPembiasaan>>
+     */
+    public static function getPembiasaanKelasMap(Collection|array $kelasSiswaIds): Collection
+    {
+        $ids = collect($kelasSiswaIds)->filter()->map(fn ($id): int => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $records = NilaiPembiasaan::query()
+            ->whereIn('kelas_siswa_id', $ids)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $result = collect();
+        foreach ($records as $rec) {
+            $ksId = (int) $rec->kelas_siswa_id;
+            $pId = (int) $rec->pembiasaan_id;
+            if (! $result->has($ksId)) {
+                $result->put($ksId, collect());
+            }
+            $bucket = $result->get($ksId);
+            if (! $bucket->has($pId)) {
+                $bucket->put($pId, $rec);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Ambil peta model NilaiEkstrakurikuler terpadu keyed by "{kelas_siswa_id}_{ekstrakurikuler_id}" untuk form input.
+     *
+     * @param  Collection<int, int>|array<int, int>  $kelasSiswaIds
+     * @return Collection<string, NilaiEkstrakurikuler>
+     */
+    public static function getEkstrakurikulerRawMap(Collection|array $kelasSiswaIds): Collection
+    {
+        $ids = collect($kelasSiswaIds)->filter()->map(fn ($id): int => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $records = NilaiEkstrakurikuler::query()
+            ->whereIn('kelas_siswa_id', $ids)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $result = collect();
+        foreach ($records as $rec) {
+            $key = $rec->kelas_siswa_id.'_'.$rec->ekstrakurikuler_id;
+            if (! $result->has($key)) {
+                $result->put($key, $rec);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Simpan Kehadiran (SIA) siswa secara terpadu (sinkron otomatis ke STS & SAS).
+     */
+    public static function simpanKehadiranTerpadu(int $kelasSiswaId, int $sakit, int $izin, int $alpa): void
+    {
+        $s = max(0, $sakit);
+        $i = max(0, $izin);
+        $a = max(0, $alpa);
+
+        foreach (self::PERIODE_TERPADU as $periode) {
+            Kehadiran::updateOrCreate([
+                'kelas_siswa_id' => $kelasSiswaId,
+                'periode' => $periode,
+            ], [
+                'sakit' => $s,
+                'izin' => $i,
+                'alpa' => $a,
+            ]);
+        }
+    }
+
+    /**
+     * Simpan satu kolom Kehadiran (sakit / izin / alpa) secara terpadu tanpa menimpa 2 kolom lainnya.
+     */
+    public static function simpanKehadiranFieldTerpadu(int $kelasSiswaId, string $field, int $value): void
+    {
+        $existing = self::getKehadiranKelasMap([$kelasSiswaId])->get($kelasSiswaId);
+        $values = [
+            'sakit' => $existing ? (int) $existing->sakit : 0,
+            'izin' => $existing ? (int) $existing->izin : 0,
+            'alpa' => $existing ? (int) $existing->alpa : 0,
+        ];
+        if (array_key_exists($field, $values)) {
+            $values[$field] = max(0, $value);
+        }
+
+        self::simpanKehadiranTerpadu($kelasSiswaId, $values['sakit'], $values['izin'], $values['alpa']);
+    }
+
+    /**
+     * Simpan satu aspek NilaiPembiasaan secara terpadu (sinkron otomatis ke STS & SAS).
+     */
+    public static function simpanPembiasaanTerpadu(int $kelasSiswaId, int $pembiasaanId, string $predikat): void
+    {
+        foreach (self::PERIODE_TERPADU as $periode) {
+            NilaiPembiasaan::updateOrCreate([
+                'kelas_siswa_id' => $kelasSiswaId,
+                'pembiasaan_id' => $pembiasaanId,
+                'periode' => $periode,
+            ], [
+                'predikat' => $predikat,
+            ]);
+        }
+    }
+
+    /**
+     * Simpan atau hapus NilaiEkstrakurikuler secara terpadu (sinkron otomatis ke STS & SAS).
+     * Mengembalikan true jika tersimpan, false jika kepesertaan dihapus.
+     */
+    public static function simpanEkstrakurikulerTerpadu(
+        int $kelasSiswaId,
+        int $ekskulId,
+        ?string $predikat,
+        ?string $keterangan = null
+    ): bool {
+        $cleanPredikat = trim((string) ($predikat ?? ''));
+        $cleanKeterangan = trim((string) ($keterangan ?? ''));
+
+        if (! in_array($cleanPredikat, NilaiEkstrakurikuler::PREDIKAT_LIST, true)) {
+            NilaiEkstrakurikuler::where('kelas_siswa_id', $kelasSiswaId)
+                ->where('ekstrakurikuler_id', $ekskulId)
+                ->delete();
+
+            return false;
+        }
+
+        foreach (self::PERIODE_TERPADU as $periode) {
+            NilaiEkstrakurikuler::updateOrCreate([
+                'kelas_siswa_id' => $kelasSiswaId,
+                'ekstrakurikuler_id' => $ekskulId,
+                'periode' => $periode,
+            ], [
+                'predikat' => $cleanPredikat,
+                'keterangan' => $cleanKeterangan !== '' ? $cleanKeterangan : null,
+            ]);
+        }
+
+        return true;
+    }
+
+    /**
+     * Ambil daftar nilai ekstrakurikuler terformat yang diikuti siswa secara terpadu (tanpa pemisahan STS/SAS), dikelompokkan per kelas_siswa_id.
+     *
+     * @param  Collection<int, int>|array<int, int>  $kelasSiswaIds
+     * @return Collection<int, array<int, array{ekstrakurikuler_id: int, nama: string, predikat: string, keterangan: string}>>
+     */
+    public function getEkstrakurikulerSiswaMap(Collection|array $kelasSiswaIds, ?string $periode = null): Collection
+    {
+        $ids = collect($kelasSiswaIds)->filter()->map(fn ($id): int => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $deduped = NilaiEkstrakurikuler::query()
             ->with('ekstrakurikuler')
             ->whereIn('kelas_siswa_id', $ids)
-            ->where('periode', $periode)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
             ->get()
             ->filter(fn (NilaiEkstrakurikuler $item): bool => $item->ekstrakurikuler !== null)
+            ->unique(fn (NilaiEkstrakurikuler $item): string => $item->kelas_siswa_id.'_'.$item->ekstrakurikuler_id);
+
+        return $deduped
             ->sortBy(fn (NilaiEkstrakurikuler $item): string => sprintf(
                 '%05d-%010d',
                 (int) $item->ekstrakurikuler->urutan,

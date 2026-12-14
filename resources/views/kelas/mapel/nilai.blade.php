@@ -55,12 +55,6 @@
                         {{ $pageTitle }}
                     </h1>
 
-                    @if($tab === 'pembiasaan')
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80 uppercase">
-                            {{ strtoupper($periodeSia) }}
-                        </span>
-                    @endif
-
                     <!-- Ikon Info: Guru Pengampu, Wali Kelas, & Panduan Read-Only -->
                     <div class="relative inline-flex items-center"
                          :class="{ 'z-[60]': openInfo, 'z-auto': !openInfo }"
@@ -288,7 +282,7 @@
                                 <i class="fa-solid fa-table-list text-slate-500 w-4 text-center"></i>
                                 <span>Unduh Template Semua Mapel</span>
                             </a>
-                            <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx', 'periode' => $periodeSia]) }}"
+                            <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx']) }}"
                                class="flex items-center gap-2.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 sm:px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition">
                                 <i class="fa-solid fa-star text-slate-400 w-4 text-center"></i>
                                 <span>Unduh Template Pembiasaan (SIA)</span>
@@ -744,6 +738,10 @@
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="font-bold text-sm text-amber-950">Penilaian Pembiasaan Karakter &amp; Absensi Siswa (SIA)</p>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/80 text-amber-900 border border-amber-300/80">
+                                <i class="fa-solid fa-layer-group text-[10px] text-amber-600"></i>
+                                <span>1 Input &middot; Berlaku untuk Semua Raport</span>
+                            </span>
                             @if(! auth()->user()->isKepsek())
                                 <span data-autosave-top-badge
                                       class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -753,7 +751,7 @@
                             @endif
                         </div>
                         <p class="text-amber-800 mt-0.5">
-                            Isikan kehadiran (Sakit, Izin, Alpa) dan predikat butir pembiasaan: <strong>SB</strong> (Sangat Baik), <strong>B</strong> (Baik), <strong>C</strong> (Cukup), <strong>K</strong> (Kurang).
+                            Cukup diisi <strong>satu kali</strong> per semester (otomatis tampil di cetak raport STS maupun SAS). Predikat: <strong>SB</strong> (Sangat Baik), <strong>B</strong> (Baik), <strong>C</strong> (Cukup), <strong>K</strong> (Kurang).
                             Setiap perubahan &amp; tombol <em>"Isi semua Baik"</em> langsung <strong>tersimpan otomatis</strong>.
                         </p>
                     </div>
@@ -765,9 +763,8 @@
                         <span>Isi Semua Pembiasaan 'Baik'</span>
                     </button>
                     <!-- Tarik dari Absensi Bulanan -->
-                    <form action="{{ route('kelas.sia-pembiasaan.tarik-absensi', $kelas->id) }}" method="POST" onsubmit="return confirm('Tarik data absensi bulanan semester ini ke kolom SIA kehadiran?')">
+                    <form action="{{ route('kelas.sia-pembiasaan.tarik-absensi', $kelas->id) }}" method="POST" onsubmit="return confirm('Tarik akumulasi data absensi bulanan semester ini ke kolom SIA kehadiran?')">
                         @csrf
-                        <input type="hidden" name="periode" value="{{ $periodeSia }}">
                         <input type="hidden" name="tahun" value="{{ $tahun }}">
                         <button type="submit" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-cloud-arrow-down text-blue-600"></i>
@@ -781,10 +778,8 @@
             <form id="formSiaPembiasaan"
                   action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}"
                   method="POST"
-                  data-autosave-pembiasaan-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}"
-                  data-periode="{{ $periodeSia }}">
+                  data-autosave-pembiasaan-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}">
                 @csrf
-                <input type="hidden" name="periode" value="{{ $periodeSia }}">
 
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative z-0">
                     <div class="overflow-x-auto max-h-[70vh]">
@@ -940,6 +935,8 @@
                 $defaultTabBulan = $currMonthNum;
             }
             $harianBaseUrl = route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun]);
+            $isiSeragamUrl = route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id], false);
+            $salinBulanUrl = route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapel->id], false);
 
             // Tentukan status pengisian & kolom aktif per bulan:
             // Ulangan Bulanan (fmt) langsung siap diisi; Praktikum (prak) otomatis aktif jika sudah ada nilai atau mapel PJOK
@@ -995,6 +992,181 @@
                  showPrak2: {{ $hasPrak2Init ? 'true' : 'false' }},
                  bulanOrder: @js($bulanOrderJson),
                  bulanLabels: @js($bulanLabelsJson),
+                 modalIsiSeragam: false,
+                 seragamNilai: '',
+                 seragamKomponen: 'teori',
+                 seragamMode: 'kosong_saja',
+                 seragamLoading: false,
+                 seragamError: '',
+                 modalSamakanBulan: false,
+                 salinTargets: [],
+                 salinUlangan: true,
+                 salinPraktik: false,
+                 salinMode: 'kosong_saja',
+                 salinLoading: false,
+                 salinError: '',
+                 salinSourceInfo: { ulangan: 0, praktik: 0 },
+                 bukaModalIsiSeragam() {
+                     this.ensureBulan(this.activeBulan);
+                     const cur = this.kolomBulan[this.activeBulan];
+                     if (cur.fmt && cur.prak) {
+                         this.seragamKomponen = 'teori';
+                     } else if (cur.prak) {
+                         this.seragamKomponen = 'praktik';
+                     } else {
+                         this.seragamKomponen = 'teori';
+                     }
+                     this.seragamMode = 'kosong_saja';
+                     this.seragamError = '';
+                     this.modalIsiSeragam = true;
+                     this.$nextTick(() => {
+                         if (this.$refs.inputSeragamNilai) {
+                             this.$refs.inputSeragamNilai.focus();
+                             this.$refs.inputSeragamNilai.select();
+                         }
+                     });
+                 },
+                 bukaModalSamakanBulan() {
+                     const bAktif = Number(this.activeBulan);
+                     this.salinTargets = this.bulanOrder.filter(b => Number(b) !== bAktif);
+                     const ulFilled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-bulan=\'' + bAktif + '\'][data-jenis=\'teori\']'))
+                         .filter(el => el.value.trim() !== '').length;
+                     const prFilled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-bulan=\'' + bAktif + '\'][data-jenis=\'praktik\']'))
+                         .filter(el => el.value.trim() !== '').length;
+                     this.salinSourceInfo = { ulangan: ulFilled, praktik: prFilled };
+                     this.salinUlangan = ulFilled > 0 || prFilled === 0;
+                     this.salinPraktik = prFilled > 0;
+                     this.salinMode = 'kosong_saja';
+                     this.salinError = '';
+                     this.modalSamakanBulan = true;
+                 },
+                 toggleSalinTarget(bNum) {
+                     const n = Number(bNum);
+                     if (this.salinTargets.includes(n)) {
+                         this.salinTargets = this.salinTargets.filter(v => v !== n);
+                     } else {
+                         this.salinTargets = [...this.salinTargets, n];
+                     }
+                 },
+                 async submitIsiSeragam() {
+                     const raw = String(this.seragamNilai ?? '').trim().replace(',', '.');
+                     const num = Number(raw);
+                     if (raw === '' || !Number.isFinite(num) || num < 0 || num > 100) {
+                         this.seragamError = 'Masukkan angka nilai yang valid antara 0 sampai 100.';
+                         return;
+                     }
+                     this.seragamLoading = true;
+                     this.seragamError = '';
+                     try {
+                         if (typeof flushAllNilaiPending === 'function') {
+                             await flushAllNilaiPending(false);
+                         }
+                         const res = await fetch('{{ $isiSeragamUrl }}', {
+                             method: 'POST',
+                             headers: {
+                                 'Content-Type': 'application/json',
+                                 'Accept': 'application/json',
+                                 'X-CSRF-TOKEN': csrfToken,
+                                 'X-Requested-With': 'XMLHttpRequest',
+                             },
+                             body: JSON.stringify({
+                                 tahun: {{ (int) $tahun }},
+                                 semester: '{{ $semester }}',
+                                 bulan: Number(this.activeBulan),
+                                 komponen: this.seragamKomponen,
+                                 nilai: num,
+                                 mode: this.seragamMode,
+                             }),
+                         });
+                         const data = await res.json().catch(() => ({}));
+                         if (!res.ok || !data.success) {
+                             this.seragamError = data.message || 'Gagal menerapkan nilai seragam.';
+                             return;
+                         }
+                         if (typeof window.applyFormatifBulananSnapshot === 'function') {
+                             window.applyFormatifBulananSnapshot(data);
+                         }
+                         if (data.terisi_bulan) {
+                             this.terisiBulan = data.terisi_bulan;
+                         }
+                         if (data.kolom_bulan) {
+                             for (const [bKey, flags] of Object.entries(data.kolom_bulan)) {
+                                 this.ensureBulan(bKey);
+                                 if (flags.fmt) this.kolomBulan[bKey].fmt = true;
+                                 if (flags.prak) this.kolomBulan[bKey].prak = true;
+                             }
+                         }
+                         if (typeof setAutosaveIndicator === 'function') {
+                             setAutosaveIndicator('saved', data.message || 'Nilai seragam tersimpan');
+                         }
+                         this.modalIsiSeragam = false;
+                     } catch (_) {
+                         this.seragamError = 'Koneksi terganggu, silakan coba lagi.';
+                     } finally {
+                         this.seragamLoading = false;
+                     }
+                 },
+                 async submitSamakanBulan() {
+                     if (this.salinTargets.length === 0) {
+                         this.salinError = 'Pilih minimal satu bulan tujuan.';
+                         return;
+                     }
+                     if (!this.salinUlangan && !this.salinPraktik) {
+                         this.salinError = 'Pilih minimal satu komponen (Ulangan Bulanan atau Praktikum).';
+                         return;
+                     }
+                     this.salinLoading = true;
+                     this.salinError = '';
+                     try {
+                         if (typeof flushAllNilaiPending === 'function') {
+                             await flushAllNilaiPending(false);
+                         }
+                         const res = await fetch('{{ $salinBulanUrl }}', {
+                             method: 'POST',
+                             headers: {
+                                 'Content-Type': 'application/json',
+                                 'Accept': 'application/json',
+                                 'X-CSRF-TOKEN': csrfToken,
+                                 'X-Requested-With': 'XMLHttpRequest',
+                             },
+                             body: JSON.stringify({
+                                 tahun: {{ (int) $tahun }},
+                                 semester: '{{ $semester }}',
+                                 bulan_sumber: Number(this.activeBulan),
+                                 target_bulan: this.salinTargets,
+                                 salin_ulangan: Boolean(this.salinUlangan),
+                                 salin_praktik: Boolean(this.salinPraktik),
+                                 mode: this.salinMode,
+                             }),
+                         });
+                         const data = await res.json().catch(() => ({}));
+                         if (!res.ok || !data.success) {
+                             this.salinError = data.message || 'Gagal menyalin nilai ke bulan lain.';
+                             return;
+                         }
+                         if (typeof window.applyFormatifBulananSnapshot === 'function') {
+                             window.applyFormatifBulananSnapshot(data);
+                         }
+                         if (data.terisi_bulan) {
+                             this.terisiBulan = data.terisi_bulan;
+                         }
+                         if (data.kolom_bulan) {
+                             for (const [bKey, flags] of Object.entries(data.kolom_bulan)) {
+                                 this.ensureBulan(bKey);
+                                 if (flags.fmt) this.kolomBulan[bKey].fmt = true;
+                                 if (flags.prak) this.kolomBulan[bKey].prak = true;
+                             }
+                         }
+                         if (typeof setAutosaveIndicator === 'function') {
+                             setAutosaveIndicator('saved', data.message || 'Nilai berhasil disamakan ke bulan tujuan');
+                         }
+                         this.modalSamakanBulan = false;
+                     } catch (_) {
+                         this.salinError = 'Koneksi terganggu, silakan coba lagi.';
+                     } finally {
+                         this.salinLoading = false;
+                     }
+                 },
                  activeBulanIndex() {
                      return this.bulanOrder.indexOf(Number(this.activeBulan));
                  },
@@ -1111,6 +1283,26 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        @if(! auth()->user()->isKepsek() && ! $isAnyLocked)
+                            <button type="button"
+                                    @click="bukaModalIsiSeragam()"
+                                    data-formatif-quick-action="isi-seragam"
+                                    class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Isi 1 nilai yang sama untuk semua siswa pada bulan aktif (bisa pilih hanya yang kosong)">
+                                <i class="fa-solid fa-fill-drip text-emerald-600 text-[11px]"></i>
+                                <span>Isi Seragam</span>
+                            </button>
+
+                            <button type="button"
+                                    @click="bukaModalSamakanBulan()"
+                                    data-formatif-quick-action="samakan-bulan"
+                                    class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Salin nilai bulan aktif ke bulan lain dalam semester ini">
+                                <i class="fa-solid fa-copy text-blue-600 text-[11px]"></i>
+                                <span>Samakan Bulan</span>
+                            </button>
+                        @endif
+
                         <a :href="'{{ $harianBaseUrl }}&bulan=' + activeBulan"
                            class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-bold text-xs transition flex items-center gap-1.5"
                            title="Buka input tugas sehari-hari (Formatif Harian) untuk bulan ini">
@@ -1426,6 +1618,193 @@
                     </div>
                 </div>
             </form>
+
+            <!-- Modal Isi Nilai Seragam 1 Kelas -->
+            <div x-show="modalIsiSeragam"
+                 x-cloak
+                 @keydown.escape.window="modalIsiSeragam = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                 style="display: none;">
+                <div @click.outside="modalIsiSeragam = false" class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-5 border-b border-emerald-100 bg-emerald-50/70 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-fill-drip"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-black text-emerald-950">Isi Nilai Seragam (1 Kelas)</h3>
+                                <p class="text-[11px] text-emerald-700 mt-0.5">Bulan <strong x-text="bulanLabels[activeBulan]"></strong> &bull; {{ $mapel->nama }}</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="modalIsiSeragam = false"
+                                class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center transition cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-[11px] text-slate-600 leading-relaxed">
+                            Isi 1 angka nilai yang sama untuk semua siswa pada bulan <strong class="text-slate-800" x-text="bulanLabels[activeBulan]"></strong>. Setelah diterapkan, Anda tetap bebas mengubah nilai siswa tertentu secara manual.
+                        </div>
+
+                        <div x-show="seragamError" x-cloak class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px]" x-text="seragamError"></div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Nilai Seragam (0 – 100):</label>
+                            <input type="number"
+                                   x-ref="inputSeragamNilai"
+                                   x-model="seragamNilai"
+                                   @keydown.enter.prevent="submitIsiSeragam()"
+                                   min="0" max="100" step="0.1"
+                                   placeholder="Contoh: 85"
+                                   class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono font-black text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Kolom Target:</label>
+                            <select x-model="seragamKomponen" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <option value="teori">Ulangan Bulanan</option>
+                                <option value="praktik">Praktikum</option>
+                                <option value="keduanya">Ulangan Bulanan &amp; Praktikum</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block font-bold text-slate-700">Mode Pengisian:</label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
+                                   :class="seragamMode === 'kosong_saja' ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200 hover:bg-slate-50'">
+                                <input type="radio" x-model="seragamMode" value="kosong_saja" class="mt-0.5 text-emerald-600 focus:ring-emerald-500">
+                                <span>
+                                    <span class="font-bold text-slate-800 block">Hanya siswa yang masih kosong (Aman)</span>
+                                    <span class="text-[11px] text-slate-500">Nilai siswa yang sudah diisi berbeda tidak akan berubah.</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
+                                   :class="seragamMode === 'timpa' ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 hover:bg-slate-50'">
+                                <input type="radio" x-model="seragamMode" value="timpa" class="mt-0.5 text-amber-600 focus:ring-amber-500">
+                                <span>
+                                    <span class="font-bold text-slate-800 block">Timpa semua siswa sekelas</span>
+                                    <span class="text-[11px] text-slate-500">Menyamakan seluruh siswa pada bulan ini ke nilai di atas.</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button type="button" @click="modalIsiSeragam = false"
+                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="button"
+                                    @click="submitIsiSeragam()"
+                                    :disabled="seragamLoading"
+                                    class="px-4 py-2 rounded-xl font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid" :class="seragamLoading ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                                <span x-text="seragamLoading ? 'Menerapkan...' : 'Terapkan ke Kelas'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Samakan Bulan Ini ke Bulan Lain dalam Semester -->
+            <div x-show="modalSamakanBulan"
+                 x-cloak
+                 @keydown.escape.window="modalSamakanBulan = false"
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                 style="display: none;">
+                <div @click.outside="modalSamakanBulan = false" class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-5 border-b border-blue-100 bg-blue-50/70 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-copy"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-black text-blue-950">Samakan Nilai ke Semua Bulan</h3>
+                                <p class="text-[11px] text-blue-700 mt-0.5">Sumber: <strong x-text="bulanLabels[activeBulan]"></strong> &bull; {{ $mapel->nama }}</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="modalSamakanBulan = false"
+                                class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center transition cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <div class="p-3 bg-blue-50/60 border border-blue-200/80 rounded-xl text-[11px] text-blue-900 leading-relaxed">
+                            Salin nilai masing-masing siswa dari bulan <strong x-text="bulanLabels[activeBulan]"></strong>
+                            (<span x-text="salinSourceInfo.ulangan"></span> nilai ulangan<template x-if="salinSourceInfo.praktik > 0"><span>, <span x-text="salinSourceInfo.praktik"></span> praktikum</span></template>)
+                            ke bulan-bulan tujuan di semester ini.
+                        </div>
+
+                        <div x-show="salinError" x-cloak class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px]" x-text="salinError"></div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Bulan Tujuan:</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <template x-for="bNum in bulanOrder" :key="bNum">
+                                    <label x-show="Number(bNum) !== Number(activeBulan)"
+                                           class="flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition select-none"
+                                           :class="salinTargets.includes(Number(bNum)) ? 'border-blue-400 bg-blue-50/70 text-blue-950 font-bold' : 'border-slate-200 text-slate-600 hover:bg-slate-50'">
+                                        <input type="checkbox"
+                                               :checked="salinTargets.includes(Number(bNum))"
+                                               @change="toggleSalinTarget(bNum)"
+                                               class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
+                                        <span x-text="bulanLabels[bNum]"></span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Komponen yang Disalin:</label>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="salinUlangan" class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
+                                    <span>Ulangan Bulanan (<span x-text="salinSourceInfo.ulangan"></span>)</span>
+                                </label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="salinPraktik" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                    <span>Praktikum (<span x-text="salinSourceInfo.praktik"></span>)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block font-bold text-slate-700">Mode Penyalinan:</label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
+                                   :class="salinMode === 'kosong_saja' ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'">
+                                <input type="radio" x-model="salinMode" value="kosong_saja" class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                                <span>
+                                    <span class="font-bold text-slate-800 block">Hanya isi bulan yang masih kosong (Aman)</span>
+                                    <span class="text-[11px] text-slate-500">Bulan yang sudah punya nilai berbeda tidak akan tertimpa.</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
+                                   :class="salinMode === 'timpa' ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 hover:bg-slate-50'">
+                                <input type="radio" x-model="salinMode" value="timpa" class="mt-0.5 text-amber-600 focus:ring-amber-500">
+                                <span>
+                                    <span class="font-bold text-slate-800 block">Timpa semua bulan tujuan</span>
+                                    <span class="text-[11px] text-slate-500">Menyamakan persis semua bulan terpilih dengan <span x-text="bulanLabels[activeBulan]"></span>.</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button type="button" @click="modalSamakanBulan = false"
+                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                                Batal
+                            </button>
+                            <button type="button"
+                                    @click="submitSamakanBulan()"
+                                    :disabled="salinLoading"
+                                    class="px-4 py-2 rounded-xl font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid" :class="salinLoading ? 'fa-spinner fa-spin' : 'fa-copy'"></i>
+                                <span x-text="salinLoading ? 'Menyalin...' : 'Samakan Sekarang'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Modal Kosongkan Nilai Formatif Bulanan -->
             <div id="modalKosongkanFormatifBulanan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
@@ -1977,6 +2356,54 @@
         }, options);
     }
 
+    window.applyFormatifBulananSnapshot = function (data) {
+        if (!data) return;
+
+        const nilaiMap = data.nilai_map || {};
+        const praktikMap = data.praktik_map || {};
+        const rataMap = data.rata_map || {};
+
+        document.querySelectorAll('.input-formatif-bulan').forEach(el => {
+            const ksId = el.dataset.siswaId;
+            const bulan = el.dataset.bulan;
+            const jenis = el.dataset.jenis;
+            if (!ksId || !bulan) return;
+
+            let nextVal = null;
+            if (jenis === 'teori' && nilaiMap[ksId] && nilaiMap[ksId][bulan] !== undefined) {
+                nextVal = nilaiMap[ksId][bulan];
+            } else if (jenis === 'praktik' && praktikMap[ksId] && praktikMap[ksId][bulan] !== undefined) {
+                nextVal = praktikMap[ksId][bulan];
+            }
+
+            if (nextVal !== null) {
+                const prev = el.value;
+                el.value = nextVal;
+                const parsed = parseNilaiRange(el);
+                lastSavedValues.set(el, parsed.valid ? parsed.normalized : el.value.trim());
+                markElementPending(el, false);
+                markElementError(el, false);
+                if (prev !== String(nextVal) && el.offsetParent !== null) {
+                    flashElementSaved(el);
+                }
+            }
+        });
+
+        Object.entries(rataMap).forEach(([ksId, info]) => {
+            const rataEl = document.getElementById('rata_formatif_' + ksId);
+            if (!rataEl || !info) return;
+            const valSpan = rataEl.querySelector('[data-rata-val]');
+            const countSpan = rataEl.querySelector('[data-rata-count]');
+            if (valSpan) {
+                valSpan.textContent = info.rata ?? '-';
+            }
+            if (countSpan) {
+                const cnt = Number(info.count || 0);
+                countSpan.textContent = cnt > 0 ? ('dari ' + cnt + ' nilai') : '0 nilai';
+            }
+        });
+    };
+
     function flushSiaCell(inputEl, isBlur = false, options = {}) {
         cancelElementTimer(inputEl);
         const form = document.getElementById('formSiaPembiasaan');
@@ -2340,7 +2767,7 @@
             el.setAttribute('disabled', 'disabled');
             el.classList.add('cursor-not-allowed', 'bg-slate-50/80');
         });
-        document.querySelectorAll('form button[type="submit"], [onclick*="modalKosongkan"], [onclick*="modalTambahKolom"], [onclick*="isiSemua"], [onclick*="fillAllEkskul"]').forEach(btn => {
+        document.querySelectorAll('form button[type="submit"], [onclick*="modalKosongkan"], [onclick*="modalTambahKolom"], [onclick*="isiSemua"], [onclick*="fillAllEkskul"], [data-formatif-quick-action]').forEach(btn => {
             if (btn.closest('.dropdown')) return;
             btn.classList.add('hidden');
         });

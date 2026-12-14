@@ -1,0 +1,309 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Kelas;
+use App\Models\KelasSiswa;
+use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiRaporMapel;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Tests\TestCase;
+
+class FormatifBulananAksiCepatTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_isi_seragam_formatif_mode_kosong_saja_dan_timpa_serta_sinkron_rapor(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(2)->get();
+        $this->assertCount(2, $siswaList);
+        [$ks1, $ks2] = [$siswaList[0], $siswaList[1]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanAktif = $semester === 'genap' ? 1 : 7;
+        $tahun = now()->year;
+
+        // Siswa 1 sudah punya nilai berbeda (92); Siswa 2 masih kosong
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ], [
+            'nilai' => 92,
+        ]);
+
+        // 1. Mode kosong_saja: siswa 1 tetap 92, siswa 2 terisi 84
+        $resKosong = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 84,
+                'mode' => 'kosong_saja',
+            ]
+        );
+
+        $resKosong->assertOk()->assertJson(['success' => true]);
+
+        $this->assertEquals(92.0, (float) NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ])->value('nilai'));
+
+        $this->assertEquals(84.0, (float) NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ])->value('nilai'));
+
+        // Pastikan rata_formatif tersinkron ke NilaiRaporMapel untuk siswa 2
+        $rapor2 = NilaiRaporMapel::where([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ])->first();
+        $this->assertNotNull($rapor2);
+        $this->assertEquals(84.0, (float) $rapor2->rata_formatif);
+
+        // 2. Mode timpa + komponen keduanya: siswa 1 dan 2 sama-sama jadi 88 pada ulangan & praktikum
+        $resTimpa = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'keduanya',
+                'nilai' => 88,
+                'mode' => 'timpa',
+            ]
+        );
+
+        $resTimpa->assertOk()->assertJson(['success' => true]);
+
+        $rec1 = NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ])->firstOrFail();
+
+        $this->assertEquals(88.0, (float) $rec1->nilai);
+        $this->assertEquals(88.0, (float) $rec1->nilai_praktik);
+    }
+
+    public function test_salin_bulan_formatif_ke_semua_bulan_semester_dan_hormati_mode_kosong_saja_serta_timpa(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(2)->get();
+        $this->assertCount(2, $siswaList);
+        [$ks1, $ks2] = [$siswaList[0], $siswaList[1]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $bulanSumber = $bulanSemester[0];
+        $bulanKedua = $bulanSemester[1];
+        $bulanKetiga = $bulanSemester[2];
+        $targetBulan = array_slice($bulanSemester, 1);
+        $tahun = now()->year;
+
+        // Jika bulan sumber masih kosong, harus ditolak 422
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan_sumber' => $bulanSumber,
+                'target_bulan' => $targetBulan,
+                'salin_ulangan' => true,
+                'salin_praktik' => false,
+                'mode' => 'kosong_saja',
+            ]
+        )->assertStatus(422);
+
+        // Isi nilai berbeda per siswa pada bulan sumber
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSumber,
+        ], ['nilai' => 86, 'nilai_praktik' => 90]);
+
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSumber,
+        ], ['nilai' => 78, 'nilai_praktik' => 80]);
+
+        // Siswa 1 sudah punya nilai khusus berbeda pada bulan kedua (95)
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKedua,
+        ], ['nilai' => 95]);
+
+        // 1. Salin mode kosong_saja: nilai 95 pada bulan kedua tidak tertimpa, bulan ketiga terisi 86 & praktikum 90
+        $resSalin = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan_sumber' => $bulanSumber,
+                'target_bulan' => $targetBulan,
+                'salin_ulangan' => true,
+                'salin_praktik' => true,
+                'mode' => 'kosong_saja',
+            ]
+        );
+
+        $resSalin->assertOk()->assertJson(['success' => true]);
+
+        $this->assertEquals(95.0, (float) NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKedua,
+        ])->value('nilai'));
+
+        $recKs1B3 = NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKetiga,
+        ])->firstOrFail();
+        $this->assertEquals(86.0, (float) $recKs1B3->nilai);
+        $this->assertEquals(90.0, (float) $recKs1B3->nilai_praktik);
+
+        $recKs2B2 = NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKedua,
+        ])->firstOrFail();
+        $this->assertEquals(78.0, (float) $recKs2B2->nilai);
+        $this->assertEquals(80.0, (float) $recKs2B2->nilai_praktik);
+
+        // 2. Salin mode timpa: bulan kedua siswa 1 sekarang ikut disamakan menjadi 86
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan_sumber' => $bulanSumber,
+                'target_bulan' => [$bulanKedua],
+                'salin_ulangan' => true,
+                'salin_praktik' => false,
+                'mode' => 'timpa',
+            ]
+        )->assertOk()->assertJson(['success' => true]);
+
+        $this->assertEquals(86.0, (float) NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKedua,
+        ])->value('nilai'));
+    }
+
+    public function test_aksi_cepat_formatif_menolak_kepsek_wali_kelas_lain_dan_nilai_terkunci(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kepsek = User::where('role', 'kepsek')->first();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $kelasLain = Kelas::where('id', '!=', $kelas->id)->firstOrFail();
+        $waliLain = User::findOrFail($kelasLain->wali_id);
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanAktif = $semester === 'genap' ? 1 : 7;
+        $tahun = now()->year;
+
+        // Wali kelas lain ditolak 403
+        $this->actingAs($waliLain)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 80,
+                'mode' => 'kosong_saja',
+            ]
+        )->assertStatus(403);
+
+        // Kepsek (read-only) ditolak 403
+        if ($kepsek) {
+            $this->actingAs($kepsek)->postJson(
+                route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+                [
+                    'tahun' => $tahun,
+                    'semester' => $semester,
+                    'bulan' => $bulanAktif,
+                    'komponen' => 'teori',
+                    'nilai' => 80,
+                    'mode' => 'kosong_saja',
+                ]
+            )->assertStatus(403);
+        }
+
+        // Validasi rentang nilai > 100 ditolak 422
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 120,
+                'mode' => 'kosong_saja',
+            ]
+        )->assertStatus(422);
+
+        // Kunci seluruh rapor mapel -> aksi cepat ditolak 403
+        foreach ($kelas->kelasSiswa as $ks) {
+            NilaiRaporMapel::updateOrCreate([
+                'kelas_siswa_id' => $ks->id,
+                'mapel_id' => $mapel->id,
+                'tahun' => $tahun,
+                'semester' => $semester,
+            ], ['is_locked' => true]);
+        }
+
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 85,
+                'mode' => 'timpa',
+            ]
+        )->assertStatus(403);
+    }
+}

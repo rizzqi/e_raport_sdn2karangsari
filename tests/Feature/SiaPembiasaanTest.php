@@ -464,4 +464,66 @@ class SiaPembiasaanTest extends TestCase
             ])->assertStatus(404);
         }
     }
+
+    public function test_pembiasaan_dan_kehadiran_satu_input_tanpa_switcher_sts_sas_dan_tampil_di_raport_sts_maupun_sas(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $ks = $kelas->kelasSiswa()->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $pembiasaan = Pembiasaan::aktif()->firstOrFail();
+
+        // 1. Halaman SIA & Pembiasaan khusus dan Tab Pembiasaan tidak menampilkan switcher STS/SAS
+        $pageDedicated = $this->actingAs($admin)->get(route('kelas.sia-pembiasaan.index', $kelas->id));
+        $pageDedicated->assertOk();
+        $pageDedicated->assertDontSee('STS (Tengah)');
+        $pageDedicated->assertDontSee('SAS (Akhir)');
+        $pageDedicated->assertSee('Berlaku untuk Semua Raport');
+
+        $pageTab = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'pembiasaan',
+        ]));
+        $pageTab->assertOk();
+        $pageTab->assertDontSee('STS (Tengah)');
+        $pageTab->assertDontSee('SAS (Akhir)');
+        $pageTab->assertSee('Berlaku untuk Semua Raport');
+
+        // 2. Autosave Pembiasaan & Kehadiran tanpa parameter periode -> sinkron ke STS & SAS
+        $autosaveUrl = route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id);
+
+        $this->actingAs($admin)->postJson($autosaveUrl, [
+            'kelas_siswa_id' => $ks->id,
+            'field' => 'pembiasaan',
+            'pembiasaan_id' => $pembiasaan->id,
+            'value' => 'Sangat Baik',
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->actingAs($admin)->postJson($autosaveUrl, [
+            'kelas_siswa_id' => $ks->id,
+            'field' => 'alpa',
+            'value' => 4,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        // Pastikan muncul identik di preview Rapor STS maupun SAS
+        $previewSts = $this->actingAs($admin)->get(route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sts']));
+        $previewSts->assertOk()->assertSee('Peringatan: Ambang Batas Kehadiran Terlampaui!');
+
+        $previewSas = $this->actingAs($admin)->get(route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sas']));
+        $previewSas->assertOk()->assertSee('Peringatan: Ambang Batas Kehadiran Terlampaui!');
+
+        $this->assertDatabaseHas('nilai_pembiasaan', [
+            'kelas_siswa_id' => $ks->id,
+            'pembiasaan_id' => $pembiasaan->id,
+            'periode' => 'sts',
+            'predikat' => 'Sangat Baik',
+        ]);
+        $this->assertDatabaseHas('nilai_pembiasaan', [
+            'kelas_siswa_id' => $ks->id,
+            'pembiasaan_id' => $pembiasaan->id,
+            'periode' => 'sas',
+            'predikat' => 'Sangat Baik',
+        ]);
+    }
 }

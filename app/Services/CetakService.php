@@ -3,11 +3,9 @@
 namespace App\Services;
 
 use App\Http\Controllers\NilaiFormatifBulananController;
-use App\Models\Kehadiran;
 use App\Models\Kelas;
 use App\Models\Nilai;
 use App\Models\NilaiFormatifBulanan;
-use App\Models\NilaiPembiasaan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
 use App\Models\Sekolah;
@@ -516,15 +514,9 @@ class CetakService
             }
 
             $ksIds = $ksList->pluck('id');
-            $allNilaiPem = NilaiPembiasaan::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', $periode)
-                ->get()
-                ->groupBy('kelas_siswa_id');
+            $allNilaiPem = HitungNilaiService::getPembiasaanKelasMap($ksIds);
 
-            $allKehadiran = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', $periode)
-                ->get()
-                ->keyBy('kelas_siswa_id');
+            $allKehadiran = HitungNilaiService::getKehadiranKelasMap($ksIds);
 
             $ekskulSiswaMap = $this->hitungService->getEkstrakurikulerSiswaMap($ksIds, $periode);
 
@@ -534,7 +526,7 @@ class CetakService
                     'kelasSiswa' => $ks,
                     'siswa' => $ks->siswa,
                     'hasilNilai' => $this->hitungService->hitungNilaiSiswa($ks, $periode, null, null, null, $filterMapelId),
-                    'nilaiPemList' => isset($allNilaiPem[$ks->id]) ? $allNilaiPem[$ks->id]->keyBy('pembiasaan_id') : collect(),
+                    'nilaiPemList' => $allNilaiPem->get($ks->id, collect()),
                     'ekskulListSiswa' => $ekskulSiswaMap->get($ks->id, []),
                     'kehadiran' => $allKehadiran->get($ks->id) ?? (object) ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
                 ];
@@ -579,10 +571,7 @@ class CetakService
             }
 
             $ksIds = $ksList->pluck('id');
-            $kehadiranList = Kehadiran::whereIn('kelas_siswa_id', $ksIds)
-                ->where('periode', $periode)
-                ->get()
-                ->keyBy('kelas_siswa_id');
+            $kehadiranList = HitungNilaiService::getKehadiranKelasMap($ksIds);
 
             $result[] = [
                 'kelas' => $kelas,

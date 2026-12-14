@@ -1,25 +1,19 @@
 @if($tab === 'ekstrakurikuler')
-    @php
-        $ekskulRouteParams = fn (string $targetPeriode) => array_filter([
-            'kelas' => $kelas->id,
-            'mapel' => $mapel->id ?? null,
-            'tab' => 'ekstrakurikuler',
-            'periode' => $targetPeriode,
-            'tahun' => $tahun,
-        ], fn ($value) => $value !== null);
-    @endphp
-
     <div class="space-y-4">
-        {{-- Header & Switcher Periode --}}
+        {{-- Header Ekstrakurikuler Terpadu (Tanpa Pemisahan STS/SAS) --}}
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                         <i class="fa-solid fa-campground text-teal-600"></i>
-                        <span>Nilai Ekstrakurikuler Siswa ({{ strtoupper($periodeEkskul) }})</span>
+                        <span>Nilai Ekstrakurikuler Siswa</span>
                     </h2>
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
                         {{ $countEkskulSiswa }}/{{ $kelasSiswaList->count() }} Siswa Memiliki Ekskul
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                        <i class="fa-solid fa-layer-group text-[10px] text-slate-500"></i>
+                        <span>1 Input &middot; Berlaku untuk Semua Raport</span>
                     </span>
                     @if(! auth()->user()->isKepsek())
                         <span id="ekskulAutosaveBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -29,22 +23,8 @@
                     @endif
                 </div>
                 <p class="text-xs text-slate-500">
-                    Pilih predikat hanya pada kegiatan ekstrakurikuler yang diikuti siswa. Biarkan <strong>- Tidak Ikut -</strong> jika siswa tidak mengikuti kegiatan tersebut agar tidak muncul di raport siswa.
+                    Cukup diisi <strong>satu kali</strong> untuk satu semester (otomatis tampil di cetak raport STS maupun SAS). Biarkan <strong>- Tidak Ikut -</strong> jika siswa tidak mengikuti kegiatan tersebut.
                 </p>
-            </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Periode Raport:</span>
-                <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-                    <a href="{{ route('kelas.mapel.nilai', $ekskulRouteParams('sts')) }}"
-                       class="px-3 py-1.5 rounded-lg text-xs font-bold transition {{ $periodeEkskul === 'sts' ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        STS (Tengah)
-                    </a>
-                    <a href="{{ route('kelas.mapel.nilai', $ekskulRouteParams('sas')) }}"
-                       class="px-3 py-1.5 rounded-lg text-xs font-bold transition {{ $periodeEkskul === 'sas' ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        SAS (Akhir)
-                    </a>
-                </div>
             </div>
         </div>
 
@@ -61,7 +41,6 @@
         @else
             <form id="formEkstrakurikuler" action="{{ route('kelas.ekstrakurikuler.simpan', $kelas->id) }}" method="POST" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 @csrf
-                <input type="hidden" name="periode" value="{{ $periodeEkskul }}">
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
 
                 <div class="overflow-x-auto">
@@ -106,8 +85,7 @@
                                             <div class="space-y-1.5"
                                                  data-ekskul-cell
                                                  data-ks-id="{{ $ks->id }}"
-                                                 data-ekskul-id="{{ $eks->id }}"
-                                                 data-periode="{{ $periodeEkskul }}">
+                                                 data-ekskul-id="{{ $eks->id }}">
                                                 <select name="ekskul[{{ $ks->id }}][{{ $eks->id }}][predikat]"
                                                         onchange="onEkskulPredikatChange(this)"
                                                         class="ekskul-predikat-select w-full px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition focus:ring-2 focus:ring-teal-500 {{ $selectedPredikat !== '' ? 'border-teal-300 bg-teal-50/40 text-teal-900' : 'border-slate-200 bg-white text-slate-500' }}">
@@ -148,7 +126,7 @@
                         <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
                             <p class="flex items-center gap-1.5">
                                 <i class="fa-solid fa-cloud-arrow-up text-teal-600"></i>
-                                <span>Simpan otomatis aktif ({{ strtoupper($periodeEkskul) }}) &mdash; predikat &amp; catatan langsung tersimpan tanpa perlu tekan Simpan. Keterangan kosong dibuatkan narasi otomatis di raport.</span>
+                                <span>Simpan otomatis aktif &mdash; predikat &amp; catatan langsung tersimpan dan berlaku untuk semua raport. Keterangan kosong dibuatkan narasi otomatis di raport.</span>
                             </p>
                             @if(! auth()->user()->isKepsek())
                                 <span id="ekskulAutosaveFooterBadge"
@@ -294,7 +272,6 @@
                             body: JSON.stringify({
                                 kelas_siswa_id: parseInt(cellEl.dataset.ksId, 10),
                                 ekstrakurikuler_id: parseInt(cellEl.dataset.ekskulId, 10),
-                                periode: cellEl.dataset.periode,
                                 predikat: selectEl.value || null,
                                 keterangan: noteEl.value.trim() || null,
                             }),

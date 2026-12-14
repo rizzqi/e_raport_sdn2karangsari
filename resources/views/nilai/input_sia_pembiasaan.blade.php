@@ -31,18 +31,6 @@
 
         <!-- Toolbar Aksi Cepat -->
         <div class="flex flex-wrap items-center gap-2">
-            <!-- Pilihan Periode STS / SAS -->
-            <div class="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 text-xs font-bold">
-                <a href="{{ route('kelas.sia-pembiasaan.index', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
-                   class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sts' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
-                   STS (Tengah)
-                </a>
-                <a href="{{ route('kelas.sia-pembiasaan.index', ['kelas' => $kelas->id, 'periode' => 'sas']) }}"
-                   class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sas' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
-                   SAS (Akhir)
-                </a>
-            </div>
-
             <!-- Tombol Impor File (Excel / PDF) -->
             <button type="button" onclick="document.getElementById('modalImportSiaPembiasaan').classList.remove('hidden')"
                 class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center"
@@ -52,12 +40,12 @@
 
             <!-- Menu Unduh Template -->
             <div class="flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden shadow-2xs">
-                <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx', 'periode' => $periode]) }}"
+                <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx']) }}"
                     class="px-3 py-2 text-slate-700 hover:bg-slate-50 font-bold text-xs transition flex items-center border-r border-slate-200"
                     title="Unduh format spreadsheet .xlsx resmi untuk SIA & Pembiasaan">
                     <i class="fa-solid fa-file-excel mr-1.5 text-emerald-600"></i> Template (.xlsx)
                 </a>
-                <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'csv', 'periode' => $periode]) }}"
+                <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'csv']) }}"
                     class="px-2.5 py-2 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition flex items-center"
                     title="Unduh format CSV">
                     .CSV
@@ -65,9 +53,8 @@
             </div>
 
             <!-- Tombol Tarik dari Absensi Bulanan -->
-            <form action="{{ route('kelas.sia-pembiasaan.tarik-absensi', $kelas->id) }}" method="POST" onsubmit="return confirm('Tarik akumulasi kehadiran dari absensi bulanan untuk periode {{ strtoupper($periode) }}? Nilai Sakit, Izin, dan Alpa saat ini akan diperbarui dengan hitungan dari modul absensi bulanan.')">
+            <form action="{{ route('kelas.sia-pembiasaan.tarik-absensi', $kelas->id) }}" method="POST" onsubmit="return confirm('Tarik akumulasi kehadiran dari absensi bulanan semester ini? Nilai Sakit, Izin, dan Alpa saat ini akan diperbarui dengan hitungan dari modul absensi bulanan.')">
                 @csrf
-                <input type="hidden" name="periode" value="{{ $periode }}">
                 <input type="hidden" name="tahun" value="{{ now()->year }}">
                 <button type="submit" class="px-3 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-300 font-bold rounded-xl text-xs transition flex items-center shadow-2xs"
                     title="Tarik otomatis akumulasi Sakit, Izin, dan Alpa dari modul Absensi Bulanan">
@@ -75,7 +62,7 @@
                 </button>
             </form>
 
-            <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id, 'periode' => $periode]) }}"
+            <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id]) }}"
                class="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold rounded-xl text-xs transition flex items-center shadow-2xs"
                title="Kembali ke Pengisian Nilai Mata Pelajaran">
                 <i class="fa-solid fa-table-cells mr-1.5 text-emerald-600"></i> Input Nilai Mapel
@@ -130,25 +117,27 @@
     <form id="formSiaPembiasaan"
           action="{{ route('kelas.sia-pembiasaan.simpan', $kelas->id) }}"
           method="POST"
-          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}"
-          data-periode="{{ $periode }}">
+          data-autosave-url="{{ route('kelas.mapel.nilai.autosave-pembiasaan', $kelas->id, false) }}">
         @csrf
-        <input type="hidden" name="periode" value="{{ $periode }}">
 
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
-                            <i class="fa-solid fa-table-list text-amber-500 mr-2"></i> Matriks Nilai Karakter &amp; Kehadiran &bull; Periode {{ strtoupper($periode) }}
+                            <i class="fa-solid fa-table-list text-amber-500 mr-2"></i> Matriks Nilai Karakter &amp; Kehadiran
                         </h2>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            <i class="fa-solid fa-layer-group text-[10px] text-slate-500"></i>
+                            <span>1 Input &middot; Berlaku untuk Semua Raport</span>
+                        </span>
                         <span id="siaAutosaveTopBadge"
                               class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
                             <span>Simpan Otomatis Aktif</span>
                         </span>
                     </div>
-                    <p class="text-xs text-slate-400 mt-0.5">Total {{ $kelasSiswaList->count() }} siswa. Isi jumlah hari ketidakhadiran (S, I, A) dan predikat pembiasaan &mdash; semua perubahan langsung tersimpan otomatis.</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Total {{ $kelasSiswaList->count() }} siswa. Cukup diisi satu kali per semester &mdash; otomatis tampil di cetak raport STS maupun SAS.</p>
                 </div>
             </div>
 
@@ -309,7 +298,7 @@
                     </button>
                 </div>
 
-                <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id, 'periode' => $periode]) }}"
+                <a href="{{ route('nilai.input.kelas', ['kelas' => $kelas->id]) }}"
                    class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs shadow-2xs transition flex items-center gap-1.5 shrink-0">
                     <i class="fa-solid fa-table-cells text-emerald-600"></i>
                     <span>Kembali ke Input Nilai Mapel</span>
@@ -350,26 +339,17 @@
         <form action="{{ route('kelas.sia-pembiasaan.import', $kelas->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
             @csrf
 
-            <!-- Pilihan Periode Penilaian -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Periode Penilaian *</label>
-                <select name="periode" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500">
-                    <option value="sts" {{ $periode === 'sts' ? 'selected' : '' }}>STS (Sumatif Tengah Semester)</option>
-                    <option value="sas" {{ $periode === 'sas' ? 'selected' : '' }}>SAS (Sumatif Akhir Semester)</option>
-                </select>
-            </div>
-
             <!-- Download Template Box -->
             <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-start space-x-2">
                     <i class="fa-solid fa-file-excel text-amber-600 text-base mt-0.5 shrink-0"></i>
                     <div class="text-xs text-amber-950">
                         <p class="font-bold">Unduh Template Resmi (.xlsx)</p>
-                        <p class="text-[11px] text-amber-800">Template memuat daftar siswa sekelas dan kolom Sakit, Izin, Alpa serta 8 aspek pembiasaan.</p>
+                        <p class="text-[11px] text-amber-800">Template memuat daftar siswa sekelas dan kolom Sakit, Izin, Alpa serta 8 aspek pembiasaan (berlaku untuk semua raport).</p>
                     </div>
                 </div>
                 <div class="shrink-0">
-                    <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx', 'periode' => $periode]) }}"
+                    <a href="{{ route('kelas.sia-pembiasaan.template', ['kelas' => $kelas->id, 'format' => 'xlsx']) }}"
                        class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition flex items-center shadow-xs">
                         <i class="fa-solid fa-download mr-1.5"></i> Unduh .XLSX
                     </a>

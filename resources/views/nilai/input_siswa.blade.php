@@ -56,7 +56,7 @@
                 </a>
             @endif
 
-            <a href="{{ route('kelas.sia-pembiasaan.index', ['kelas' => $kelas->id, 'periode' => $periode]) }}"
+            <a href="{{ route('kelas.sia-pembiasaan.index', ['kelas' => $kelas->id]) }}"
                class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition flex items-center shadow-sm"
                title="Buka Form SIA & Pembiasaan Seluruh Siswa Sekelas">
                 <i class="fa-solid fa-clipboard-user mr-1.5"></i> SIA Sekelas
@@ -170,6 +170,7 @@
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                             <i class="fa-solid fa-star text-amber-500 mr-2"></i> Karakter &amp; Pembiasaan
                         </h2>
+                        <span class="text-[10px] font-semibold text-slate-400">1 Input Semester</span>
                     </div>
 
                     <div class="space-y-3">
@@ -201,7 +202,7 @@
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                             <i class="fa-solid fa-campground text-teal-600 mr-2"></i> Ekstrakurikuler
                         </h2>
-                        <span class="text-[10px] font-semibold text-slate-400">Opsional</span>
+                        <span class="text-[10px] font-semibold text-slate-400">1 Input Semester</span>
                     </div>
 
                     <div class="space-y-3">
@@ -240,10 +241,11 @@
 
                 <!-- KEHADIRAN -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
-                    <div class="border-b border-slate-100 pb-3">
+                    <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                             <i class="fa-solid fa-clipboard-user text-blue-600 mr-2"></i> Ketidakhadiran (Hari)
                         </h2>
+                        <span class="text-[10px] font-semibold text-slate-400">1 Input Semester</span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2">

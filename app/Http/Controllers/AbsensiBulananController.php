@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
 use App\Models\Sekolah;
+use App\Services\HitungNilaiService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -169,55 +169,30 @@ class AbsensiBulananController extends Controller
     }
 
     /**
-     * Hitung akumulasi bulanan dan perbarui tabel kehadiran semester (STS & SAS).
+     * Hitung akumulasi bulanan semester aktif dan perbarui tabel kehadiran rapor secara terpadu (tanpa pemisahan STS/SAS).
      */
     protected function sinkronisasiKeRaport(Kelas $kelas, int $tahun): void
     {
         $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
 
-        // Semester Ganjil: Juli(7) s/d Des(12). STS: 7-9, SAS: 7-12
-        // Semester Genap: Jan(1) s/d Juni(6). STS: 1-3, SAS: 1-6
-        if ($semester === 'genap') {
-            $bulanSts = [1, 2, 3];
-            $bulanSas = [1, 2, 3, 4, 5, 6];
-        } else {
-            $bulanSts = [7, 8, 9];
-            $bulanSas = [7, 8, 9, 10, 11, 12];
-        }
+        // Semester Ganjil: Juli(7) s/d Des(12); Semester Genap: Jan(1) s/d Juni(6)
+        $bulanSemester = $semester === 'genap'
+            ? [1, 2, 3, 4, 5, 6]
+            : [7, 8, 9, 10, 11, 12];
 
         foreach ($kelas->kelasSiswa as $ks) {
-            // Hitung STS
-            $stsRecords = KehadiranBulanan::where('kelas_siswa_id', $ks->id)
+            $records = KehadiranBulanan::where('kelas_siswa_id', $ks->id)
                 ->where('tahun', $tahun)
-                ->whereIn('bulan', $bulanSts)
+                ->whereIn('bulan', $bulanSemester)
                 ->get();
 
-            if ($stsRecords->isNotEmpty()) {
-                Kehadiran::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'periode' => 'sts',
-                ], [
-                    'sakit' => $stsRecords->sum('sakit'),
-                    'izin' => $stsRecords->sum('izin'),
-                    'alpa' => $stsRecords->sum('alpa'),
-                ]);
-            }
-
-            // Hitung SAS
-            $sasRecords = KehadiranBulanan::where('kelas_siswa_id', $ks->id)
-                ->where('tahun', $tahun)
-                ->whereIn('bulan', $bulanSas)
-                ->get();
-
-            if ($sasRecords->isNotEmpty()) {
-                Kehadiran::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'periode' => 'sas',
-                ], [
-                    'sakit' => $sasRecords->sum('sakit'),
-                    'izin' => $sasRecords->sum('izin'),
-                    'alpa' => $sasRecords->sum('alpa'),
-                ]);
+            if ($records->isNotEmpty()) {
+                HitungNilaiService::simpanKehadiranTerpadu(
+                    $ks->id,
+                    (int) $records->sum('sakit'),
+                    (int) $records->sum('izin'),
+                    (int) $records->sum('alpa')
+                );
             }
         }
     }

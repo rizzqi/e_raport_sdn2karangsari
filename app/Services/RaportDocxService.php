@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Kehadiran;
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
-use App\Models\NilaiPembiasaan;
 use App\Models\Pembiasaan;
 use App\Models\Sekolah;
 use Carbon\Carbon;
@@ -246,10 +245,7 @@ class RaportDocxService
         $section->addText('PERKEMBANGAN KARAKTER DAN KEHADIRAN', 'boldText', ['spaceAfter' => 50]);
 
         $pembiasaanList = Pembiasaan::aktif()->get();
-        $nilaiPemList = NilaiPembiasaan::where('kelas_siswa_id', $ks->id)
-            ->where('periode', $periode)
-            ->get()
-            ->keyBy('pembiasaan_id');
+        $nilaiPemList = HitungNilaiService::getPembiasaanKelasMap([$ks->id])->get($ks->id, collect());
 
         $bottomTable = $section->addTable($tableStyle);
         $rowBH = $bottomTable->addRow(300);
@@ -257,9 +253,7 @@ class RaportDocxService
         $rowBH->addCell(1600, ['bgColor' => 'EAEAEA'])->addText('Predikat', 'tableHeader', ['alignment' => Jc::CENTER]);
         $rowBH->addCell(1800, ['bgColor' => 'EAEAEA'])->addText('Kehadiran', 'tableHeader', ['alignment' => Jc::CENTER]);
 
-        $kehadiran = Kehadiran::where('kelas_siswa_id', $ks->id)
-            ->where('periode', $periode)
-            ->first();
+        $kehadiran = HitungNilaiService::getKehadiranKelasMap([$ks->id])->get($ks->id);
         $sakit = $kehadiran ? $kehadiran->sakit : 0;
         $izin = $kehadiran ? $kehadiran->izin : 0;
         $alpa = $kehadiran ? $kehadiran->alpa : 0;

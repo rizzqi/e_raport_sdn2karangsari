@@ -361,4 +361,51 @@ class EkstrakurikulerTest extends TestCase
         $this->assertStringContainsString('Pramuka', $xml);
         $this->assertStringContainsString('Aktif latihan futsal setiap pekan.', $xml);
     }
+
+    public function test_ekstrakurikuler_satu_input_tanpa_switcher_sts_sas_dan_tampil_di_raport_sts_maupun_sas(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $ks = KelasSiswa::where('kelas_id', $kelas->id)->firstOrFail();
+        $pramuka = Ekstrakurikuler::where('nama', 'Pramuka')->firstOrFail();
+
+        // Halaman ekstrakurikuler tidak menampilkan pemilih STS/SAS lagi
+        $page = $this->actingAs($admin)->get(route('kelas.ekstrakurikuler.index', $kelas->id));
+        $page->assertOk();
+        $page->assertDontSee('STS (Tengah)');
+        $page->assertDontSee('SAS (Akhir)');
+        $page->assertSee('Berlaku untuk Semua Raport');
+
+        // 1 kali simpan (tanpa kirim periode)
+        $this->actingAs($admin)->postJson(route('kelas.mapel.nilai.autosave-ekstrakurikuler', $kelas->id), [
+            'kelas_siswa_id' => $ks->id,
+            'ekstrakurikuler_id' => $pramuka->id,
+            'predikat' => 'Sangat Baik',
+            'keterangan' => 'Satu input tampil di STS dan SAS.',
+        ])->assertOk()->assertJson(['success' => true, 'status' => 'saved']);
+
+        // Otomatis tampil di preview Raport STS maupun SAS
+        $this->actingAs($admin)
+            ->get(route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sts']))
+            ->assertOk()
+            ->assertSee('Satu input tampil di STS dan SAS.');
+
+        $this->actingAs($admin)
+            ->get(route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sas']))
+            ->assertOk()
+            ->assertSee('Satu input tampil di STS dan SAS.');
+
+        // Hapus kepesertaan -> hilang dari STS maupun SAS
+        $this->actingAs($admin)->postJson(route('kelas.mapel.nilai.autosave-ekstrakurikuler', $kelas->id), [
+            'kelas_siswa_id' => $ks->id,
+            'ekstrakurikuler_id' => $pramuka->id,
+            'predikat' => null,
+            'keterangan' => null,
+        ])->assertOk()->assertJson(['success' => true, 'status' => 'deleted']);
+
+        $this->assertDatabaseMissing('nilai_ekstrakurikuler', [
+            'kelas_siswa_id' => $ks->id,
+            'ekstrakurikuler_id' => $pramuka->id,
+        ]);
+    }
 }
