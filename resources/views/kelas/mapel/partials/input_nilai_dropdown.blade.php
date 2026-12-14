@@ -66,6 +66,25 @@
 
         <div class="py-1">
             <div class="px-3.5 py-1 text-[10px] font-black uppercase text-slate-400 bg-slate-50 tracking-wider">
+                Input Cepat (Semua Komponen)
+            </div>
+
+            @if($mapel)
+                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sekaligus', 'tahun' => $tahun]) }}"
+                   class="flex items-center justify-between gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 sm:px-3.5 text-xs font-semibold transition {{ $activeMode === 'sekaligus' ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-700 hover:bg-emerald-50/70 hover:text-emerald-800' }}">
+                    <span class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-md bg-emerald-600 text-white font-black text-[10px] flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-bolt"></i>
+                        </span>
+                        <span>Isi Sekaligus</span>
+                    </span>
+                    <span class="text-[10px] text-emerald-700 font-bold">1 Nilai &rarr; Semua</span>
+                </a>
+            @endif
+        </div>
+
+        <div class="py-1">
+            <div class="px-3.5 py-1 text-[10px] font-black uppercase text-slate-400 bg-slate-50 tracking-wider">
                 4 Form Input Terpisah (1 Arah)
             </div>
 

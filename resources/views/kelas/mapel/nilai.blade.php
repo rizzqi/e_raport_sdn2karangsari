@@ -7,6 +7,7 @@
     $pageTitleMap = [
         'pembiasaan' => 'Pembiasaan & Kehadiran (SIA)',
         'ekstrakurikuler' => 'Nilai Ekstrakurikuler',
+        'sekaligus' => 'Form Isi Sekaligus (1 Nilai → Semua Komponen)',
         'formatif' => 'Form Input Formatif Bulanan',
         'sts' => 'Form Input Nilai STS',
         'sas' => 'Form Input Nilai SAS',
@@ -15,7 +16,7 @@
     ];
     $pageTitle = $pageTitleMap[$tab] ?? $pageTitleMap['mapel'];
 
-    $mapelSwitchTab = in_array($tab, ['formatif', 'sts', 'sas', 'rapor', 'mapel'], true) ? $tab : 'mapel';
+    $mapelSwitchTab = in_array($tab, ['sekaligus', 'formatif', 'sts', 'sas', 'rapor', 'mapel'], true) ? $tab : 'mapel';
     $isNonMapelTab = in_array($tab, ['pembiasaan', 'ekstrakurikuler'], true);
     $nilaiMapelItems = $allMapel->map(function ($m) use ($kelas, $mapel, $mapelSwitchTab, $isNonMapelTab, $tahun, $progressMapel, $totalSiswa) {
         $doneCount = $progressMapel[$m->id] ?? 0;
@@ -483,6 +484,15 @@
                        title="Buka input Nilai SAS">
                         SAS <strong class="font-bold text-slate-700 font-mono" id="statSasFilled">{{ $countSasFilled ?? 0 }}/{{ $totalSiswa }}</strong>
                     </a>
+                    @if(! auth()->user()->isKepsek() && ! $isAnyLocked)
+                        <span class="text-slate-300">&middot;</span>
+                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sekaligus', 'tahun' => $tahun]) }}"
+                           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition"
+                           title="Isi 1 nilai per siswa agar otomatis terisi ke Formatif Harian, Bulanan, STS, dan SAS sekaligus">
+                            <i class="fa-solid fa-bolt text-[9px]"></i>
+                            <span>Isi Sekaligus</span>
+                        </a>
+                    @endif
                 </div>
             </div>
         @endif
@@ -702,6 +712,12 @@
     <!-- ========================================================================================= -->
     <!-- FORM STS & FORM SAS TERPISAH                                                              -->
     <!-- ========================================================================================= -->
+    @if($tab === 'sekaligus')
+        <div class="relative z-0">
+            @include('kelas.mapel.partials.form_isi_sekaligus')
+        </div>
+    @endif
+
     @if($tab === 'sts')
         <div class="relative z-0">
             @include('kelas.mapel.partials.form_sts_sas', ['mode' => 'sts'])
@@ -1009,6 +1025,11 @@
                  seragamMode: 'kosong_saja',
                  seragamSelectedIds: [],
                  seragamSearch: '',
+                 seragamSemuaBulan: true,
+                 seragamIsiHarian: false,
+                 seragamIsiBulanan: true,
+                 seragamIsiSts: false,
+                 seragamIsiSas: false,
                  seragamLoading: false,
                  seragamError: '',
                  modalSamakanBulan: false,
@@ -1070,6 +1091,13 @@
                  resetPilihanSeragamSiswa() {
                      this.seragamSelectedIds = [];
                  },
+                 centangSemuaKomponenSeragam() {
+                     this.seragamIsiHarian = true;
+                     this.seragamIsiBulanan = true;
+                     this.seragamSemuaBulan = true;
+                     this.seragamIsiSts = true;
+                     this.seragamIsiSas = true;
+                 },
                  bukaModalIsiSeragam() {
                      this.ensureBulan(this.activeBulan);
                      const cur = this.kolomBulan[this.activeBulan];
@@ -1082,6 +1110,11 @@
                      }
                      this.seragamMode = 'kosong_saja';
                      this.seragamSearch = '';
+                     this.seragamIsiBulanan = true;
+                     this.seragamIsiHarian = false;
+                     this.seragamIsiSts = false;
+                     this.seragamIsiSas = false;
+                     this.seragamSemuaBulan = false;
                      this.pilihKosongSeragamSiswa();
                      if (this.seragamSelectedIds.length === 0) {
                          this.pilihSemuaSeragamSiswa();
@@ -1128,6 +1161,10 @@
                          this.seragamError = 'Centang minimal satu siswa terlebih dahulu.';
                          return;
                      }
+                     if (!this.seragamIsiBulanan && !this.seragamIsiHarian && !this.seragamIsiSts && !this.seragamIsiSas) {
+                         this.seragamError = 'Centang minimal satu komponen tujuan (Harian, Bulanan, STS, atau SAS).';
+                         return;
+                     }
                      this.seragamLoading = true;
                      this.seragamError = '';
                      try {
@@ -1141,6 +1178,11 @@
                              komponen: this.seragamKomponen,
                              nilai: num,
                              mode: this.seragamMode === 'pilih_siswa' ? 'timpa' : this.seragamMode,
+                             semua_bulan: Boolean(this.seragamSemuaBulan),
+                             isi_bulanan: Boolean(this.seragamIsiBulanan),
+                             isi_harian: Boolean(this.seragamIsiHarian),
+                             isi_sts: Boolean(this.seragamIsiSts),
+                             isi_sas: Boolean(this.seragamIsiSas),
                          };
                          if (this.seragamMode === 'pilih_siswa') {
                              payload.siswa_ids = this.seragamSelectedIds;
@@ -1735,13 +1777,47 @@
                             </div>
 
                             <div>
-                                <label class="block font-bold text-slate-700 mb-1.5">Kolom Target:</label>
+                                <label class="block font-bold text-slate-700 mb-1.5">Kolom Bulanan:</label>
                                 <select x-model="seragamKomponen" class="w-full px-3 py-2.5 h-[46px] border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                                     <option value="teori">Ulangan Bulanan</option>
                                     <option value="praktik">Praktikum</option>
                                     <option value="keduanya">Ulangan Bulanan &amp; Praktikum</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <!-- Target Komponen Tujuan (Bisa Langsung Harian + Bulanan Semua Bulan + STS + SAS) -->
+                        <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold text-slate-700">Terapkan ke Komponen:</span>
+                                <button type="button" @click="centangSemuaKomponenSeragam()"
+                                        class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px] transition cursor-pointer flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt text-[9px]"></i>
+                                    <span>Samakan Semua (Harian + Bulanan + STS + SAS)</span>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="seragamIsiHarian" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                    <span>Formatif Harian</span>
+                                </label>
+                                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="seragamIsiBulanan" class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
+                                    <span>Formatif Bulanan</span>
+                                </label>
+                                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="seragamIsiSts" class="rounded text-amber-600 focus:ring-amber-500 border-slate-300">
+                                    <span>Nilai STS</span>
+                                </label>
+                                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                    <input type="checkbox" x-model="seragamIsiSas" class="rounded text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                                    <span>Nilai SAS</span>
+                                </label>
+                            </div>
+                            <label x-show="seragamIsiHarian || seragamIsiBulanan" class="inline-flex items-center gap-2 pt-0.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                                <input type="checkbox" x-model="seragamSemuaBulan" class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
+                                <span>Berlaku ke <strong>semua bulan semester</strong> ({{ $semester === 'genap' ? 'JAN–JUN' : 'JUL–DES' }})</span>
+                            </label>
                         </div>
 
                         <div class="space-y-2">

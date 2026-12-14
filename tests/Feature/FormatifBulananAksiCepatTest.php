@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
+use App\Models\Nilai;
 use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiRaporMapel;
+use App\Models\PenilaianFormatifHarian;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Tests\TestCase;
@@ -389,5 +392,166 @@ class FormatifBulananAksiCepatTest extends TestCase
                 ]
             )->assertStatus(422);
         }
+    }
+
+    public function test_isi_sekaligus_satu_nilai_per_siswa_otomatis_mengisi_harian_bulanan_sts_sas_dan_rapor(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kepsek = User::where('role', 'kepsek')->first();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(2)->get();
+        $this->assertCount(2, $siswaList);
+        [$ks1, $ks2] = [$siswaList[0], $siswaList[1]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $tahun = now()->year;
+
+        // 1. Halaman tab=sekaligus dapat dibuka
+        $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'sekaligus',
+            'tahun' => $tahun,
+        ]))->assertOk()->assertSee('Isi Sekaligus');
+
+        // 2. Kepsek (read-only) ditolak 403
+        if ($kepsek) {
+            $this->actingAs($kepsek)->postJson(
+                route('kelas.mapel.nilai.isi-sekaligus', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+                [
+                    'tahun' => $tahun,
+                    'semester' => $semester,
+                    'nilai' => [$ks1->id => 85],
+                    'isi_harian' => true,
+                    'isi_bulanan' => true,
+                    'isi_sts' => true,
+                    'isi_sas' => true,
+                    'target_bulan' => $bulanSemester,
+                    'mode' => 'timpa',
+                ]
+            )->assertStatus(403);
+        }
+
+        // 3. Terapkan 1 nilai berbeda per siswa -> otomatis mengisi Harian (auto buat Harian 1), Bulanan (6 bln), STS, SAS, & Nilai Rapor
+        $res = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.isi-sekaligus', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'nilai' => [
+                    $ks1->id => 85,
+                    $ks2->id => 92,
+                ],
+                'isi_harian' => true,
+                'isi_bulanan' => true,
+                'isi_bulanan_praktik' => false,
+                'isi_sts' => true,
+                'isi_sas' => true,
+                'target_bulan' => $bulanSemester,
+                'mode' => 'timpa',
+            ]
+        );
+
+        $res->assertOk()->assertJson([
+            'success' => true,
+            'changed_students' => 2,
+        ]);
+
+        // Cek kolom PenilaianFormatifHarian terbuat otomatis di semua 6 bulan & nilainya terisi
+        $penilaianIds = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanSemester)
+            ->pluck('id');
+        $this->assertCount(6, $penilaianIds);
+
+        foreach ($penilaianIds as $pId) {
+            $this->assertEquals(85.0, (float) NilaiFormatifHarian::where('penilaian_formatif_harian_id', $pId)->where('kelas_siswa_id', $ks1->id)->value('nilai'));
+            $this->assertEquals(92.0, (float) NilaiFormatifHarian::where('penilaian_formatif_harian_id', $pId)->where('kelas_siswa_id', $ks2->id)->value('nilai'));
+        }
+
+        // Cek Formatif Bulanan terisi di semua 6 bulan
+        foreach ($bulanSemester as $bNum) {
+            $this->assertEquals(85.0, (float) NilaiFormatifBulanan::where([
+                'kelas_siswa_id' => $ks1->id,
+                'mapel_id' => $mapel->id,
+                'tahun' => $tahun,
+                'bulan' => $bNum,
+            ])->value('nilai'));
+        }
+
+        // Cek STS & SAS
+        $this->assertEquals(85.0, (float) Nilai::where(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapel->id, 'periode' => 'sts'])->value('sumatif'));
+        $this->assertEquals(85.0, (float) Nilai::where(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapel->id, 'periode' => 'sas'])->value('sumatif'));
+        $this->assertEquals(92.0, (float) Nilai::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'periode' => 'sts'])->value('sumatif'));
+        $this->assertEquals(92.0, (float) Nilai::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'periode' => 'sas'])->value('sumatif'));
+
+        // Cek NilaiRaporMapel otomatis sinkron dan tepat = 85 & 92
+        $rapor1 = NilaiRaporMapel::where(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'semester' => $semester])->firstOrFail();
+        $this->assertEquals(85.0, (float) $rapor1->rata_formatif);
+        $this->assertEquals(85.0, (float) $rapor1->nilai_uts);
+        $this->assertEquals(85.0, (float) $rapor1->nilai_uas);
+        $this->assertEquals(85.0, (float) $rapor1->nilai_rapor);
+
+        $rapor2 = NilaiRaporMapel::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'semester' => $semester])->firstOrFail();
+        $this->assertEquals(92.0, (float) $rapor2->nilai_rapor);
+    }
+
+    public function test_isi_seragam_per_siswa_dapat_langsung_mengisi_harian_semua_bulan_sts_dan_sas(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(2)->get();
+        $this->assertCount(2, $siswaList);
+        [$ks1, $ks2] = [$siswaList[0], $siswaList[1]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $tahun = now()->year;
+
+        $ks2StsBefore = Nilai::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'periode' => 'sts'])->value('sumatif');
+        $ks2BulananBefore = NilaiFormatifBulanan::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulanSemester[0]])->value('nilai');
+
+        // Terapkan 88 ke SEMUA komponen hanya untuk siswa 1
+        $res = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanSemester[0],
+                'komponen' => 'teori',
+                'nilai' => 88,
+                'mode' => 'timpa',
+                'siswa_ids' => [$ks1->id],
+                'semua_bulan' => true,
+                'isi_harian' => true,
+                'isi_bulanan' => true,
+                'isi_sts' => true,
+                'isi_sas' => true,
+            ]
+        );
+
+        $res->assertOk()->assertJson([
+            'success' => true,
+            'changed_students' => 1,
+        ]);
+
+        // Siswa 1 terisi penuh di semua komponen & Nilai Rapor = 88
+        $rapor1 = NilaiRaporMapel::where(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'semester' => $semester])->firstOrFail();
+        $this->assertEquals(88.0, (float) $rapor1->rata_formatif);
+        $this->assertEquals(88.0, (float) $rapor1->nilai_uts);
+        $this->assertEquals(88.0, (float) $rapor1->nilai_uas);
+        $this->assertEquals(88.0, (float) $rapor1->nilai_rapor);
+
+        // Siswa 2 tidak berubah sama sekali
+        $this->assertEquals($ks2StsBefore, Nilai::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'periode' => 'sts'])->value('sumatif'));
+        $this->assertEquals($ks2BulananBefore, NilaiFormatifBulanan::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulanSemester[0]])->value('nilai'));
     }
 }
