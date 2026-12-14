@@ -1287,6 +1287,8 @@ class NilaiMapelController extends Controller
             'komponen' => ['required', 'in:teori,praktik,keduanya'],
             'nilai' => ['required', 'numeric', 'min:0', 'max:100'],
             'mode' => ['required', 'in:kosong_saja,timpa'],
+            'siswa_ids' => ['nullable', 'array'],
+            'siswa_ids.*' => ['integer'],
         ], [
             'nilai.required' => 'Masukkan nilai seragam (0–100) terlebih dahulu.',
             'nilai.numeric' => 'Nilai harus berupa angka.',
@@ -1333,7 +1335,38 @@ class NilaiMapelController extends Controller
             ], 403);
         }
 
-        $existingBulan = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $unlockedKsIds)
+        $targetKsIds = $unlockedKsIds;
+        if ($request->has('siswa_ids')) {
+            $requestedIds = collect($validated['siswa_ids'] ?? [])
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
+
+            if ($requestedIds->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pilih minimal satu siswa terlebih dahulu.',
+                ], 422);
+            }
+
+            $validRequestedIds = $requestedIds->intersect($allKsIds)->values();
+            if ($validRequestedIds->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Siswa yang dipilih tidak terdaftar pada kelas ini.',
+                ], 422);
+            }
+
+            $targetKsIds = $validRequestedIds->reject(fn ($id): bool => in_array($id, $lockedKsIds, true))->values();
+            if ($targetKsIds->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Nilai rapor siswa yang dipilih sedang terkunci.',
+                ], 403);
+            }
+        }
+
+        $existingBulan = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $targetKsIds)
             ->where('mapel_id', $mapel->id)
             ->where('tahun', $tahun)
             ->where('bulan', $bulan)
@@ -1344,7 +1377,7 @@ class NilaiMapelController extends Controller
         $changedKsIds = [];
 
         DB::transaction(function () use (
-            $unlockedKsIds,
+            $targetKsIds,
             $existingBulan,
             $mapel,
             $tahun,
@@ -1356,7 +1389,7 @@ class NilaiMapelController extends Controller
             &$updatedCells,
             &$changedKsIds
         ): void {
-            foreach ($unlockedKsIds as $ksId) {
+            foreach ($targetKsIds as $ksId) {
                 $rec = $existingBulan->get($ksId) ?? new NilaiFormatifBulanan([
                     'kelas_siswa_id' => $ksId,
                     'mapel_id' => $mapel->id,

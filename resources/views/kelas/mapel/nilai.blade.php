@@ -982,6 +982,16 @@
             }
             $bulanLabelsJson = collect($bulanSemester)->mapWithKeys(fn ($nama, $num) => [$num => $nama])->all();
             $bulanOrderJson = array_values(array_map('intval', array_keys($bulanSemester)));
+            $formatifSiswaListJson = $kelasSiswaList->values()->map(function ($ks, $idx) use ($siswaData) {
+                $dItem = $siswaData[$ks->id] ?? null;
+
+                return [
+                    'id' => (int) $ks->id,
+                    'no' => $idx + 1,
+                    'nama' => \Illuminate\Support\Str::title(mb_strtolower(trim((string) $ks->siswa->nama))),
+                    'locked' => (bool) ($dItem['isLocked'] ?? false),
+                ];
+            })->all();
         @endphp
         <div class="space-y-3"
              x-data="{
@@ -992,10 +1002,13 @@
                  showPrak2: {{ $hasPrak2Init ? 'true' : 'false' }},
                  bulanOrder: @js($bulanOrderJson),
                  bulanLabels: @js($bulanLabelsJson),
+                 siswaList: @js($formatifSiswaListJson),
                  modalIsiSeragam: false,
                  seragamNilai: '',
                  seragamKomponen: 'teori',
                  seragamMode: 'kosong_saja',
+                 seragamSelectedIds: [],
+                 seragamSearch: '',
                  seragamLoading: false,
                  seragamError: '',
                  modalSamakanBulan: false,
@@ -1006,6 +1019,57 @@
                  salinLoading: false,
                  salinError: '',
                  salinSourceInfo: { ulangan: 0, praktik: 0 },
+                 getSiswaNilaiBulanAktif(ksId) {
+                     const bAktif = Number(this.activeBulan);
+                     const elFmt = document.querySelector('.input-formatif-bulan[data-siswa-id=\'' + ksId + '\'][data-bulan=\'' + bAktif + '\'][data-jenis=\'teori\']');
+                     const elPrk = document.querySelector('.input-formatif-bulan[data-siswa-id=\'' + ksId + '\'][data-bulan=\'' + bAktif + '\'][data-jenis=\'praktik\']');
+                     const vFmt = elFmt ? elFmt.value.trim() : '';
+                     const vPrk = elPrk ? elPrk.value.trim() : '';
+                     if (this.seragamKomponen === 'praktik') {
+                         return vPrk;
+                     }
+                     if (this.seragamKomponen === 'keduanya') {
+                         if (vFmt !== '' && vPrk !== '') return vFmt + ' / ' + vPrk;
+                         if (vFmt !== '') return vFmt + ' / -';
+                         if (vPrk !== '') return '- / ' + vPrk;
+                         return '';
+                     }
+                     return vFmt;
+                 },
+                 isSiswaKosongBulanAktif(ksId) {
+                     const bAktif = Number(this.activeBulan);
+                     const elFmt = document.querySelector('.input-formatif-bulan[data-siswa-id=\'' + ksId + '\'][data-bulan=\'' + bAktif + '\'][data-jenis=\'teori\']');
+                     const elPrk = document.querySelector('.input-formatif-bulan[data-siswa-id=\'' + ksId + '\'][data-bulan=\'' + bAktif + '\'][data-jenis=\'praktik\']');
+                     const vFmt = elFmt ? elFmt.value.trim() : '';
+                     const vPrk = elPrk ? elPrk.value.trim() : '';
+                     if (this.seragamKomponen === 'praktik') return vPrk === '';
+                     if (this.seragamKomponen === 'keduanya') return vFmt === '' || vPrk === '';
+                     return vFmt === '';
+                 },
+                 filteredSeragamSiswa() {
+                     const q = String(this.seragamSearch || '').trim().toLowerCase();
+                     if (!q) return this.siswaList;
+                     return this.siswaList.filter(s => s.nama.toLowerCase().includes(q) || String(s.no) === q);
+                 },
+                 toggleSeragamSiswa(id) {
+                     const numId = Number(id);
+                     if (this.seragamSelectedIds.includes(numId)) {
+                         this.seragamSelectedIds = this.seragamSelectedIds.filter(v => v !== numId);
+                     } else {
+                         this.seragamSelectedIds = [...this.seragamSelectedIds, numId];
+                     }
+                 },
+                 pilihSemuaSeragamSiswa() {
+                     this.seragamSelectedIds = this.siswaList.filter(s => !s.locked).map(s => Number(s.id));
+                 },
+                 pilihKosongSeragamSiswa() {
+                     this.seragamSelectedIds = this.siswaList
+                         .filter(s => !s.locked && this.isSiswaKosongBulanAktif(s.id))
+                         .map(s => Number(s.id));
+                 },
+                 resetPilihanSeragamSiswa() {
+                     this.seragamSelectedIds = [];
+                 },
                  bukaModalIsiSeragam() {
                      this.ensureBulan(this.activeBulan);
                      const cur = this.kolomBulan[this.activeBulan];
@@ -1017,6 +1081,11 @@
                          this.seragamKomponen = 'teori';
                      }
                      this.seragamMode = 'kosong_saja';
+                     this.seragamSearch = '';
+                     this.pilihKosongSeragamSiswa();
+                     if (this.seragamSelectedIds.length === 0) {
+                         this.pilihSemuaSeragamSiswa();
+                     }
                      this.seragamError = '';
                      this.modalIsiSeragam = true;
                      this.$nextTick(() => {
@@ -1055,11 +1124,26 @@
                          this.seragamError = 'Masukkan angka nilai yang valid antara 0 sampai 100.';
                          return;
                      }
+                     if (this.seragamMode === 'pilih_siswa' && this.seragamSelectedIds.length === 0) {
+                         this.seragamError = 'Centang minimal satu siswa terlebih dahulu.';
+                         return;
+                     }
                      this.seragamLoading = true;
                      this.seragamError = '';
                      try {
                          if (typeof flushAllNilaiPending === 'function') {
                              await flushAllNilaiPending(false);
+                         }
+                         const payload = {
+                             tahun: {{ (int) $tahun }},
+                             semester: '{{ $semester }}',
+                             bulan: Number(this.activeBulan),
+                             komponen: this.seragamKomponen,
+                             nilai: num,
+                             mode: this.seragamMode === 'pilih_siswa' ? 'timpa' : this.seragamMode,
+                         };
+                         if (this.seragamMode === 'pilih_siswa') {
+                             payload.siswa_ids = this.seragamSelectedIds;
                          }
                          const res = await fetch('{{ $isiSeragamUrl }}', {
                              method: 'POST',
@@ -1069,14 +1153,7 @@
                                  'X-CSRF-TOKEN': csrfToken,
                                  'X-Requested-With': 'XMLHttpRequest',
                              },
-                             body: JSON.stringify({
-                                 tahun: {{ (int) $tahun }},
-                                 semester: '{{ $semester }}',
-                                 bulan: Number(this.activeBulan),
-                                 komponen: this.seragamKomponen,
-                                 nilai: num,
-                                 mode: this.seragamMode,
-                             }),
+                             body: JSON.stringify(payload),
                          });
                          const data = await res.json().catch(() => ({}));
                          if (!res.ok || !data.success) {
@@ -1619,20 +1696,20 @@
                 </div>
             </form>
 
-            <!-- Modal Isi Nilai Seragam 1 Kelas -->
+            <!-- Modal Isi Nilai Seragam (Sekelas / Per Siswa) -->
             <div x-show="modalIsiSeragam"
                  x-cloak
                  @keydown.escape.window="modalIsiSeragam = false"
                  class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
                  style="display: none;">
-                <div @click.outside="modalIsiSeragam = false" class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
-                    <div class="p-5 border-b border-emerald-100 bg-emerald-50/70 flex items-center justify-between">
+                <div @click.outside="modalIsiSeragam = false" class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-5 border-b border-emerald-100 bg-emerald-50/70 flex items-center justify-between shrink-0">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base">
                                 <i class="fa-solid fa-fill-drip"></i>
                             </div>
                             <div>
-                                <h3 class="text-sm font-black text-emerald-950">Isi Nilai Seragam (1 Kelas)</h3>
+                                <h3 class="text-sm font-black text-emerald-950">Isi Nilai Seragam</h3>
                                 <p class="text-[11px] text-emerald-700 mt-0.5">Bulan <strong x-text="bulanLabels[activeBulan]"></strong> &bull; {{ $mapel->nama }}</p>
                             </div>
                         </div>
@@ -1642,35 +1719,33 @@
                         </button>
                     </div>
 
-                    <div class="p-5 space-y-4">
-                        <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-[11px] text-slate-600 leading-relaxed">
-                            Isi 1 angka nilai yang sama untuk semua siswa pada bulan <strong class="text-slate-800" x-text="bulanLabels[activeBulan]"></strong>. Setelah diterapkan, Anda tetap bebas mengubah nilai siswa tertentu secara manual.
-                        </div>
-
+                    <div class="p-5 space-y-4 overflow-y-auto">
                         <div x-show="seragamError" x-cloak class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px]" x-text="seragamError"></div>
 
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1.5">Nilai Seragam (0 – 100):</label>
-                            <input type="number"
-                                   x-ref="inputSeragamNilai"
-                                   x-model="seragamNilai"
-                                   @keydown.enter.prevent="submitIsiSeragam()"
-                                   min="0" max="100" step="0.1"
-                                   placeholder="Contoh: 85"
-                                   class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono font-black text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1.5">Nilai Seragam (0 – 100):</label>
+                                <input type="number"
+                                       x-ref="inputSeragamNilai"
+                                       x-model="seragamNilai"
+                                       @keydown.enter.prevent="submitIsiSeragam()"
+                                       min="0" max="100" step="0.1"
+                                       placeholder="Contoh: 85"
+                                       class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono font-black text-base text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
 
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1.5">Kolom Target:</label>
-                            <select x-model="seragamKomponen" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                                <option value="teori">Ulangan Bulanan</option>
-                                <option value="praktik">Praktikum</option>
-                                <option value="keduanya">Ulangan Bulanan &amp; Praktikum</option>
-                            </select>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1.5">Kolom Target:</label>
+                                <select x-model="seragamKomponen" class="w-full px-3 py-2.5 h-[46px] border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                    <option value="teori">Ulangan Bulanan</option>
+                                    <option value="praktik">Praktikum</option>
+                                    <option value="keduanya">Ulangan Bulanan &amp; Praktikum</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="space-y-2">
-                            <label class="block font-bold text-slate-700">Mode Pengisian:</label>
+                            <label class="block font-bold text-slate-700">Target Siswa:</label>
                             <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
                                    :class="seragamMode === 'kosong_saja' ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200 hover:bg-slate-50'">
                                 <input type="radio" x-model="seragamMode" value="kosong_saja" class="mt-0.5 text-emerald-600 focus:ring-emerald-500">
@@ -1683,25 +1758,96 @@
                                    :class="seragamMode === 'timpa' ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 hover:bg-slate-50'">
                                 <input type="radio" x-model="seragamMode" value="timpa" class="mt-0.5 text-amber-600 focus:ring-amber-500">
                                 <span>
-                                    <span class="font-bold text-slate-800 block">Timpa semua siswa sekelas</span>
+                                    <span class="font-bold text-slate-800 block">Semua siswa sekelas (Timpa semua)</span>
                                     <span class="text-[11px] text-slate-500">Menyamakan seluruh siswa pada bulan ini ke nilai di atas.</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
+                                   :class="seragamMode === 'pilih_siswa' ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'">
+                                <input type="radio" x-model="seragamMode" value="pilih_siswa" class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                                <span>
+                                    <span class="font-bold text-slate-800 block">Pilih per siswa</span>
+                                    <span class="text-[11px] text-slate-500">Centang siswa tertentu saja yang ingin disamakan nilainya.</span>
                                 </span>
                             </label>
                         </div>
 
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
-                            <button type="button" @click="modalIsiSeragam = false"
-                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                                Batal
-                            </button>
-                            <button type="button"
-                                    @click="submitIsiSeragam()"
-                                    :disabled="seragamLoading"
-                                    class="px-4 py-2 rounded-xl font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid" :class="seragamLoading ? 'fa-spinner fa-spin' : 'fa-check'"></i>
-                                <span x-text="seragamLoading ? 'Menerapkan...' : 'Terapkan ke Kelas'"></span>
-                            </button>
+                        <!-- Daftar Checklist Per Siswa -->
+                        <div x-show="seragamMode === 'pilih_siswa'" x-cloak class="rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+                            <div class="p-2.5 bg-white border-b border-slate-200 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold text-slate-700">
+                                        Dipilih: <span class="text-blue-700 font-mono" x-text="seragamSelectedIds.length"></span> / <span class="font-mono" x-text="siswaList.filter(s => !s.locked).length"></span> siswa
+                                    </span>
+                                    <div class="flex flex-wrap items-center gap-1">
+                                        <button type="button" @click="pilihSemuaSeragamSiswa()"
+                                                class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition cursor-pointer">
+                                            Pilih Semua
+                                        </button>
+                                        <button type="button" @click="pilihKosongSeragamSiswa()"
+                                                class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[10px] transition cursor-pointer">
+                                            Yg Kosong
+                                        </button>
+                                        <button type="button" @click="resetPilihanSeragamSiswa()"
+                                                class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 font-bold text-[10px] transition cursor-pointer">
+                                            Reset
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="relative">
+                                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-[10px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                    <input type="text"
+                                           x-model="seragamSearch"
+                                           placeholder="Cari nama siswa..."
+                                           class="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-[11px] text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div class="max-h-52 overflow-y-auto divide-y divide-slate-100 bg-white">
+                                <template x-for="siswa in filteredSeragamSiswa()" :key="siswa.id">
+                                    <label class="flex items-center justify-between gap-2 px-3 py-2 transition select-none"
+                                           :class="siswa.locked ? 'opacity-50 cursor-not-allowed bg-slate-50' : (seragamSelectedIds.includes(Number(siswa.id)) ? 'bg-blue-50/50 cursor-pointer' : 'hover:bg-slate-50 cursor-pointer')">
+                                        <span class="flex items-center gap-2.5 min-w-0">
+                                            <input type="checkbox"
+                                                   :disabled="siswa.locked"
+                                                   :checked="seragamSelectedIds.includes(Number(siswa.id))"
+                                                   @change="toggleSeragamSiswa(siswa.id)"
+                                                   class="rounded text-blue-600 focus:ring-blue-500 border-slate-300 shrink-0">
+                                            <span class="font-mono text-[10px] text-slate-400 w-5 shrink-0" x-text="siswa.no + '.'"></span>
+                                            <span class="font-semibold text-slate-800 truncate" x-text="siswa.nama"></span>
+                                        </span>
+                                        <span class="shrink-0">
+                                            <template x-if="siswa.locked">
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">Terkunci</span>
+                                            </template>
+                                            <template x-if="!siswa.locked && getSiswaNilaiBulanAktif(siswa.id) !== ''">
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold" x-text="getSiswaNilaiBulanAktif(siswa.id)"></span>
+                                            </template>
+                                            <template x-if="!siswa.locked && getSiswaNilaiBulanAktif(siswa.id) === ''">
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">Kosong</span>
+                                            </template>
+                                        </span>
+                                    </label>
+                                </template>
+                                <div x-show="filteredSeragamSiswa().length === 0" class="py-4 text-center text-[11px] text-slate-400">
+                                    Siswa tidak ditemukan.
+                                </div>
+                            </div>
                         </div>
+                    </div>
+
+                    <div class="p-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2 shrink-0">
+                        <button type="button" @click="modalIsiSeragam = false"
+                                class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="button"
+                                @click="submitIsiSeragam()"
+                                :disabled="seragamLoading"
+                                class="px-4 py-2 rounded-xl font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid" :class="seragamLoading ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                            <span x-text="seragamLoading ? 'Menerapkan...' : (seragamMode === 'pilih_siswa' ? 'Terapkan ke ' + seragamSelectedIds.length + ' Siswa' : 'Terapkan ke Kelas')"></span>
+                        </button>
                     </div>
                 </div>
             </div>

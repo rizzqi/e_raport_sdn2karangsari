@@ -306,4 +306,88 @@ class FormatifBulananAksiCepatTest extends TestCase
             ]
         )->assertStatus(403);
     }
+
+    public function test_isi_seragam_formatif_dapat_dipilih_per_siswa_dan_terisolasi_antar_kelas(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $kelasLain = Kelas::where('id', '!=', $kelas->id)->firstOrFail();
+        $mapel = $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapel);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(3)->get();
+        $this->assertGreaterThanOrEqual(2, $siswaList->count());
+        [$ks1, $ks2] = [$siswaList[0], $siswaList[1]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanAktif = $semester === 'genap' ? 1 : 7;
+        $tahun = now()->year;
+
+        // Pastikan halaman tab=formatif memuat pilihan per siswa
+        $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+            'kelas' => $kelas->id,
+            'mapel' => $mapel->id,
+            'tab' => 'formatif',
+            'tahun' => $tahun,
+        ]))->assertOk()->assertSee('Pilih per siswa');
+
+        // Hanya pilih siswa 1 -> siswa 1 terisi 87, siswa 2 tetap kosong
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 87,
+                'mode' => 'timpa',
+                'siswa_ids' => [$ks1->id],
+            ]
+        )->assertOk()->assertJson(['success' => true, 'changed_students' => 1]);
+
+        $this->assertEquals(87.0, (float) NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ])->value('nilai'));
+
+        $this->assertNull(NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanAktif,
+        ])->value('nilai'));
+
+        // Daftar siswa_ids kosong ditolak 422
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan' => $bulanAktif,
+                'komponen' => 'teori',
+                'nilai' => 85,
+                'mode' => 'timpa',
+                'siswa_ids' => [],
+            ]
+        )->assertStatus(422);
+
+        // Isolasi lintas kelas: siswa dari kelas lain ditolak 422
+        $ksLain = KelasSiswa::where('kelas_id', $kelasLain->id)->first();
+        if ($ksLain) {
+            $this->actingAs($admin)->postJson(
+                route('kelas.mapel.nilai.formatif.isi-seragam', ['kelas' => $kelas->id, 'mapel' => $mapel->id]),
+                [
+                    'tahun' => $tahun,
+                    'semester' => $semester,
+                    'bulan' => $bulanAktif,
+                    'komponen' => 'teori',
+                    'nilai' => 85,
+                    'mode' => 'timpa',
+                    'siswa_ids' => [$ksLain->id],
+                ]
+            )->assertStatus(422);
+        }
+    }
 }
