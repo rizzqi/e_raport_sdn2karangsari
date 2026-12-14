@@ -554,4 +554,180 @@ class FormatifBulananAksiCepatTest extends TestCase
         $this->assertEquals($ks2StsBefore, Nilai::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'periode' => 'sts'])->value('sumatif'));
         $this->assertEquals($ks2BulananBefore, NilaiFormatifBulanan::where(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapel->id, 'tahun' => $tahun, 'bulan' => $bulanSemester[0]])->value('nilai'));
     }
+
+    public function test_salin_bulan_formatif_melengkapi_praktikum_kosong_tugas_harian_prak_agama_dan_fallback_bulan_lain(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapelAgama = $kelas->mataPelajaran()->first(fn ($m): bool => $m->getJenisFormatif() === 'agama');
+        $this->assertNotNull($mapelAgama);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(3)->get();
+        $this->assertCount(3, $siswaList);
+        [$ks1, $ks2, $ks3] = [$siswaList[0], $siswaList[1], $siswaList[2]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $bulanSumber = $bulanSemester[0];
+        $bulanKedua = $bulanSemester[1];
+        $bulanKetiga = $bulanSemester[2];
+        $tahun = now()->year;
+
+        // Siswa 1: Ulangan=96, Praktikum=92, Prak 1/2=96, dan sudah punya Tugas Harian bulan ke-2 = 100
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSumber,
+        ], ['nilai' => 96, 'nilai_praktik' => 92]);
+
+        NilaiRaporMapel::updateOrCreate([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ], ['praktik_1' => 96, 'praktik_2' => 96]);
+
+        $kolomHarianB2 = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKedua,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'bobot' => 1.0,
+            'urutan' => 1,
+        ]);
+
+        NilaiFormatifHarian::create([
+            'penilaian_formatif_harian_id' => $kolomHarianB2->id,
+            'kelas_siswa_id' => $ks1->id,
+            'nilai' => 100,
+        ]);
+
+        // Siswa 2: hanya Ulangan di bulan sumber (87), sedangkan Praktikum, Tugas Harian, dan Prak 1/2 masih kosong
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSumber,
+        ], ['nilai' => 87, 'nilai_praktik' => null]);
+
+        // Siswa 3: bulan sumber kosong sama sekali, tapi sudah pernah diinput di bulan ke-3 (84)
+        NilaiFormatifBulanan::updateOrCreate([
+            'kelas_siswa_id' => $ks3->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanKetiga,
+        ], ['nilai' => 84]);
+
+        // 1. Mode kosong_saja: lengkapi semua sel kosong (termasuk bulan sumber, Tugas Harian, & Prak 1/2) tanpa menimpa yang sudah ada
+        $resKosong = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan_sumber' => $bulanSumber,
+                'target_bulan' => $bulanSemester,
+                'salin_ulangan' => true,
+                'salin_praktik' => true,
+                'salin_harian' => true,
+                'salin_prak_agama' => true,
+                'mode' => 'kosong_saja',
+            ]
+        );
+
+        $resKosong->assertOk()->assertJson([
+            'success' => true,
+            'show_prak1' => true,
+            'show_prak2' => true,
+        ]);
+
+        // Semua 6 bulan sekarang punya minimal 1 kolom Tugas Harian
+        $penilaianPerBulan = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
+            ->where('mapel_id', $mapelAgama->id)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanSemester)
+            ->get()
+            ->keyBy('bulan');
+        $this->assertCount(6, $penilaianPerBulan);
+
+        // Siswa 1: nilai Harian bulan ke-2 yang sudah ada (100) & Prak 1/2 (96) tidak tertimpa
+        $this->assertSame(100.0, (float) NilaiFormatifHarian::where([
+            'penilaian_formatif_harian_id' => $kolomHarianB2->id,
+            'kelas_siswa_id' => $ks1->id,
+        ])->value('nilai'));
+        $raporKs1 = NilaiRaporMapel::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ])->firstOrFail();
+        $this->assertSame(96.0, (float) $raporKs1->praktik_1);
+        $this->assertSame(96.0, (float) $raporKs1->praktik_2);
+
+        // Siswa 2: Praktikum bulan sumber ikut terisi 87, semua 6 bulan Ulangan/Praktikum/Harian = 87, Prak 1/2 = 87 (total 20 nilai)
+        foreach ($bulanSemester as $bNum) {
+            $recB = NilaiFormatifBulanan::where([
+                'kelas_siswa_id' => $ks2->id,
+                'mapel_id' => $mapelAgama->id,
+                'tahun' => $tahun,
+                'bulan' => $bNum,
+            ])->firstOrFail();
+            $this->assertSame(87.0, (float) $recB->nilai);
+            $this->assertSame(87.0, (float) $recB->nilai_praktik);
+
+            $pCol = $penilaianPerBulan->get($bNum);
+            $this->assertNotNull($pCol);
+            $this->assertSame(87.0, (float) NilaiFormatifHarian::where([
+                'penilaian_formatif_harian_id' => $pCol->id,
+                'kelas_siswa_id' => $ks2->id,
+            ])->value('nilai'));
+        }
+
+        $raporKs2 = NilaiRaporMapel::where([
+            'kelas_siswa_id' => $ks2->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ])->firstOrFail();
+        $this->assertSame(87.0, (float) $raporKs2->praktik_1);
+        $this->assertSame(87.0, (float) $raporKs2->praktik_2);
+        $this->assertSame(87.0, (float) $raporKs2->rata_formatif);
+        $this->assertSame(20, $resKosong->json("rata_map.{$ks2->id}.count"));
+
+        // Siswa 3: otomatis fallback memakai nilai 84 dari bulan ke-3 untuk mengisi semua sel kosong
+        $recKs3Sumber = NilaiFormatifBulanan::where([
+            'kelas_siswa_id' => $ks3->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSumber,
+        ])->firstOrFail();
+        $this->assertSame(84.0, (float) $recKs3Sumber->nilai);
+        $this->assertSame(84.0, (float) $recKs3Sumber->nilai_praktik);
+
+        // 2. Mode timpa: nilai Harian bulan ke-2 Siswa 1 (100) dan Prak 1/2 Siswa 1 (96) ikut disamakan ke acuan bulan sumber (96 & 92)
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.formatif.salin-bulan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'bulan_sumber' => $bulanSumber,
+                'target_bulan' => $bulanSemester,
+                'salin_ulangan' => true,
+                'salin_praktik' => true,
+                'salin_harian' => true,
+                'salin_prak_agama' => true,
+                'mode' => 'timpa',
+            ]
+        )->assertOk()->assertJson(['success' => true]);
+
+        $this->assertSame(96.0, (float) NilaiFormatifHarian::where([
+            'penilaian_formatif_harian_id' => $kolomHarianB2->id,
+            'kelas_siswa_id' => $ks1->id,
+        ])->value('nilai'));
+        $raporKs1->refresh();
+        $this->assertSame(92.0, (float) $raporKs1->praktik_1);
+        $this->assertSame(92.0, (float) $raporKs1->praktik_2);
+    }
 }

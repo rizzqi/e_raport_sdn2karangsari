@@ -998,6 +998,10 @@
             }
             $bulanLabelsJson = collect($bulanSemester)->mapWithKeys(fn ($nama, $num) => [$num => $nama])->all();
             $bulanOrderJson = array_values(array_map('intval', array_keys($bulanSemester)));
+            $harianCountInit = [];
+            foreach ($bulanSemester as $bNum => $bNama) {
+                $harianCountInit[$bNum] = (int) ($harianCountPerBulan[$bNum] ?? 0);
+            }
             $formatifSiswaListJson = $kelasSiswaList->values()->map(function ($ks, $idx) use ($siswaData) {
                 $dItem = $siswaData[$ks->id] ?? null;
 
@@ -1014,6 +1018,7 @@
                  activeBulan: {{ (int) $defaultTabBulan }},
                  kolomBulan: @js($kolomBulanInit),
                  terisiBulan: @js($terisiBulanInit),
+                 harianCountPerBulan: @js($harianCountInit),
                  showPrak1: {{ $hasPrak1Init ? 'true' : 'false' }},
                  showPrak2: {{ $hasPrak2Init ? 'true' : 'false' }},
                  bulanOrder: @js($bulanOrderJson),
@@ -1036,10 +1041,12 @@
                  salinTargets: [],
                  salinUlangan: true,
                  salinPraktik: false,
+                 salinHarian: false,
+                 salinPrakAgama: false,
                  salinMode: 'kosong_saja',
                  salinLoading: false,
                  salinError: '',
-                 salinSourceInfo: { ulangan: 0, praktik: 0 },
+                 salinSourceInfo: { ulangan: 0, praktik: 0, prakAgama: 0, siswaAdaNilai: 0, harianCols: 0 },
                  getSiswaNilaiBulanAktif(ksId) {
                      const bAktif = Number(this.activeBulan);
                      const elFmt = document.querySelector('.input-formatif-bulan[data-siswa-id=\'' + ksId + '\'][data-bulan=\'' + bAktif + '\'][data-jenis=\'teori\']');
@@ -1130,17 +1137,52 @@
                  },
                  bukaModalSamakanBulan() {
                      const bAktif = Number(this.activeBulan);
-                     this.salinTargets = this.bulanOrder.filter(b => Number(b) !== bAktif);
+                     this.salinTargets = [...this.bulanOrder];
                      const ulFilled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-bulan=\'' + bAktif + '\'][data-jenis=\'teori\']'))
                          .filter(el => el.value.trim() !== '').length;
                      const prFilled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-bulan=\'' + bAktif + '\'][data-jenis=\'praktik\']'))
                          .filter(el => el.value.trim() !== '').length;
-                     this.salinSourceInfo = { ulangan: ulFilled, praktik: prFilled };
-                     this.salinUlangan = ulFilled > 0 || prFilled === 0;
-                     this.salinPraktik = prFilled > 0;
+                     const p1Filled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-jenis=\'praktik_1\']'))
+                         .filter(el => el.value.trim() !== '').length;
+                     const p2Filled = Array.from(document.querySelectorAll('.input-formatif-bulan[data-jenis=\'praktik_2\']'))
+                         .filter(el => el.value.trim() !== '').length;
+                     const siswaWithAnyScore = new Set();
+                     document.querySelectorAll('.input-formatif-bulan').forEach(el => {
+                         if (el.value.trim() !== '' && el.dataset.siswaId) {
+                             siswaWithAnyScore.add(el.dataset.siswaId);
+                         }
+                     });
+                     const totalHarianCols = Object.values(this.harianCountPerBulan || {}).reduce((acc, v) => acc + Number(v || 0), 0);
+                     this.salinSourceInfo = {
+                         ulangan: ulFilled,
+                         praktik: prFilled,
+                         prakAgama: Math.max(p1Filled, p2Filled),
+                         siswaAdaNilai: siswaWithAnyScore.size,
+                         harianCols: totalHarianCols,
+                     };
+                     const curKolom = this.kolomBulan[bAktif] || { fmt: true, prak: false };
+                     this.salinUlangan = Boolean(curKolom.fmt || ulFilled > 0 || prFilled === 0);
+                     this.salinPraktik = Boolean(curKolom.prak || prFilled > 0);
+                     this.salinHarian = totalHarianCols > 0;
+                     this.salinPrakAgama = {{ $isAgama ? 'true' : 'false' }} && Boolean(this.showPrak1 || this.showPrak2 || p1Filled > 0 || p2Filled > 0);
                      this.salinMode = 'kosong_saja';
                      this.salinError = '';
                      this.modalSamakanBulan = true;
+                 },
+                 pilihSemuaBulanSalin() {
+                     this.salinTargets = [...this.bulanOrder];
+                 },
+                 pilihBulanLainSalin() {
+                     const bAktif = Number(this.activeBulan);
+                     this.salinTargets = this.bulanOrder.filter(b => Number(b) !== bAktif);
+                 },
+                 centangSemuaKomponenSalin() {
+                     this.salinUlangan = true;
+                     this.salinPraktik = true;
+                     this.salinHarian = true;
+                     @if($isAgama)
+                         this.salinPrakAgama = true;
+                     @endif
                  },
                  toggleSalinTarget(bNum) {
                      const n = Number(bNum);
@@ -1208,6 +1250,15 @@
                          if (data.terisi_bulan) {
                              this.terisiBulan = data.terisi_bulan;
                          }
+                         if (data.harian_count_per_bulan) {
+                             this.harianCountPerBulan = data.harian_count_per_bulan;
+                         }
+                         if (data.show_prak1) {
+                             this.showPrak1 = true;
+                         }
+                         if (data.show_prak2) {
+                             this.showPrak2 = true;
+                         }
                          if (data.kolom_bulan) {
                              for (const [bKey, flags] of Object.entries(data.kolom_bulan)) {
                                  this.ensureBulan(bKey);
@@ -1226,12 +1277,12 @@
                      }
                  },
                  async submitSamakanBulan() {
-                     if (this.salinTargets.length === 0) {
-                         this.salinError = 'Pilih minimal satu bulan tujuan.';
+                     if (!this.salinUlangan && !this.salinPraktik && !this.salinHarian && !this.salinPrakAgama) {
+                         this.salinError = 'Pilih minimal satu komponen (Ulangan, Praktikum, atau Tugas Harian).';
                          return;
                      }
-                     if (!this.salinUlangan && !this.salinPraktik) {
-                         this.salinError = 'Pilih minimal satu komponen (Ulangan Bulanan atau Praktikum).';
+                     if ((this.salinUlangan || this.salinPraktik || this.salinHarian) && this.salinTargets.length === 0 && !this.salinPrakAgama) {
+                         this.salinError = 'Pilih minimal satu bulan tujuan.';
                          return;
                      }
                      this.salinLoading = true;
@@ -1255,6 +1306,8 @@
                                  target_bulan: this.salinTargets,
                                  salin_ulangan: Boolean(this.salinUlangan),
                                  salin_praktik: Boolean(this.salinPraktik),
+                                 salin_harian: Boolean(this.salinHarian),
+                                 salin_prak_agama: Boolean(this.salinPrakAgama),
                                  mode: this.salinMode,
                              }),
                          });
@@ -1268,6 +1321,15 @@
                          }
                          if (data.terisi_bulan) {
                              this.terisiBulan = data.terisi_bulan;
+                         }
+                         if (data.harian_count_per_bulan) {
+                             this.harianCountPerBulan = data.harian_count_per_bulan;
+                         }
+                         if (data.show_prak1) {
+                             this.showPrak1 = true;
+                         }
+                         if (data.show_prak2) {
+                             this.showPrak2 = true;
                          }
                          if (data.kolom_bulan) {
                              for (const [bKey, flags] of Object.entries(data.kolom_bulan)) {
@@ -1379,12 +1441,11 @@
                                     <span x-show="terisiBulan[{{ $bNum }}]"
                                           class="w-1.5 h-1.5 rounded-full bg-emerald-500"
                                           title="Sudah ada nilai ulangan/praktikum bulan ini"></span>
-                                    @if($cntHarian > 0)
-                                        <span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-200/90 text-slate-600"
-                                              title="{{ $cntHarian }} kolom tugas harian di bulan {{ $bNama }}">
-                                            {{ $cntHarian }}H
-                                        </span>
-                                    @endif
+                                    <span x-show="(harianCountPerBulan[{{ $bNum }}] || 0) > 0"
+                                          x-cloak
+                                          class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-200/90 text-slate-600"
+                                          :title="(harianCountPerBulan[{{ $bNum }}] || 0) + ' kolom tugas harian di bulan {{ $bNama }}'"
+                                          x-text="(harianCountPerBulan[{{ $bNum }}] || 0) + 'H'">{{ $cntHarian > 0 ? $cntHarian.'H' : '' }}</span>
                                 </button>
                             @endforeach
                         </div>
@@ -1928,21 +1989,21 @@
                 </div>
             </div>
 
-            <!-- Modal Samakan Bulan Ini ke Bulan Lain dalam Semester -->
+            <!-- Modal Samakan & Lengkapi Nilai Formatif Siswa -->
             <div x-show="modalSamakanBulan"
                  x-cloak
                  @keydown.escape.window="modalSamakanBulan = false"
                  class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
                  style="display: none;">
-                <div @click.outside="modalSamakanBulan = false" class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
-                    <div class="p-5 border-b border-blue-100 bg-blue-50/70 flex items-center justify-between">
+                <div @click.outside="modalSamakanBulan = false" class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                    <div class="p-4 sm:p-5 border-b border-blue-100 bg-blue-50/70 flex items-center justify-between shrink-0">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-base">
                                 <i class="fa-solid fa-copy"></i>
                             </div>
                             <div>
-                                <h3 class="text-sm font-black text-blue-950">Samakan Nilai ke Semua Bulan</h3>
-                                <p class="text-[11px] text-blue-700 mt-0.5">Sumber: <strong x-text="bulanLabels[activeBulan]"></strong> &bull; {{ $mapel->nama }}</p>
+                                <h3 class="text-sm font-black text-blue-950">Samakan &amp; Lengkapi Nilai Siswa</h3>
+                                <p class="text-[11px] text-blue-700 mt-0.5">Acuan utama: <strong x-text="bulanLabels[activeBulan]"></strong> &bull; {{ $mapel->nama }}</p>
                             </div>
                         </div>
                         <button type="button" @click="modalSamakanBulan = false"
@@ -1951,79 +2012,138 @@
                         </button>
                     </div>
 
-                    <div class="p-5 space-y-4">
-                        <div class="p-3 bg-blue-50/60 border border-blue-200/80 rounded-xl text-[11px] text-blue-900 leading-relaxed">
-                            Salin nilai masing-masing siswa dari bulan <strong x-text="bulanLabels[activeBulan]"></strong>
-                            (<span x-text="salinSourceInfo.ulangan"></span> nilai ulangan<template x-if="salinSourceInfo.praktik > 0"><span>, <span x-text="salinSourceInfo.praktik"></span> praktikum</span></template>)
-                            ke bulan-bulan tujuan di semester ini.
+                    <div class="p-4 sm:p-5 space-y-4 overflow-y-auto">
+                        <div class="p-3 bg-blue-50/60 border border-blue-200/80 rounded-xl text-[11px] text-blue-950 leading-relaxed space-y-1">
+                            <p>
+                                Setiap siswa memakai <strong>nilainya sendiri yang sudah diinput</strong> pada bulan <strong x-text="bulanLabels[activeBulan]"></strong>
+                                (<span x-text="salinSourceInfo.ulangan"></span> ulangan<template x-if="salinSourceInfo.praktik > 0"><span>, <span x-text="salinSourceInfo.praktik"></span> praktikum</span></template>).
+                            </p>
+                            <p class="text-blue-800">
+                                <i class="fa-solid fa-wand-magic-sparkles text-[10px] mr-1"></i>Jika komponen siswa di bulan <span x-text="bulanLabels[activeBulan]"></span> masih kosong (mis. praktikum belum lengkap), otomatis memakai nilai ulangan/komponen lain milik siswa tersebut.
+                            </p>
                         </div>
 
                         <div x-show="salinError" x-cloak class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px]" x-text="salinError"></div>
 
+                        <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="font-bold text-slate-700">Komponen yang Dilengkapi / Disamakan:</label>
+                                <button type="button" @click="centangSemuaKomponenSalin()"
+                                        class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-[10px] transition cursor-pointer flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt text-[9px]"></i>
+                                    <span>Centang Semua (+ Harian)</span>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white border cursor-pointer transition"
+                                       :class="salinUlangan ? 'border-blue-400 text-slate-900 font-bold' : 'border-slate-200 text-slate-600 font-semibold'">
+                                    <span class="inline-flex items-center gap-2">
+                                        <input type="checkbox" x-model="salinUlangan" class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
+                                        <span>Ulangan Bulanan</span>
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]" x-text="salinSourceInfo.ulangan"></span>
+                                </label>
+
+                                <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white border cursor-pointer transition"
+                                       :class="salinPraktik ? 'border-emerald-400 text-slate-900 font-bold' : 'border-slate-200 text-slate-600 font-semibold'">
+                                    <span class="inline-flex items-center gap-2">
+                                        <input type="checkbox" x-model="salinPraktik" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                        <span>Praktikum Bulanan</span>
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px]" x-text="salinSourceInfo.praktik"></span>
+                                </label>
+
+                                <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white border cursor-pointer transition"
+                                       :class="salinHarian ? 'border-indigo-400 text-slate-900 font-bold' : 'border-slate-200 text-slate-600 font-semibold'">
+                                    <span class="inline-flex items-center gap-2">
+                                        <input type="checkbox" x-model="salinHarian" class="rounded text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                                        <span>Tugas Harian</span>
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold"
+                                          x-text="salinSourceInfo.harianCols > 0 ? (salinSourceInfo.harianCols + ' kol') : 'Auto'"></span>
+                                </label>
+
+                                @if($isAgama)
+                                    <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white border cursor-pointer transition"
+                                           :class="salinPrakAgama ? 'border-emerald-400 text-slate-900 font-bold' : 'border-slate-200 text-slate-600 font-semibold'">
+                                        <span class="inline-flex items-center gap-2">
+                                            <input type="checkbox" x-model="salinPrakAgama" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                            <span>Prak 1 &amp; Prak 2</span>
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px]" x-text="salinSourceInfo.prakAgama"></span>
+                                    </label>
+                                @endif
+                            </div>
+                            <p x-show="salinHarian" x-cloak class="text-[10px] text-indigo-700 font-medium pt-0.5">
+                                <i class="fa-solid fa-circle-check mr-1"></i>Bulan yang belum punya kolom Tugas Harian akan otomatis dibuatkan kolom <strong>Harian 1</strong> lalu diisi sesuai nilai siswa.
+                            </p>
+                        </div>
+
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1.5">Bulan Tujuan:</label>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                <label class="font-bold text-slate-700">Bulan yang Dilengkapi / Disamakan:</label>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" @click="pilihSemuaBulanSalin()"
+                                            class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition cursor-pointer">
+                                        Semua Bulan
+                                    </button>
+                                    <button type="button" @click="pilihBulanLainSalin()"
+                                            class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition cursor-pointer">
+                                        Selain <span x-text="bulanLabels[activeBulan]"></span>
+                                    </button>
+                                </div>
+                            </div>
                             <div class="grid grid-cols-3 gap-1.5">
                                 <template x-for="bNum in bulanOrder" :key="bNum">
-                                    <label x-show="Number(bNum) !== Number(activeBulan)"
-                                           class="flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition select-none"
+                                    <label class="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border cursor-pointer transition select-none"
                                            :class="salinTargets.includes(Number(bNum)) ? 'border-blue-400 bg-blue-50/70 text-blue-950 font-bold' : 'border-slate-200 text-slate-600 hover:bg-slate-50'">
-                                        <input type="checkbox"
-                                               :checked="salinTargets.includes(Number(bNum))"
-                                               @change="toggleSalinTarget(bNum)"
-                                               class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
-                                        <span x-text="bulanLabels[bNum]"></span>
+                                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                                            <input type="checkbox"
+                                                   :checked="salinTargets.includes(Number(bNum))"
+                                                   @change="toggleSalinTarget(bNum)"
+                                                   class="rounded text-blue-600 focus:ring-blue-500 border-slate-300 shrink-0">
+                                            <span class="truncate" x-text="bulanLabels[bNum]"></span>
+                                        </span>
+                                        <span x-show="Number(bNum) === Number(activeBulan)"
+                                              class="px-1 py-0.2 rounded bg-blue-100 text-blue-700 text-[9px] font-bold shrink-0">Acuan</span>
                                     </label>
                                 </template>
                             </div>
                         </div>
 
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1.5">Komponen yang Disalin:</label>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" x-model="salinUlangan" class="rounded text-blue-600 focus:ring-blue-500 border-slate-300">
-                                    <span>Ulangan Bulanan (<span x-text="salinSourceInfo.ulangan"></span>)</span>
-                                </label>
-                                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" x-model="salinPraktik" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
-                                    <span>Praktikum (<span x-text="salinSourceInfo.praktik"></span>)</span>
-                                </label>
-                            </div>
-                        </div>
-
                         <div class="space-y-2">
-                            <label class="block font-bold text-slate-700">Mode Penyalinan:</label>
+                            <label class="block font-bold text-slate-700">Cara Menyamakan Nilai:</label>
                             <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
                                    :class="salinMode === 'kosong_saja' ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'">
                                 <input type="radio" x-model="salinMode" value="kosong_saja" class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                 <span>
-                                    <span class="font-bold text-slate-800 block">Hanya isi bulan yang masih kosong (Aman)</span>
-                                    <span class="text-[11px] text-slate-500">Bulan yang sudah punya nilai berbeda tidak akan tertimpa.</span>
+                                    <span class="font-bold text-slate-800 block">Lengkapi data yang masih kosong saja (Aman)</span>
+                                    <span class="text-[11px] text-slate-500">Mengisi semua kotak kosong memakai nilai siswa yang sudah ada. Nilai yang sudah diinput guru <strong>tidak akan tertimpa</strong>.</span>
                                 </span>
                             </label>
                             <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
                                    :class="salinMode === 'timpa' ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 hover:bg-slate-50'">
                                 <input type="radio" x-model="salinMode" value="timpa" class="mt-0.5 text-amber-600 focus:ring-amber-500">
                                 <span>
-                                    <span class="font-bold text-slate-800 block">Timpa semua bulan tujuan</span>
-                                    <span class="text-[11px] text-slate-500">Menyamakan persis semua bulan terpilih dengan <span x-text="bulanLabels[activeBulan]"></span>.</span>
+                                    <span class="font-bold text-slate-800 block">Samakan semua nilai siswa (Timpa nilai berbeda)</span>
+                                    <span class="text-[11px] text-slate-500">Menyamakan persis semua bulan &amp; komponen terpilih agar seragam dengan nilai acuan tiap siswa di bulan <span x-text="bulanLabels[activeBulan]"></span>.</span>
                                 </span>
                             </label>
                         </div>
+                    </div>
 
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
-                            <button type="button" @click="modalSamakanBulan = false"
-                                    class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                                Batal
-                            </button>
-                            <button type="button"
-                                    @click="submitSamakanBulan()"
-                                    :disabled="salinLoading"
-                                    class="px-4 py-2 rounded-xl font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid" :class="salinLoading ? 'fa-spinner fa-spin' : 'fa-copy'"></i>
-                                <span x-text="salinLoading ? 'Menyalin...' : 'Samakan Sekarang'"></span>
-                            </button>
-                        </div>
+                    <div class="p-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2 shrink-0">
+                        <button type="button" @click="modalSamakanBulan = false"
+                                class="px-3.5 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="button"
+                                @click="submitSamakanBulan()"
+                                :disabled="salinLoading"
+                                class="px-4 py-2 rounded-xl font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid" :class="salinLoading ? 'fa-spinner fa-spin' : 'fa-copy'"></i>
+                            <span x-text="salinLoading ? 'Menyamakan...' : 'Samakan Sekarang'"></span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -2583,19 +2703,27 @@
 
         const nilaiMap = data.nilai_map || {};
         const praktikMap = data.praktik_map || {};
+        const prak1Map = data.prak1_map || {};
+        const prak2Map = data.prak2_map || {};
         const rataMap = data.rata_map || {};
 
         document.querySelectorAll('.input-formatif-bulan').forEach(el => {
             const ksId = el.dataset.siswaId;
             const bulan = el.dataset.bulan;
             const jenis = el.dataset.jenis;
-            if (!ksId || !bulan) return;
+            if (!ksId) return;
 
             let nextVal = null;
-            if (jenis === 'teori' && nilaiMap[ksId] && nilaiMap[ksId][bulan] !== undefined) {
-                nextVal = nilaiMap[ksId][bulan];
-            } else if (jenis === 'praktik' && praktikMap[ksId] && praktikMap[ksId][bulan] !== undefined) {
-                nextVal = praktikMap[ksId][bulan];
+            if (jenis === 'praktik_1' && prak1Map[ksId] !== undefined) {
+                nextVal = prak1Map[ksId];
+            } else if (jenis === 'praktik_2' && prak2Map[ksId] !== undefined) {
+                nextVal = prak2Map[ksId];
+            } else if (bulan) {
+                if (jenis === 'teori' && nilaiMap[ksId] && nilaiMap[ksId][bulan] !== undefined) {
+                    nextVal = nilaiMap[ksId][bulan];
+                } else if (jenis === 'praktik' && praktikMap[ksId] && praktikMap[ksId][bulan] !== undefined) {
+                    nextVal = praktikMap[ksId][bulan];
+                }
             }
 
             if (nextVal !== null) {
