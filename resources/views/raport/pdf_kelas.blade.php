@@ -16,9 +16,11 @@
                 'cell_padding' => '3px 4px',
                 'section_gap' => '6px',
                 'ttd_height' => '42px',
+                'is_compact' => true,
             ],
         ]);
         $lay = $cfg['layout'];
+        $ttdBoxHeight = !empty($lay['is_compact']) ? '82px' : '94px';
     @endphp
     <style>
         @page {
@@ -97,7 +99,7 @@
             padding: 0 5px;
         }
         .space-ttd {
-            height: {{ $lay['ttd_height'] }};
+            height: {{ $ttdBoxHeight }};
         }
     </style>
 </head>
@@ -306,9 +308,9 @@
                     <td style="width: 33%;">
                         <br>
                         Kepala Sekolah,
-                        <div class="space-ttd" style="height: 55px; text-align: center;">
+                        <div class="space-ttd" style="text-align: center;">
                             @if($ttdPath && file_exists($ttdPath))
-                                <img src="{{ $ttdPath }}" style="max-height: 50px; max-width: 140px;" alt="TTD">
+                                <img src="{{ $ttdPath }}" style="max-height: {{ $ttdBoxHeight }}; max-width: 205px;" alt="TTD">
                             @endif
                         </div>
                         <b>{{ $sekolah->kepsek ?? '( ................................ )' }}</b><br>

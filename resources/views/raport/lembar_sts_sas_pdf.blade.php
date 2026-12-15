@@ -105,7 +105,7 @@
             padding: 0 4px;
         }
         .space-ttd {
-            height: 48px;
+            height: 84px;
         }
     </style>
 </head>
@@ -277,7 +277,7 @@
                         }
                     @endphp
                     @if($ttdPath && file_exists($ttdPath))
-                        <img src="{{ $ttdPath }}" style="max-height: 44px; max-width: 120px;" alt="TTD">
+                        <img src="{{ $ttdPath }}" style="max-height: 84px; max-width: 200px;" alt="TTD">
                     @endif
                 </div>
                 <b>{{ $sekolah->kepsek ?? 'Prastono Santoso, S.Pd' }}</b><br>

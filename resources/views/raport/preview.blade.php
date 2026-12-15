@@ -404,16 +404,16 @@
             <div>
                 <p>Mengetahui,</p>
                 <p class="font-medium">Orang Tua / Wali Murid</p>
-                <div class="h-20"></div>
+                <div class="h-28"></div>
                 <p class="font-bold underline">( ........................................ )</p>
             </div>
 
             <div>
                 <p>&nbsp;</p>
                 <p class="font-medium">Kepala Sekolah,</p>
-                <div class="h-20 flex items-center justify-center">
+                <div class="h-28 flex items-center justify-center">
                     @if($sekolah->ttd && file_exists(public_path('storage/' . $sekolah->ttd)))
-                        <img src="{{ asset('storage/' . $sekolah->ttd) }}" alt="Tanda Tangan Kepala Sekolah" class="max-h-20 max-w-[150px] object-contain">
+                        <img src="{{ asset('storage/' . $sekolah->ttd) }}" alt="Tanda Tangan Kepala Sekolah" class="max-h-28 max-w-full object-contain">
                     @endif
                 </div>
                 <p class="font-bold underline">{{ $sekolah->kepsek ?? '( ........................................ )' }}</p>
@@ -439,7 +439,7 @@
                         @endif
                     </div>
                 </div>
-                <div class="h-16"></div>
+                <div class="h-28"></div>
                 <p class="font-bold underline">{{ $kelas->nama_wali }}</p>
                 <p class="text-[11px] text-slate-600">{{ $kelas->nip_wali !== '-' ? 'NIP. ' . $kelas->nip_wali : 'NIP. -' }}</p>
             </div>

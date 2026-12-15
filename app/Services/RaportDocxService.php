@@ -346,19 +346,28 @@ class RaportDocxService
         $ttdRow2->addCell(3000)->addText('Wali Kelas', 'tableBody', ['alignment' => Jc::CENTER]);
 
         // Spasi TTD
-        $ttdRow3 = $ttdTable->addRow(900);
-        $ttdRow3->addCell(3000)->addTextBreak(3);
+        $ttdRow3 = $ttdTable->addRow(1350);
+        $ttdRow3->addCell(3000)->addTextBreak(4);
         $cellKepsekTtd = $ttdRow3->addCell(3000);
         if ($ttdPath) {
+            $ttdWidth = 148;
+            $ttdHeight = 72;
+            $imageSize = @getimagesize($ttdPath);
+            if ($imageSize && $imageSize[0] > 0 && $imageSize[1] > 0) {
+                $ratio = min($ttdWidth / $imageSize[0], $ttdHeight / $imageSize[1]);
+                $ttdWidth = (int) round($imageSize[0] * $ratio);
+                $ttdHeight = (int) round($imageSize[1] * $ratio);
+            }
+
             $cellKepsekTtd->addImage($ttdPath, [
-                'width' => 90,
-                'height' => 45,
+                'width' => $ttdWidth,
+                'height' => $ttdHeight,
                 'alignment' => Jc::CENTER,
             ]);
         } else {
-            $cellKepsekTtd->addTextBreak(3);
+            $cellKepsekTtd->addTextBreak(4);
         }
-        $ttdRow3->addCell(3000)->addTextBreak(3);
+        $ttdRow3->addCell(3000)->addTextBreak(4);
 
         // Nama & NIP
         $ttdRow4 = $ttdTable->addRow();

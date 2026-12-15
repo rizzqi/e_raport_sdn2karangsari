@@ -339,15 +339,15 @@
                     <td class="w-[32%] border-none align-top">
                         Mengetahui,<br>
                         Orang Tua / Wali Murid
-                        <div class="h-12"></div>
+                        <div class="h-24"></div>
                         <b>( ........................................ )</b>
                     </td>
                     <td class="w-[36%] border-none align-top">
                         <br>
                         Kepala Sekolah,
-                        <div class="h-12 flex items-center justify-center">
+                        <div class="h-24 flex items-center justify-center">
                             @if($sekolah->ttd && file_exists(public_path('storage/' . $sekolah->ttd)))
-                                <img src="{{ asset('storage/' . $sekolah->ttd) }}" class="max-h-11 max-w-[120px] object-contain mx-auto">
+                                <img src="{{ asset('storage/' . $sekolah->ttd) }}" class="max-h-24 max-w-full object-contain mx-auto">
                             @endif
                         </div>
                         <b>{{ $sekolah->kepsek ?? 'Prastono Santoso, S.Pd' }}</b><br>
@@ -356,7 +356,7 @@
                     <td class="w-[32%] border-none align-top">
                         {{ $sekolah->kota ?? 'Banyuwangi' }}, {{ (isset($tanggalObj) ? $tanggalObj : \Carbon\Carbon::now()->locale('id'))->translatedFormat('d F Y') }}<br>
                         Wali Kelas,
-                        <div class="h-12"></div>
+                        <div class="h-24"></div>
                         <b>{{ $kelas->nama_wali }}</b><br>
                         <span class="text-[8pt]">{{ ($kelas->nip_wali && $kelas->nip_wali !== '-') ? 'NIP. ' . $kelas->nip_wali : 'NIP. -' }}</span>
                     </td>
