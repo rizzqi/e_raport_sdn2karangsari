@@ -142,6 +142,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/mapel/{mapel}/nilai/formatif', [NilaiMapelController::class, 'simpanFormatif'])->name('kelas.mapel.nilai.formatif');
         Route::post('/mapel/{mapel}/nilai/formatif/isi-seragam', [NilaiMapelController::class, 'isiSeragamFormatif'])->name('kelas.mapel.nilai.formatif.isi-seragam');
         Route::post('/mapel/{mapel}/nilai/formatif/salin-bulan', [NilaiMapelController::class, 'salinBulanFormatif'])->name('kelas.mapel.nilai.formatif.salin-bulan');
+        Route::post('/mapel/{mapel}/nilai/sumatif/samakan', [NilaiMapelController::class, 'samakanNilaiSumatif'])->name('kelas.mapel.nilai.sumatif.samakan');
         Route::post('/mapel/{mapel}/nilai/isi-sekaligus', [NilaiMapelController::class, 'simpanIsiSekaligus'])->name('kelas.mapel.nilai.isi-sekaligus');
         Route::post('/mapel/{mapel}/nilai/formatif/kosongkan', [NilaiMapelController::class, 'kosongkanFormatif'])->name('kelas.mapel.nilai.formatif.kosongkan');
         Route::post('/mapel/{mapel}/nilai/uts', [NilaiMapelController::class, 'simpanUts'])->name('kelas.mapel.nilai.uts');

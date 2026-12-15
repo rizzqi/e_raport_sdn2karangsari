@@ -1670,6 +1670,7 @@ class NilaiMapelController extends Controller
         $isiBulananPraktik = (bool) ($options['bulanan_praktik'] ?? false);
         $isiSts = (bool) ($options['sts'] ?? false);
         $isiSas = (bool) ($options['sas'] ?? false);
+        $isiPrakAgama = (bool) ($options['prak_agama'] ?? false) && $mapel->getJenisFormatif() === 'agama';
         $targetBulan = $options['target_bulan'] ?? [];
         $mode = ($options['mode'] ?? 'kosong_saja') === 'timpa' ? 'timpa' : 'kosong_saja';
 
@@ -1689,6 +1690,7 @@ class NilaiMapelController extends Controller
             $isiBulananPraktik,
             $isiSts,
             $isiSas,
+            $isiPrakAgama,
             $targetBulan,
             $mode,
             &$updatedCells,
@@ -1789,8 +1791,8 @@ class NilaiMapelController extends Controller
                 }
             }
 
-            // 3. STS & SAS
-            if ($isiSts || $isiSas) {
+            // 3. STS, SAS, & Praktik Semester Agama (Prak 1 / Prak 2)
+            if ($isiSts || $isiSas || $isiPrakAgama) {
                 $existingRaporMap = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
                     ->where('mapel_id', $mapel->id)
                     ->where('tahun', $tahun)
@@ -1825,8 +1827,10 @@ class NilaiMapelController extends Controller
                     $raporDirty = false;
 
                     if ($isiSts) {
-                        $curSts = $existingStsMap->get($ksId)?->sumatif ?? $rapor->nilai_uts;
-                        if ($mode === 'timpa' || $curSts === null) {
+                        $stsRowVal = $existingStsMap->get($ksId)?->sumatif;
+                        $curSts = $stsRowVal !== null ? (float) $stsRowVal : ($rapor->nilai_uts !== null ? (float) $rapor->nilai_uts : null);
+                        $needsSts = $curSts === null || ($mode === 'timpa' && (abs($curSts - $val) > 0.001 || $stsRowVal === null || $rapor->nilai_uts === null));
+                        if ($needsSts) {
                             Nilai::updateOrCreate([
                                 'kelas_siswa_id' => $ksId,
                                 'mapel_id' => $mapel->id,
@@ -1843,8 +1847,10 @@ class NilaiMapelController extends Controller
                     }
 
                     if ($isiSas) {
-                        $curSas = $existingSasMap->get($ksId)?->sumatif ?? $rapor->nilai_uas;
-                        if ($mode === 'timpa' || $curSas === null) {
+                        $sasRowVal = $existingSasMap->get($ksId)?->sumatif;
+                        $curSas = $sasRowVal !== null ? (float) $sasRowVal : ($rapor->nilai_uas !== null ? (float) $rapor->nilai_uas : null);
+                        $needsSas = $curSas === null || ($mode === 'timpa' && (abs($curSas - $val) > 0.001 || $sasRowVal === null || $rapor->nilai_uas === null));
+                        if ($needsSas) {
                             Nilai::updateOrCreate([
                                 'kelas_siswa_id' => $ksId,
                                 'mapel_id' => $mapel->id,
@@ -1854,6 +1860,24 @@ class NilaiMapelController extends Controller
                                 'sumatif' => $val,
                             ]);
                             $rapor->nilai_uas = $val;
+                            $raporDirty = true;
+                            $updatedCells++;
+                            $changedKsSet[$ksId] = true;
+                        }
+                    }
+
+                    if ($isiPrakAgama) {
+                        $curP1 = $rapor->praktik_1 !== null ? (float) $rapor->praktik_1 : null;
+                        if ($curP1 === null || ($mode === 'timpa' && abs($curP1 - $val) > 0.001)) {
+                            $rapor->praktik_1 = $val;
+                            $raporDirty = true;
+                            $updatedCells++;
+                            $changedKsSet[$ksId] = true;
+                        }
+
+                        $curP2 = $rapor->praktik_2 !== null ? (float) $rapor->praktik_2 : null;
+                        if ($curP2 === null || ($mode === 'timpa' && abs($curP2 - $val) > 0.001)) {
+                            $rapor->praktik_2 = $val;
                             $raporDirty = true;
                             $updatedCells++;
                             $changedKsSet[$ksId] = true;
@@ -2266,6 +2290,220 @@ class NilaiMapelController extends Controller
     }
 
     /**
+     * AJAX Bulk Action (STS / SAS): Samakan & lengkapi nilai STS, SAS, Formatif Bulanan, serta Tugas Harian
+     * berdasarkan nilai masing-masing siswa yang sudah terisi (STS / SAS / Rata-rata Formatif).
+     */
+    public function samakanNilaiSumatif(Kelas $kelas, MataPelajaran $mapel, Request $request): JsonResponse
+    {
+        $this->authorizeAkses($kelas, false);
+
+        $validated = $request->validate([
+            'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'semester' => ['required', 'in:ganjil,genap'],
+            'sumber' => ['required', 'in:otomatis,formatif,sts,sas'],
+            'konteks_tab' => ['nullable', 'in:sts,sas'],
+            'target_sts' => ['nullable', 'boolean'],
+            'target_sas' => ['nullable', 'boolean'],
+            'target_ulangan' => ['nullable', 'boolean'],
+            'target_praktik' => ['nullable', 'boolean'],
+            'target_harian' => ['nullable', 'boolean'],
+            'target_prak_agama' => ['nullable', 'boolean'],
+            'mode' => ['required', 'in:kosong_saja,timpa'],
+        ]);
+
+        $tahun = (int) $validated['tahun'];
+        $semester = strtolower($validated['semester']);
+        $sumber = $validated['sumber'];
+        $konteksTab = $validated['konteks_tab'] ?? 'sts';
+        $isAgama = $mapel->getJenisFormatif() === 'agama';
+
+        $targetSts = (bool) ($validated['target_sts'] ?? false);
+        $targetSas = (bool) ($validated['target_sas'] ?? false);
+        $targetUlangan = (bool) ($validated['target_ulangan'] ?? false);
+        $targetPraktik = (bool) ($validated['target_praktik'] ?? false);
+        $targetHarian = (bool) ($validated['target_harian'] ?? false);
+        $targetPrakAgama = $isAgama && (bool) ($validated['target_prak_agama'] ?? false);
+        $mode = $validated['mode'];
+
+        if (! $targetSts && ! $targetSas && ! $targetUlangan && ! $targetPraktik && ! $targetHarian && ! $targetPrakAgama) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pilih minimal satu komponen tujuan yang ingin dilengkapi atau disamakan.',
+            ], 422);
+        }
+
+        $allKsIds = $kelas->kelasSiswa()->pluck('id');
+        if ($allKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Belum ada siswa terdaftar di kelas ini.',
+            ], 422);
+        }
+
+        $lockedKsIds = NilaiRaporMapel::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
+            ->where('is_locked', true)
+            ->pluck('kelas_siswa_id')
+            ->all();
+
+        $unlockedKsIds = $allKsIds->reject(fn ($id): bool => in_array($id, $lockedKsIds, true))->values();
+        if ($unlockedKsIds->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Seluruh nilai rapor pada mata pelajaran ini sedang terkunci.',
+            ], 403);
+        }
+
+        $bulanSemester = $this->getBulanSemester($semester);
+        $bulanNumbers = array_keys($bulanSemester);
+        $unlockedIntIds = $unlockedKsIds->map(fn ($id): int => (int) $id)->all();
+
+        $existingRaporMap = NilaiRaporMapel::whereIn('kelas_siswa_id', $unlockedIntIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->where('semester', $semester)
+            ->get()
+            ->keyBy('kelas_siswa_id');
+
+        $sumatifRows = Nilai::whereIn('kelas_siswa_id', $unlockedIntIds)
+            ->where('mapel_id', $mapel->id)
+            ->whereIn('periode', ['sts', 'sas'])
+            ->get();
+        $stsByKs = $sumatifRows->where('periode', 'sts')->keyBy('kelas_siswa_id');
+        $sasByKs = $sumatifRows->where('periode', 'sas')->keyBy('kelas_siswa_id');
+
+        $bulananGrouped = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $unlockedIntIds)
+            ->where('mapel_id', $mapel->id)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanNumbers)
+            ->get()
+            ->groupBy('kelas_siswa_id');
+
+        $harianRataMap = HitungNilaiService::getRataHarianPerBulan(
+            $unlockedIntIds,
+            $kelas->id,
+            $mapel->id,
+            $tahun,
+            $bulanNumbers
+        );
+
+        $onlyTargetSas = $targetSas && ! $targetSts && ! $targetUlangan && ! $targetPraktik && ! $targetHarian && ! $targetPrakAgama;
+        $onlyTargetSts = $targetSts && ! $targetSas && ! $targetUlangan && ! $targetPraktik && ! $targetHarian && ! $targetPrakAgama;
+
+        $nilaiPerSiswa = [];
+        foreach ($unlockedIntIds as $ksId) {
+            $raporRow = $existingRaporMap->get($ksId);
+            $stsRow = $stsByKs->get($ksId);
+            $sasRow = $sasByKs->get($ksId);
+
+            $valSts = ($stsRow && $stsRow->sumatif !== null)
+                ? (float) $stsRow->sumatif
+                : (($raporRow && $raporRow->nilai_uts !== null) ? (float) $raporRow->nilai_uts : null);
+
+            $valSas = ($sasRow && $sasRow->sumatif !== null)
+                ? (float) $sasRow->sumatif
+                : (($raporRow && $raporRow->nilai_uas !== null) ? (float) $raporRow->nilai_uas : null);
+
+            $ksRecs = ($bulananGrouped->get($ksId) ?? collect())->keyBy('bulan');
+            $bulanNilai = [];
+            $bulanPraktik = [];
+            foreach ($bulanNumbers as $bNum) {
+                $r = $ksRecs->get($bNum);
+                $bulanNilai[$bNum] = ($r && $r->nilai !== null) ? (float) $r->nilai : null;
+                $bulanPraktik[$bNum] = ($r && $r->nilai_praktik !== null) ? (float) $r->nilai_praktik : null;
+            }
+
+            $valPrak1 = ($isAgama && $raporRow && $raporRow->praktik_1 !== null) ? (float) $raporRow->praktik_1 : null;
+            $valPrak2 = ($isAgama && $raporRow && $raporRow->praktik_2 !== null) ? (float) $raporRow->praktik_2 : null;
+
+            $hasilFmt = HitungNilaiService::hitungRataFormatifDariKomponen(
+                $bulanNilai,
+                $bulanPraktik,
+                $harianRataMap[$ksId] ?? [],
+                $bulanNumbers,
+                $isAgama,
+                $valPrak1,
+                $valPrak2
+            );
+            $valFmt = $hasilFmt['rata'] ?? (($raporRow && $raporRow->rata_formatif !== null) ? (float) $raporRow->rata_formatif : null);
+
+            $acuan = match ($sumber) {
+                'sts' => $valSts ?? $valFmt ?? $valSas,
+                'sas' => $valSas ?? $valSts ?? $valFmt,
+                'formatif' => $valFmt ?? ($konteksTab === 'sas' ? ($valSts ?? $valSas) : ($valSas ?? $valSts)),
+                default => match (true) {
+                    $mode === 'timpa' && $onlyTargetSas => $valSts ?? $valFmt ?? $valSas,
+                    $mode === 'timpa' && $onlyTargetSts => $valFmt ?? $valSas ?? $valSts,
+                    $konteksTab === 'sas' => $valSas ?? $valSts ?? $valFmt,
+                    default => $valSts ?? $valFmt ?? $valSas,
+                },
+            };
+
+            if ($acuan !== null) {
+                $nilaiPerSiswa[$ksId] = round($acuan, 1);
+            }
+        }
+
+        if (empty($nilaiPerSiswa)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Belum ada nilai STS, SAS, maupun Formatif yang terisi pada mata pelajaran ini untuk dijadikan acuan.',
+            ], 422);
+        }
+
+        $hasil = $this->terapkanNilaiKeKomponen($kelas, $mapel, $tahun, $semester, $nilaiPerSiswa, [
+            'sts' => $targetSts,
+            'sas' => $targetSas,
+            'bulanan_teori' => $targetUlangan,
+            'bulanan_praktik' => $targetPraktik,
+            'harian' => $targetHarian,
+            'prak_agama' => $targetPrakAgama,
+            'target_bulan' => $bulanNumbers,
+            'mode' => $mode,
+        ]);
+
+        $summary = $this->buildFormatifBulananResponsePayload($kelas, $mapel, $allKsIds->all(), $tahun, $semester, $bulanNumbers);
+
+        $komponenLabels = [];
+        if ($targetSts) {
+            $komponenLabels[] = 'STS';
+        }
+        if ($targetSas) {
+            $komponenLabels[] = 'SAS';
+        }
+        if ($targetUlangan) {
+            $komponenLabels[] = 'Ulangan Bulanan';
+        }
+        if ($targetPraktik) {
+            $komponenLabels[] = 'Praktikum';
+        }
+        if ($targetHarian) {
+            $komponenLabels[] = 'Tugas Harian';
+        }
+        if ($targetPrakAgama) {
+            $komponenLabels[] = 'Prak 1 & 2';
+        }
+
+        $changedCount = count($hasil['changed_ks_ids']);
+        $updatedCells = $hasil['updated_cells'];
+        $komponenStr = implode(', ', $komponenLabels);
+        $message = $updatedCells > 0
+            ? "Berhasil menyamakan {$komponenStr} ({$changedCount} siswa, {$updatedCells} isian diperbarui)."
+            : 'Semua komponen yang dipilih sudah terisi (tidak ada sel yang perlu diubah).';
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'updated_cells' => $updatedCells,
+            'changed_students' => $changedCount,
+            'saved_at' => now()->format('H:i:s'),
+            ...$summary,
+        ]);
+    }
+
+    /**
      * Susun payload state Formatif Bulanan terkini untuk menyinkronkan DOM & Alpine secara real-time.
      *
      * @param  array<int, int>  $allKsIds
@@ -2293,6 +2531,13 @@ class NilaiMapelController extends Controller
             ->get()
             ->keyBy('kelas_siswa_id');
 
+        $sumatifRows = Nilai::whereIn('kelas_siswa_id', $allKsIds)
+            ->where('mapel_id', $mapel->id)
+            ->whereIn('periode', ['sts', 'sas'])
+            ->get();
+        $stsByKs = $sumatifRows->where('periode', 'sts')->keyBy('kelas_siswa_id');
+        $sasByKs = $sumatifRows->where('periode', 'sas')->keyBy('kelas_siswa_id');
+
         $harianMap = HitungNilaiService::getRataHarianPerBulan(
             $allKsIds,
             $kelas->id,
@@ -2316,6 +2561,8 @@ class NilaiMapelController extends Controller
         $praktikMap = [];
         $prak1Map = [];
         $prak2Map = [];
+        $stsMap = [];
+        $sasMap = [];
         $rataMap = [];
         $terisiBulan = [];
         $kolomBulan = [];
@@ -2358,6 +2605,17 @@ class NilaiMapelController extends Controller
             }
 
             $recRapor = $raporMap->get($ksId);
+            $stsRow = $stsByKs->get($ksId);
+            $sasRow = $sasByKs->get($ksId);
+            $valSts = ($stsRow && $stsRow->sumatif !== null)
+                ? (float) $stsRow->sumatif
+                : (($recRapor && $recRapor->nilai_uts !== null) ? (float) $recRapor->nilai_uts : null);
+            $valSas = ($sasRow && $sasRow->sumatif !== null)
+                ? (float) $sasRow->sumatif
+                : (($recRapor && $recRapor->nilai_uas !== null) ? (float) $recRapor->nilai_uas : null);
+            $stsMap[$ksId] = $valSts !== null ? HitungNilaiService::formatAngka($valSts) : '';
+            $sasMap[$ksId] = $valSas !== null ? HitungNilaiService::formatAngka($valSas) : '';
+
             $valPrak1 = ($isAgama && $recRapor && $recRapor->praktik_1 !== null) ? (float) $recRapor->praktik_1 : null;
             $valPrak2 = ($isAgama && $recRapor && $recRapor->praktik_2 !== null) ? (float) $recRapor->praktik_2 : null;
 
@@ -2399,6 +2657,8 @@ class NilaiMapelController extends Controller
             'praktik_map' => $praktikMap,
             'prak1_map' => $prak1Map,
             'prak2_map' => $prak2Map,
+            'sts_map' => $stsMap,
+            'sas_map' => $sasMap,
             'show_prak1' => $showPrak1,
             'show_prak2' => $showPrak2,
             'rata_map' => $rataMap,

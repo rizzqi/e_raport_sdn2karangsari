@@ -2754,6 +2754,41 @@
         });
     };
 
+    window.applySumatifSnapshot = function (data, activeMode) {
+        if (!data) return;
+
+        const scoreMap = activeMode === 'sts' ? (data.sts_map || {}) : (data.sas_map || {});
+        const rataMap = data.rata_map || {};
+
+        document.querySelectorAll('#formSingleComponent input[data-ks-id]').forEach(el => {
+            const ksId = el.dataset.ksId;
+            if (!ksId || scoreMap[ksId] === undefined) return;
+
+            const prev = el.value;
+            const nextVal = String(scoreMap[ksId] ?? '');
+            el.value = nextVal;
+
+            const parsed = parseNilaiRange(el);
+            lastSavedValues.set(el, parsed.valid ? parsed.normalized : el.value.trim());
+            failedAutosaveElements.delete(el);
+            markElementPending(el, false);
+            markElementError(el, false);
+            updateSingleComponentStatus(el);
+
+            if (prev !== nextVal) {
+                flashElementSaved(el);
+            }
+        });
+
+        Object.entries(rataMap).forEach(([ksId, info]) => {
+            const refEl = document.getElementById('rata_fmt_ref_' + ksId);
+            if (!refEl || !info) return;
+            refEl.textContent = (info.rata && info.rata !== '-') ? info.rata : '–';
+        });
+
+        updateAutosaveRetryButtons();
+    };
+
     function flushSiaCell(inputEl, isBlur = false, options = {}) {
         cancelElementTimer(inputEl);
         const form = document.getElementById('formSiaPembiasaan');

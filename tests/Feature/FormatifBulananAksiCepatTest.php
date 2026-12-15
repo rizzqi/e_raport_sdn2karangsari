@@ -730,4 +730,184 @@ class FormatifBulananAksiCepatTest extends TestCase
         $this->assertSame(92.0, (float) $raporKs1->praktik_1);
         $this->assertSame(92.0, (float) $raporKs1->praktik_2);
     }
+
+    public function test_halaman_sts_dan_sas_menampilkan_tombol_isi_seragam_dan_samakan_nilai_serta_tersembunyi_bagi_kepsek(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kepsek = User::where('role', 'kepsek')->first();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $mapelReguler = $kelas->mataPelajaran()->first(fn ($m): bool => $m->getJenisFormatif() === 'reguler')
+            ?? $kelas->mataPelajaran()->first();
+        $this->assertNotNull($mapelReguler);
+
+        $tahun = now()->year;
+
+        foreach (['sts', 'sas'] as $tabMode) {
+            $res = $this->actingAs($admin)->get(route('kelas.mapel.nilai', [
+                'kelas' => $kelas->id,
+                'mapel' => $mapelReguler->id,
+                'tab' => $tabMode,
+                'tahun' => $tahun,
+            ]));
+
+            $res->assertOk()
+                ->assertSee('data-sumatif-quick-action="isi-seragam"', false)
+                ->assertSee('data-sumatif-quick-action="samakan-nilai"', false)
+                ->assertSee('Isi Seragam')
+                ->assertSee('Samakan Nilai')
+                ->assertDontSee('Prak 1');
+
+            if ($kepsek) {
+                $this->actingAs($kepsek)->get(route('kelas.mapel.nilai', [
+                    'kelas' => $kelas->id,
+                    'mapel' => $mapelReguler->id,
+                    'tab' => $tabMode,
+                    'tahun' => $tahun,
+                ]))->assertOk()
+                    ->assertDontSee('data-sumatif-quick-action="isi-seragam"', false)
+                    ->assertDontSee('data-sumatif-quick-action="samakan-nilai"', false);
+            }
+        }
+    }
+
+    public function test_samakan_nilai_sumatif_melengkapi_sas_dari_sts_atau_formatif_dan_menyebarkan_ke_semua_komponen(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kepsek = User::where('role', 'kepsek')->first();
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $kelasLain = Kelas::where('id', '!=', $kelas->id)->firstOrFail();
+        $waliLain = User::findOrFail($kelasLain->wali_id);
+
+        $mapelAgama = $kelas->mataPelajaran()->first(fn ($m): bool => $m->getJenisFormatif() === 'agama');
+        $this->assertNotNull($mapelAgama);
+
+        $siswaList = KelasSiswa::where('kelas_id', $kelas->id)->orderBy('id')->take(3)->get();
+        $this->assertCount(3, $siswaList);
+        [$ks1, $ks2, $ks3] = [$siswaList[0], $siswaList[1], $siswaList[2]];
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $tahun = now()->year;
+
+        // Pastikan seluruh nilai awal pada mapel ini kosong, maka samakan harus ditolak 422
+        Nilai::whereIn('kelas_siswa_id', $kelas->kelasSiswa()->pluck('id'))->where('mapel_id', $mapelAgama->id)->delete();
+        NilaiRaporMapel::whereIn('kelas_siswa_id', $kelas->kelasSiswa()->pluck('id'))->where('mapel_id', $mapelAgama->id)->delete();
+        NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelas->kelasSiswa()->pluck('id'))->where('mapel_id', $mapelAgama->id)->delete();
+
+        $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.sumatif.samakan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'sumber' => 'otomatis',
+                'konteks_tab' => 'sas',
+                'target_sas' => true,
+                'mode' => 'kosong_saja',
+            ]
+        )->assertUnprocessable();
+
+        // Otorisasi: wali kelas lain & kepsek ditolak 403
+        $this->actingAs($waliLain)->postJson(
+            route('kelas.mapel.nilai.sumatif.samakan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'sumber' => 'otomatis',
+                'target_sas' => true,
+                'mode' => 'kosong_saja',
+            ]
+        )->assertForbidden();
+
+        if ($kepsek) {
+            $this->actingAs($kepsek)->postJson(
+                route('kelas.mapel.nilai.sumatif.samakan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+                [
+                    'tahun' => $tahun,
+                    'semester' => $semester,
+                    'sumber' => 'otomatis',
+                    'target_sas' => true,
+                    'mode' => 'kosong_saja',
+                ]
+            )->assertForbidden();
+        }
+
+        // Siswa 1: STS=88 dan SAS sudah diisi manual=94
+        Nilai::create(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapelAgama->id, 'periode' => 'sts', 'sumatif' => 88]);
+        Nilai::create(['kelas_siswa_id' => $ks1->id, 'mapel_id' => $mapelAgama->id, 'periode' => 'sas', 'sumatif' => 94]);
+
+        // Siswa 2: STS=82, SAS masih kosong
+        Nilai::create(['kelas_siswa_id' => $ks2->id, 'mapel_id' => $mapelAgama->id, 'periode' => 'sts', 'sumatif' => 82]);
+
+        // Siswa 3: STS & SAS kosong, tapi sudah punya Formatif Bulanan = 79
+        NilaiFormatifBulanan::create([
+            'kelas_siswa_id' => $ks3->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'bulan' => $bulanSemester[0],
+            'nilai' => 79,
+        ]);
+
+        // 1. Mode kosong_saja di halaman SAS: Siswa 1 tetap 94, Siswa 2 terisi 82 (dari STS), Siswa 3 terisi 79 (dari Formatif)
+        $resKosong = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.sumatif.samakan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'sumber' => 'otomatis',
+                'konteks_tab' => 'sas',
+                'target_sas' => true,
+                'mode' => 'kosong_saja',
+            ]
+        );
+
+        $resKosong->assertOk()->assertJson(['success' => true]);
+        $this->assertSame('94', $resKosong->json("sas_map.{$ks1->id}"));
+        $this->assertSame('82', $resKosong->json("sas_map.{$ks2->id}"));
+        $this->assertSame('79', $resKosong->json("sas_map.{$ks3->id}"));
+
+        // 2. Mode timpa dari acuan STS ke seluruh komponen (STS + SAS + Bulanan + Praktikum + Harian + Prak 1/2)
+        $resTimpa = $this->actingAs($admin)->postJson(
+            route('kelas.mapel.nilai.sumatif.samakan', ['kelas' => $kelas->id, 'mapel' => $mapelAgama->id]),
+            [
+                'tahun' => $tahun,
+                'semester' => $semester,
+                'sumber' => 'sts',
+                'konteks_tab' => 'sts',
+                'target_sts' => true,
+                'target_sas' => true,
+                'target_ulangan' => true,
+                'target_praktik' => true,
+                'target_harian' => true,
+                'target_prak_agama' => true,
+                'mode' => 'timpa',
+            ]
+        );
+
+        $resTimpa->assertOk()->assertJson(['success' => true]);
+
+        // Siswa 1 menjadi 88 di semua komponen & rapor akhir = 88
+        $rapor1 = NilaiRaporMapel::where([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ])->firstOrFail();
+        $this->assertSame(88.0, (float) $rapor1->rata_formatif);
+        $this->assertSame(88.0, (float) $rapor1->nilai_uts);
+        $this->assertSame(88.0, (float) $rapor1->nilai_uas);
+        $this->assertSame(88.0, (float) $rapor1->praktik_1);
+        $this->assertSame(88.0, (float) $rapor1->praktik_2);
+        $this->assertSame(88.0, (float) $rapor1->nilai_rapor);
+
+        // Siswa 3 otomatis fallback memakai nilai Formatif (79) untuk menyamakan STS, SAS, Harian, Bulanan, dan Rapor = 79
+        $rapor3 = NilaiRaporMapel::where([
+            'kelas_siswa_id' => $ks3->id,
+            'mapel_id' => $mapelAgama->id,
+            'tahun' => $tahun,
+            'semester' => $semester,
+        ])->firstOrFail();
+        $this->assertSame(79.0, (float) $rapor3->nilai_uts);
+        $this->assertSame(79.0, (float) $rapor3->nilai_uas);
+        $this->assertSame(79.0, (float) $rapor3->nilai_rapor);
+    }
 }
