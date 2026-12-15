@@ -303,7 +303,7 @@
         <div class="pt-2">
             <div class="grid grid-cols-3 text-center text-[7.5pt] text-black">
                 <div>
-                    <p>Mengetahui,</p>
+                    <p>&nbsp;</p>
                     <p class="font-bold">Orang Tua / Wali Murid</p>
                     <div class="h-12"></div>
                     <p class="font-bold underline">( ............................................ )</p>

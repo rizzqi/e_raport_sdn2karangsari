@@ -402,14 +402,14 @@
                 <!-- 6. BLOK TANDA TANGAN RESMI (3 PIHAK: ORANG TUA, KEPALA SEKOLAH, WALI KELAS) -->
                 <div class="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm pt-2">
                     <div>
-                        <p>Mengetahui,</p>
+                        <p>&nbsp;</p>
                         <p class="font-medium">Orang Tua / Wali Murid</p>
                         <div class="h-28"></div>
                         <p class="font-bold underline">( ........................................ )</p>
                     </div>
 
                     <div>
-                        <p>&nbsp;</p>
+                        <p>Mengetahui,</p>
                         <p class="font-medium">Kepala Sekolah,</p>
                         <div class="h-28 flex items-center justify-center">
                             @if($sekolah->ttd && file_exists(public_path('storage/' . $sekolah->ttd)))

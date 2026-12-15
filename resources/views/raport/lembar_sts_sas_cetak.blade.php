@@ -337,13 +337,13 @@
             <table class="w-full text-center text-[8.5pt] mt-3 border-none">
                 <tr>
                     <td class="w-[32%] border-none align-top">
-                        Mengetahui,<br>
+                        &nbsp;<br>
                         Orang Tua / Wali Murid
                         <div class="h-24"></div>
                         <b>( ........................................ )</b>
                     </td>
                     <td class="w-[36%] border-none align-top">
-                        <br>
+                        Mengetahui,<br>
                         Kepala Sekolah,
                         <div class="h-24 flex items-center justify-center">
                             @if($sekolah->ttd && file_exists(public_path('storage/' . $sekolah->ttd)))

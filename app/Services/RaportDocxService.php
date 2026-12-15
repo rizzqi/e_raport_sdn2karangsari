@@ -333,8 +333,8 @@ class RaportDocxService
         // 6. TANDA TANGAN (3 KOLOM: ORANG TUA, WALI KELAS, KEPALA SEKOLAH)
         $ttdTable = $section->addTable(['alignment' => JcTable::CENTER]);
         $ttdRow1 = $ttdTable->addRow();
-        $ttdRow1->addCell(3000)->addText('Mengetahui,', 'tableBody', ['alignment' => Jc::CENTER]);
         $ttdRow1->addCell(3000)->addText('', 'tableBody');
+        $ttdRow1->addCell(3000)->addText('Mengetahui,', 'tableBody', ['alignment' => Jc::CENTER]);
         $kota = $sekolah->kota ?? 'Banyuwangi';
         $tanggalObj = $tanggal ? Carbon::parse($tanggal)->locale('id') : Carbon::now()->locale('id');
         $tanggalSekarang = $tanggalObj->translatedFormat('d F Y');

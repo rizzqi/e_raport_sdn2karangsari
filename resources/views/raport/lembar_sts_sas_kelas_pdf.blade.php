@@ -295,13 +295,13 @@
             <table class="ttd">
                 <tr>
                     <td style="width: 32%;">
-                        Mengetahui,<br>
+                        &nbsp;<br>
                         Orang Tua / Wali Murid
                         <div class="space-ttd"></div>
                         <b>( ........................................ )</b>
                     </td>
                     <td style="width: 36%;">
-                        <br>
+                        Mengetahui,<br>
                         Kepala Sekolah,
                         <div class="space-ttd" style="text-align: center;">
                             @if($ttdPath && file_exists($ttdPath))

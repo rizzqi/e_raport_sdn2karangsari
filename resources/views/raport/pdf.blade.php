@@ -257,13 +257,13 @@
     <table class="ttd">
         <tr>
             <td style="width: 33%;">
-                Mengetahui,<br>
+                &nbsp;<br>
                 Orang Tua / Wali Murid
                 <div class="space-ttd"></div>
                 <b>( ........................................ )</b>
             </td>
             <td style="width: 33%;">
-                <br>
+                Mengetahui,<br>
                 Kepala Sekolah,
                 <div class="space-ttd" style="text-align: center;">
                     @php

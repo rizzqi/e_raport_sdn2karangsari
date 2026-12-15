@@ -261,13 +261,13 @@
     <table class="sign-table">
         <tr>
             <td>
-                <p>Mengetahui,</p>
+                <p>&nbsp;</p>
                 <p class="font-bold">Orang Tua / Wali Murid</p>
                 <div class="sign-space"></div>
                 <p class="font-bold" style="text-decoration: underline;">( ........................................ )</p>
             </td>
             <td>
-                <p>&nbsp;</p>
+                <p>Mengetahui,</p>
                 <p class="font-bold">Kepala Sekolah</p>
                 <div class="sign-space" style="display: flex; align-items: center; justify-content: center;">
                     @if($sekolah && $sekolah->ttd && file_exists(public_path('storage/' . $sekolah->ttd)))
