@@ -381,8 +381,20 @@
         </div>
     </div>
 
+    @php
+        $initJenisNilai = $jenisNilai ?? ($periode === 'sts' ? 'uts' : 'rapor');
+        $initJenisLabelMap = [
+            'rapor' => 'Nilai Rapor Akhir',
+            'uts' => 'Sumatif Tengah Semester (STS / UTS)',
+            'uas' => 'Sumatif Akhir Semester (SAS / UAS)',
+            'formatif' => 'Formatif Bulanan',
+        ];
+        $initJenisLabel = $initJenisLabelMap[$initJenisNilai] ?? 'Nilai Rapor Akhir';
+        $initAkademikKey = ($initJenisNilai === 'formatif' && ! empty($bulan)) ? ('formatif_' . $bulan) : $initJenisNilai;
+        $initAkademikHasData = (bool) ($rekapData['chart_data']['akademik'][$initAkademikKey]['has_data'] ?? false);
+    @endphp
     <!-- Visualisasi & Analisis Grafik Nilai (Khusus Layar / No-Print) -->
-    <div id="section-grafik" class="no-print" x-data="{ showGrafik: true, activeTab: 'semua', rankLimit: 10, jenisNilai: '{{ $jenisNilai ?? 'rapor' }}', bulanFormatif: '{{ $bulan ?? '' }}' }">
+    <div id="section-grafik" class="no-print" x-data="{ showGrafik: true, activeTab: 'semua', rankLimit: 10, jenisNilai: '{{ $initJenisNilai }}', bulanFormatif: '{{ $bulan ?? '' }}' }">
         <div class="bg-white rounded-xl border border-slate-200/70 shadow-2xs overflow-hidden">
             <!-- Header Kartu Visualisasi (Ringkas & Responsif) -->
             <div class="px-4 py-3 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
@@ -537,7 +549,7 @@
                         </div>
 
                         <div class="text-[11px] text-slate-500 px-1">
-                            <span id="active-jenis-label">Menampilkan: <strong>Nilai Rapor Akhir</strong></span>
+                            <span id="active-jenis-label">Menampilkan: <strong>{{ $initJenisLabel }}</strong>@if(! $initAkademikHasData) <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Belum ada nilai</span>@endif</span>
                         </div>
                     </div>
 
@@ -1569,7 +1581,8 @@
     let chartKehadiranSiswaInstance = null;
     let chartPembiasaanDonutInstance = null;
     let chartPembiasaanInstance = null;
-    let currentActiveAkademik = (rawChartData && rawChartData.akademik && rawChartData.akademik.rapor) ? rawChartData.akademik.rapor : rawChartData;
+    const defaultJenisKey = (rawChartData && rawChartData.default_jenis) ? rawChartData.default_jenis : @json($periode === 'sts' ? 'uts' : 'rapor');
+    let currentActiveAkademik = (rawChartData && rawChartData.akademik && rawChartData.akademik[defaultJenisKey]) ? rawChartData.akademik[defaultJenisKey] : rawChartData;
 
     function initRekapCharts() {
         if (!rawChartData || !rawChartData.has_data || typeof Chart === 'undefined') {
@@ -1723,7 +1736,8 @@
                             cornerRadius: 8,
                             callbacks: {
                                 label: function(item) {
-                                    const total = distData.total_dinilai || 1;
+                                    const activeDist = (currentActiveAkademik && currentActiveAkademik.distribusi) ? currentActiveAkademik.distribusi : distData;
+                                    const total = activeDist.total_dinilai || 1;
                                     const val = item.raw || 0;
                                     const pct = ((val / total) * 100).toFixed(1);
                                     return ` ${val} Siswa (${pct}%)`;
@@ -1750,10 +1764,10 @@
         initPembiasaanDonutChart();
         initPembiasaanChart();
 
-        const initJenis = @json($jenisNilai ?? 'rapor');
+        const initJenis = @json($initJenisNilai);
         const initBulan = @json((string) ($bulan ?? ''));
-        if ((initJenis && initJenis !== 'rapor') || initBulan !== '') {
-            window.switchJenisNilai(initJenis || 'rapor', initBulan);
+        if ((initJenis && initJenis !== defaultJenisKey) || initBulan !== '') {
+            window.switchJenisNilai(initJenis || defaultJenisKey, initBulan);
         }
     }
 
@@ -2605,7 +2619,7 @@
                             afterBody: function(items) {
                                 const idx = items[0].dataIndex;
                                 const s = siswaBar[idx];
-                                return [`Total Tidak Hadir: ${s.total} Hari`];
+                                return [`Total Tidak Hadir: ${s.total_absen ?? 0} Hari`];
                             }
                         }
                     }
@@ -2787,8 +2801,10 @@
         if (elBotMName) elBotMName.textContent = botM ? botM.nama_singkat : '-';
         if (elBotMVal) elBotMVal.textContent = botM ? `(${botM.rata_rata_format})` : '(-)';
 
+        const elTopSContainer = document.getElementById('kpi-siswa-tertinggi-container');
         const elTopSName = document.getElementById('kpi-siswa-tertinggi-nama');
         const elTopSVal = document.getElementById('kpi-siswa-tertinggi-val');
+        if (elTopSContainer) elTopSContainer.title = topS ? topS.nama : '-';
         if (elTopSName) elTopSName.textContent = topS ? topS.nama : '-';
         if (elTopSVal) elTopSVal.textContent = topS ? `(${topS.nilai_format})` : '(-)';
 

@@ -5,9 +5,13 @@ namespace Tests\Feature;
 use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
+use App\Models\KelasSiswa;
+use App\Models\Nilai;
 use App\Models\NilaiPembiasaan;
+use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
 use App\Models\Sekolah;
+use App\Models\Siswa;
 use App\Models\User;
 use App\Services\HitungNilaiService;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -198,5 +202,109 @@ class RekapGrafikFilterTest extends TestCase
 
         // Box Monitoring Siswa Perlu Bimbingan
         $response->assertSee('Monitoring Intervensi Karakter');
+    }
+
+    public function test_rata_rata_kelas_hanya_membagi_siswa_yang_sudah_dinilai(): void
+    {
+        $kelas = Kelas::first();
+        KelasSiswa::where('kelas_id', $kelas->id)->delete();
+
+        $siswa1 = Siswa::create(['nama' => 'Siswa Satu Nilai', 'nis' => '77001', 'jenis_kelamin' => 'L', 'status' => 'aktif']);
+        $siswa2 = Siswa::create(['nama' => 'Siswa Kosong Satu', 'nis' => '77002', 'jenis_kelamin' => 'P', 'status' => 'aktif']);
+        $siswa3 = Siswa::create(['nama' => 'Siswa Kosong Dua', 'nis' => '77003', 'jenis_kelamin' => 'L', 'status' => 'aktif']);
+
+        $ks1 = KelasSiswa::create(['kelas_id' => $kelas->id, 'siswa_id' => $siswa1->id]);
+        KelasSiswa::create(['kelas_id' => $kelas->id, 'siswa_id' => $siswa2->id]);
+        KelasSiswa::create(['kelas_id' => $kelas->id, 'siswa_id' => $siswa3->id]);
+
+        $mapel = $kelas->mataPelajaran()->first();
+
+        Nilai::create([
+            'kelas_siswa_id' => $ks1->id,
+            'mapel_id' => $mapel->id,
+            'periode' => 'sts',
+            'sumatif' => 85,
+        ]);
+
+        $ksList = $kelas->kelasSiswa()->with('siswa')->get();
+        $rekap = app(HitungNilaiService::class)->hitungRekapKelas($ksList, 'sts', 'ranking');
+
+        $this->assertSame(85.0, (float) $rekap['rata_rata_kelas']);
+        $this->assertSame('85', $rekap['rata_rata_kelas_format']);
+    }
+
+    public function test_leger_sas_dan_grafik_tidak_tercampur_sts_atau_komponen_belum_lengkap(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas = Kelas::with('tahunAjaran')->first();
+        KelasSiswa::where('kelas_id', $kelas->id)->delete();
+
+        $siswa = Siswa::create(['nama' => 'Raka Uji Sinkron', 'nis' => '77010', 'jenis_kelamin' => 'L', 'status' => 'aktif']);
+        $ks = KelasSiswa::create(['kelas_id' => $kelas->id, 'siswa_id' => $siswa->id]);
+        $mapel = $kelas->mataPelajaran()->first();
+
+        // Hanya punya Formatif & STS (belum ada SAS), plus nilai_rapor lama yg belum terkunci & data semester lain
+        Nilai::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'periode' => 'sts',
+            'formatif' => 80,
+            'sumatif' => 84,
+        ]);
+
+        NilaiRaporMapel::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'semester' => 'ganjil',
+            'rata_formatif' => 80,
+            'nilai_uts' => 84,
+            'nilai_uas' => null,
+            'nilai_rapor' => 82,
+            'is_locked' => false,
+        ]);
+
+        // Semester lain yang tidak boleh mencemari grafik semester ganjil
+        NilaiRaporMapel::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'semester' => 'genap',
+            'rata_formatif' => 95,
+            'nilai_uts' => 95,
+            'nilai_uas' => 95,
+            'nilai_rapor' => 95,
+            'is_locked' => true,
+        ]);
+
+        $service = app(HitungNilaiService::class);
+        $ksList = $kelas->kelasSiswa()->with('siswa')->get();
+
+        // 1. Periode STS: tabel & grafik default harus memakai STS murni (84), tidak tertimpa rapor/genap
+        $rekapSts = $service->hitungRekapKelas($ksList, 'sts', 'ranking');
+        $this->assertSame(84.0, (float) $rekapSts['rata_rata_kelas']);
+        $this->assertSame('uts', $rekapSts['chart_data']['default_jenis']);
+        $this->assertSame(84.0, (float) $rekapSts['chart_data']['mapel']['averages'][0]);
+        $this->assertFalse($rekapSts['chart_data']['akademik']['rapor']['has_data']);
+        $this->assertFalse($rekapSts['chart_data']['akademik']['uas']['has_data']);
+
+        // 2. Periode SAS: karena UAS kosong, tabel SAS & grafik rapor harus sama-sama kosong (tidak bocor dari STS)
+        $rekapSas = $service->hitungRekapKelas($ksList, 'sas', 'ranking');
+        $this->assertSame(0.0, (float) $rekapSas['rata_rata_kelas']);
+        $this->assertSame('rapor', $rekapSas['chart_data']['default_jenis']);
+        $this->assertFalse($rekapSas['chart_data']['akademik']['rapor']['has_data']);
+        $this->assertSame(0.0, (float) $rekapSas['chart_data']['mapel']['averages'][0]);
+        $this->assertTrue($rekapSas['chart_data']['has_data']);
+
+        // 3. Halaman web STS default ke STS / UTS; halaman SAS default ke Nilai Rapor Akhir dengan badge belum ada nilai
+        $respSts = $this->actingAs($admin)->get(route('rekap.kelas', ['kelas' => $kelas->id, 'periode' => 'sts']));
+        $respSts->assertStatus(200);
+        $respSts->assertViewHas('jenisNilai', 'uts');
+        $respSts->assertSee('Sumatif Tengah Semester (STS / UTS)');
+
+        $respSas = $this->actingAs($admin)->get(route('rekap.kelas', ['kelas' => $kelas->id, 'periode' => 'sas']));
+        $respSas->assertStatus(200);
+        $respSas->assertViewHas('jenisNilai', 'rapor');
+        $respSas->assertSee('Belum ada nilai');
     }
 }

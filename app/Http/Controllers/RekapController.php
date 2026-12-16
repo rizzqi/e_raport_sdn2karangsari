@@ -20,9 +20,16 @@ class RekapController extends Controller
 
     public function index(Kelas $kelas, Request $request)
     {
-        $periode = $request->input('periode', 'sts');
+        $periode = (string) $request->input('periode', 'sts');
+        if (! in_array($periode, ['sts', 'sas'], true)) {
+            $periode = 'sts';
+        }
         $sortBy = $request->input('sort', 'ranking');
-        $jenisNilai = $request->input('jenis_nilai', 'rapor');
+        $defaultJenisNilai = $periode === 'sts' ? 'uts' : 'rapor';
+        $jenisNilai = (string) $request->input('jenis_nilai', $defaultJenisNilai);
+        if (! in_array($jenisNilai, ['rapor', 'uts', 'uas', 'formatif'], true)) {
+            $jenisNilai = $defaultJenisNilai;
+        }
         $bulan = $request->input('bulan');
         $kelas->load(['tahunAjaran', 'wali', 'sekolah', 'mapelKkm']);
 

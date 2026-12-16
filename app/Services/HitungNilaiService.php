@@ -162,7 +162,7 @@ class HitungNilaiService
             // 2. Ekstrak Nilai STS (UTS)
             $valUts = $recRapor?->nilai_uts;
             if ($valUts === null) {
-                if ($n && $periode === 'sts' && $n->sumatif !== null) {
+                if ($n && $n->periode === 'sts' && $n->sumatif !== null) {
                     $valUts = (float) $n->sumatif;
                 } else {
                     $stsRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
@@ -178,7 +178,7 @@ class HitungNilaiService
             // 3. Ekstrak Nilai SAS (UAS)
             $valUas = $recRapor?->nilai_uas;
             if ($valUas === null) {
-                if ($n && $periode === 'sas' && $n->sumatif !== null) {
+                if ($n && $n->periode === 'sas' && $n->sumatif !== null) {
                     $valUas = (float) $n->sumatif;
                 } else {
                     $sasRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
@@ -444,6 +444,7 @@ class HitungNilaiService
         }
 
         $totalKelasSemua = 0;
+        $jumlahSiswaDinilai = 0;
         $totalSiswaSelesai = 0;
 
         // -----------------------------------------------------------------------
@@ -525,11 +526,14 @@ class HitungNilaiService
             if ($hasil['terisi_semua']) {
                 $totalSiswaSelesai++;
             }
-            $totalKelasSemua += $hasil['rata_sumatif'];
+            if (($hasil['count_sumatif'] ?? 0) > 0) {
+                $totalKelasSemua += $hasil['rata_sumatif'];
+                $jumlahSiswaDinilai++;
+            }
         }
 
         $jumlahSiswa = count($kelasSiswaList);
-        $rataRataKelas = $jumlahSiswa > 0 ? round($totalKelasSemua / $jumlahSiswa, 2) : 0;
+        $rataRataKelas = $jumlahSiswaDinilai > 0 ? round($totalKelasSemua / $jumlahSiswaDinilai, 2) : 0;
 
         if ($sampleKelas && ! $sampleKelas->relationLoaded('mapelKkm')) {
             $sampleKelas->load('mapelKkm');
@@ -648,7 +652,11 @@ class HitungNilaiService
             ? [1, 2, 3, 4, 5, 6]
             : [7, 8, 9, 10, 11, 12];
 
-        $raporMapelRecords = count($kelasSiswaIds) > 0 ? NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)->get() : collect();
+        $raporMapelRecords = count($kelasSiswaIds) > 0
+            ? NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)
+                ->where('semester', $semesterLower)
+                ->get()
+            : collect();
         $formatifBulananRecords = count($kelasSiswaIds) > 0
             ? NilaiFormatifBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)
                 ->whereIn('bulan', $bulanSemester)
@@ -669,55 +677,103 @@ class HitungNilaiService
                 ->get(['penilaian_formatif_harian_id', 'kelas_siswa_id', 'nilai'])
             : collect();
 
+        $validMapelIds = [];
+        foreach ($mapels as $m) {
+            $validMapelIds[(int) $m->id] = true;
+        }
+
+        $raporLockedMap = [];
+        foreach ($raporMapelRecords as $rrm) {
+            $ksId = (int) $rrm->kelas_siswa_id;
+            $mId = (int) $rrm->mapel_id;
+            if (! isset($validMapelIds[$mId])) {
+                continue;
+            }
+            if ($rrm->is_locked && $rrm->nilai_rapor !== null) {
+                $raporLockedMap[$ksId][$mId] = (float) $rrm->nilai_rapor;
+            }
+        }
+
         $matrixRapor = [];
         $matrixUts = [];
         $matrixUas = [];
         $matrixFormatif = [];
         $matrixFormatifBulan = array_fill_keys($bulanSemester, []);
 
-        // Isi matriks Rapor dari rekapSiswaByRank
+        // Isi matriks akademik secara konsisten dari hasil hitungNilaiSiswa (sumber kebenaran tunggal)
         foreach ($rekapSiswaByRank as $item) {
-            $ksId = $item['kelas_siswa']->id ?? ($item['siswa']->id ?? null);
-            if (! $ksId) {
+            $ksId = (int) ($item['kelas_siswa']->id ?? ($item['siswa']->id ?? 0));
+            if ($ksId <= 0) {
                 continue;
             }
             $barisList = $item['hasil']['baris'] ?? [];
             foreach ($barisList as $b) {
-                $mId = $b['mapel_id'] ?? null;
-                $val = $b['sumatif'] ?? $b['nilai'] ?? null;
-                if ($mId && $val !== null) {
-                    $matrixRapor[$ksId][$mId] = (float) $val;
+                $mId = (int) ($b['mapel_id'] ?? 0);
+                if ($mId <= 0 || ! isset($validMapelIds[$mId])) {
+                    continue;
+                }
+
+                // Nilai Rapor Akhir: prioritas nilai terkunci, lalu nilai katrol berbobot (hanya jika komponen lengkap)
+                if (isset($raporLockedMap[$ksId][$mId])) {
+                    $matrixRapor[$ksId][$mId] = $raporLockedMap[$ksId][$mId];
+                } elseif (isset($b['nilai_katrol']) && $b['nilai_katrol'] !== null) {
+                    $matrixRapor[$ksId][$mId] = (float) $b['nilai_katrol'];
+                } elseif ($periode !== 'sts' && isset($b['nilai_rapor']) && $b['nilai_rapor'] !== null) {
+                    $matrixRapor[$ksId][$mId] = (float) $b['nilai_rapor'];
+                }
+
+                // Nilai STS / UTS murni (selaras dengan tabel Leger STS)
+                if (isset($b['nilai_uts']) && $b['nilai_uts'] !== null) {
+                    $matrixUts[$ksId][$mId] = (float) $b['nilai_uts'];
+                } elseif ($periode === 'sts' && isset($b['sumatif']) && $b['sumatif'] !== null) {
+                    $matrixUts[$ksId][$mId] = (float) $b['sumatif'];
+                }
+
+                // Nilai SAS / UAS murni
+                if (isset($b['nilai_uas']) && $b['nilai_uas'] !== null) {
+                    $matrixUas[$ksId][$mId] = (float) $b['nilai_uas'];
+                }
+
+                // Nilai Formatif murni
+                if (isset($b['formatif_murni']) && $b['formatif_murni'] !== null) {
+                    $matrixFormatif[$ksId][$mId] = (float) $b['formatif_murni'];
                 }
             }
         }
 
-        // Timpa / lengkapi dari tabel NilaiRaporMapel
+        // Lengkapi dari tabel NilaiRaporMapel (hanya semester aktif dan mapel aktif di kelas)
         foreach ($raporMapelRecords as $rrm) {
-            $ksId = $rrm->kelas_siswa_id;
-            $mId = $rrm->mapel_id;
-            if ($rrm->nilai_rapor !== null) {
+            $ksId = (int) $rrm->kelas_siswa_id;
+            $mId = (int) $rrm->mapel_id;
+            if (! isset($validMapelIds[$mId])) {
+                continue;
+            }
+            if ($rrm->is_locked && $rrm->nilai_rapor !== null && ! isset($matrixRapor[$ksId][$mId])) {
                 $matrixRapor[$ksId][$mId] = (float) $rrm->nilai_rapor;
             }
-            if ($rrm->nilai_uts !== null) {
+            if ($rrm->nilai_uts !== null && ! isset($matrixUts[$ksId][$mId])) {
                 $matrixUts[$ksId][$mId] = (float) $rrm->nilai_uts;
             }
-            if ($rrm->nilai_uas !== null) {
+            if ($rrm->nilai_uas !== null && ! isset($matrixUas[$ksId][$mId])) {
                 $matrixUas[$ksId][$mId] = (float) $rrm->nilai_uas;
             }
-            if ($rrm->rata_formatif !== null) {
+            if ($rrm->rata_formatif !== null && ! isset($matrixFormatif[$ksId][$mId])) {
                 $matrixFormatif[$ksId][$mId] = (float) $rrm->rata_formatif;
             }
         }
 
-        // Fallback untuk UTS & UAS dari tabel Nilai
+        // Fallback untuk UTS & UAS dari tabel Nilai (hanya kolom sumatif/nilai, tidak mengambil formatif)
         foreach ($nilaiRegulerRecords as $nr) {
-            $ksId = $nr->kelas_siswa_id;
-            $mId = $nr->mapel_id;
-            $val = $nr->sumatif !== null ? (float) $nr->sumatif : ($nr->nilai !== null ? (float) $nr->nilai : ($nr->formatif !== null ? (float) $nr->formatif : null));
+            $ksId = (int) $nr->kelas_siswa_id;
+            $mId = (int) $nr->mapel_id;
+            if (! isset($validMapelIds[$mId])) {
+                continue;
+            }
+            $val = $nr->sumatif !== null ? (float) $nr->sumatif : ($nr->nilai !== null ? (float) $nr->nilai : null);
             if ($val !== null) {
                 if ($nr->periode === 'sts' && ! isset($matrixUts[$ksId][$mId])) {
                     $matrixUts[$ksId][$mId] = $val;
-                } elseif (in_array($nr->periode, ['sas', 'semester']) && ! isset($matrixUas[$ksId][$mId])) {
+                } elseif (in_array($nr->periode, ['sas', 'semester'], true) && ! isset($matrixUas[$ksId][$mId])) {
                     $matrixUas[$ksId][$mId] = $val;
                 }
             }
@@ -729,7 +785,7 @@ class HitungNilaiService
             $ksId = (int) $nfb->kelas_siswa_id;
             $mId = (int) $nfb->mapel_id;
             $b = (int) $nfb->bulan;
-            if (! isset($matrixFormatifBulan[$b])) {
+            if (! isset($matrixFormatifBulan[$b]) || ! isset($validMapelIds[$mId])) {
                 continue;
             }
             if ($nfb->nilai !== null) {
@@ -751,7 +807,7 @@ class HitungNilaiService
                 $ksId = (int) $nh->kelas_siswa_id;
                 $mId = (int) $meta->mapel_id;
                 $b = (int) $meta->bulan;
-                if (! isset($matrixFormatifBulan[$b])) {
+                if (! isset($matrixFormatifBulan[$b]) || ! isset($validMapelIds[$mId])) {
                     continue;
                 }
                 $jenisKey = $meta->jenis === 'praktik' ? 'harian_praktik' : 'harian_teori';
@@ -926,7 +982,9 @@ class HitungNilaiService
         $kehadiranBulananAll = count($kelasSiswaIds) > 0 ? KehadiranBulanan::whereIn('kelas_siswa_id', $kelasSiswaIds)->get() : collect();
         $absensiHarianAll = count($kelasSiswaIds) > 0 ? AbsensiHarian::whereIn('kelas_siswa_id', $kelasSiswaIds)->whereNull('mapel_id')->get() : collect();
 
-        $bulanNamaMap = [7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
+        $bulanNamaMap = $semesterLower === 'genap'
+            ? [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni']
+            : [7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
         $trenBulanLabels = [];
         $trenSakit = [];
         $trenIzin = [];
@@ -1126,17 +1184,17 @@ class HitungNilaiService
             }
         }
 
-        // Active default akademik dataset
-        $defaultAkademik = $akademik['rapor']['has_data']
-            ? $akademik['rapor']
-            : ($akademik['formatif']['has_data']
-                ? $akademik['formatif']
-                : ($akademik['uts']['has_data']
-                    ? $akademik['uts']
-                    : ($akademik['uas']['has_data'] ? $akademik['uas'] : $akademik['rapor'])));
+        // Dataset default selalu selaras dengan periode tabel Leger (STS -> uts, SAS -> rapor)
+        $defaultJenis = $periode === 'sts' ? 'uts' : 'rapor';
+        $defaultAkademik = $akademik[$defaultJenis];
+        $hasAnyAkademik = $akademik['rapor']['has_data']
+            || $akademik['uts']['has_data']
+            || $akademik['uas']['has_data']
+            || $akademik['formatif']['has_data'];
 
         return [
-            'has_data' => $defaultAkademik['has_data'] || $perbandingan['has_data'] || $chartKehadiran['has_data'] || $chartPembiasaan['has_data'],
+            'has_data' => $hasAnyAkademik || $perbandingan['has_data'] || $chartKehadiran['has_data'] || $chartPembiasaan['has_data'],
+            'default_jenis' => $defaultJenis,
             'akademik' => $akademik,
             'bulan_formatif_meta' => $bulanFormatifMeta,
             'rentang_bulan_label' => $rentangBulanLabel,
