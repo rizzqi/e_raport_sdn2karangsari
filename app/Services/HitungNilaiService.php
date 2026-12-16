@@ -38,6 +38,7 @@ class HitungNilaiService
         ?Collection $preloadedRaporMapel = null,
         ?Collection $preloadedKehadiran = null,
         ?int $filterMapelId = null,
+        ?array $preloadedLive = null,
     ): array {
         $kelas = $kelasSiswa->kelas;
         if ($kelas && ! $kelas->relationLoaded('mapelKkm')) {
@@ -63,12 +64,15 @@ class HitungNilaiService
                 ->keyBy('mapel_id');
         }
 
-        // Ambil data nilai rapor resmi beserta capaian kompetensi
+        // Ambil data nilai rapor resmi beserta capaian kompetensi (urutkan agar record terbaru selalu menang)
         if ($preloadedRaporMapel !== null) {
             $raporMapelList = $preloadedRaporMapel;
         } else {
             $raporMapelList = NilaiRaporMapel::where('kelas_siswa_id', $kelasSiswa->id)
                 ->where('semester', $semesterAktif)
+                ->orderBy('tahun')
+                ->orderBy('updated_at')
+                ->orderBy('id')
                 ->get()
                 ->keyBy('mapel_id');
         }
@@ -103,33 +107,28 @@ class HitungNilaiService
             $bobotUts = $sekolah ? $sekolah->getBobotUts() : 30;
             $bobotUas = $sekolah ? $sekolah->getBobotUas() : 30;
 
-            // 1. Ekstrak Nilai Formatif (Gabungan Rata-rata Tugas Harian & Ulangan Bulanan)
-            $valFormatif = $recRapor?->rata_formatif;
-            if ($valFormatif === null) {
-                $bulanSemester = $semesterAktif === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
-                $thnInt = null;
-                if ($tahunAjaran && $tahunAjaran->tahun) {
-                    $parsedThn = (int) substr($tahunAjaran->tahun, 0, 4);
-                    if ($parsedThn > 2000) {
-                        $thnInt = $parsedThn;
-                    }
+            // 1. Ekstrak Nilai Formatif (utamakan data live Harian + Bulanan + Prak Agama agar selalu sinkron dengan halaman Input Nilai)
+            $bulanSemester = $semesterAktif === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+            $thnInt = null;
+            if ($tahunAjaran && $tahunAjaran->tahun) {
+                $parsedThn = (int) substr($tahunAjaran->tahun, 0, 4);
+                if ($parsedThn > 2000) {
+                    $thnInt = $parsedThn;
                 }
+            }
 
-                $fQuery = NilaiFormatifBulanan::where('kelas_siswa_id', $kelasSiswa->id)
+            if ($preloadedLive !== null) {
+                $fRecords = ($preloadedLive['bulanan'][$mapel->id] ?? collect())->keyBy('bulan');
+                $harianPerBulan = $preloadedLive['harian'][$mapel->id] ?? [];
+            } else {
+                $fRecords = NilaiFormatifBulanan::where('kelas_siswa_id', $kelasSiswa->id)
                     ->where('mapel_id', $mapel->id)
-                    ->whereIn('bulan', $bulanSemester);
-                if ($thnInt !== null) {
-                    $fQuery->where('tahun', $thnInt);
-                }
-                $fRecords = $fQuery->get()->keyBy('bulan');
-
-                $bulanNilai = [];
-                $bulanPraktik = [];
-                foreach ($bulanSemester as $bNum) {
-                    $fRec = $fRecords->get($bNum);
-                    $bulanNilai[$bNum] = ($fRec && $fRec->nilai !== null) ? (float) $fRec->nilai : null;
-                    $bulanPraktik[$bNum] = ($fRec && $fRec->nilai_praktik !== null) ? (float) $fRec->nilai_praktik : null;
-                }
+                    ->whereIn('bulan', $bulanSemester)
+                    ->orderBy('tahun')
+                    ->orderBy('updated_at')
+                    ->orderBy('id')
+                    ->get()
+                    ->keyBy('bulan');
 
                 $harianPerBulan = [];
                 if ($kelas) {
@@ -137,58 +136,82 @@ class HitungNilaiService
                         [$kelasSiswa->id],
                         $kelas->id,
                         $mapel->id,
-                        $thnInt ?? now()->year,
+                        null,
                         $bulanSemester
                     );
                     $harianPerBulan = $harianMap[$kelasSiswa->id] ?? [];
                 }
-
-                $isAgamaMapel = method_exists($mapel, 'isAgama') ? $mapel->isAgama() : false;
-                $hasilFormatif = self::hitungRataFormatifDariKomponen(
-                    $bulanNilai,
-                    $bulanPraktik,
-                    $harianPerBulan,
-                    $bulanSemester,
-                    $isAgamaMapel,
-                    $recRapor?->praktik_1 !== null ? (float) $recRapor->praktik_1 : null,
-                    $recRapor?->praktik_2 !== null ? (float) $recRapor->praktik_2 : null
-                );
-                $valFormatif = $hasilFormatif['rata'];
-            }
-            if ($valFormatif === null) {
-                $valFormatif = $n?->formatif !== null ? (float) $n->formatif : null;
             }
 
-            // 2. Ekstrak Nilai STS (UTS)
-            $valUts = $recRapor?->nilai_uts;
-            if ($valUts === null) {
-                if ($n && $n->periode === 'sts' && $n->sumatif !== null) {
-                    $valUts = (float) $n->sumatif;
-                } else {
-                    $stsRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
-                        ->where('mapel_id', $mapel->id)
-                        ->where('periode', 'sts')
-                        ->first();
-                    if ($stsRecord && $stsRecord->sumatif !== null) {
-                        $valUts = (float) $stsRecord->sumatif;
-                    }
+            $bulanNilai = [];
+            $bulanPraktik = [];
+            foreach ($bulanSemester as $bNum) {
+                $fRec = $fRecords->get($bNum);
+                $bulanNilai[$bNum] = ($fRec && $fRec->nilai !== null) ? (float) $fRec->nilai : null;
+                $bulanPraktik[$bNum] = ($fRec && $fRec->nilai_praktik !== null) ? (float) $fRec->nilai_praktik : null;
+            }
+
+            $isAgamaMapel = method_exists($mapel, 'isAgama') ? $mapel->isAgama() : false;
+            $hasilFormatif = self::hitungRataFormatifDariKomponen(
+                $bulanNilai,
+                $bulanPraktik,
+                $harianPerBulan,
+                $bulanSemester,
+                $isAgamaMapel,
+                $recRapor?->praktik_1 !== null ? (float) $recRapor->praktik_1 : null,
+                $recRapor?->praktik_2 !== null ? (float) $recRapor->praktik_2 : null
+            );
+
+            $valFormatif = $hasilFormatif['rata'];
+            if ($valFormatif === null && $recRapor?->rata_formatif !== null) {
+                $valFormatif = (float) $recRapor->rata_formatif;
+            }
+            if ($valFormatif === null && $n?->formatif !== null) {
+                $valFormatif = (float) $n->formatif;
+            }
+
+            // 2. Ekstrak Nilai STS (UTS) — utamakan tabel Nilai live agar selaras dengan halaman Input Nilai Mapel
+            $valUts = null;
+            if ($preloadedLive !== null) {
+                $stsRecLive = $preloadedLive['sts']->get($mapel->id);
+                if ($stsRecLive && $stsRecLive->sumatif !== null) {
+                    $valUts = (float) $stsRecLive->sumatif;
+                }
+            } elseif ($n && $n->periode === 'sts' && $n->sumatif !== null) {
+                $valUts = (float) $n->sumatif;
+            } else {
+                $stsRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
+                    ->where('mapel_id', $mapel->id)
+                    ->where('periode', 'sts')
+                    ->first();
+                if ($stsRecord && $stsRecord->sumatif !== null) {
+                    $valUts = (float) $stsRecord->sumatif;
                 }
             }
+            if ($valUts === null && $recRapor?->nilai_uts !== null) {
+                $valUts = (float) $recRapor->nilai_uts;
+            }
 
-            // 3. Ekstrak Nilai SAS (UAS)
-            $valUas = $recRapor?->nilai_uas;
-            if ($valUas === null) {
-                if ($n && $n->periode === 'sas' && $n->sumatif !== null) {
-                    $valUas = (float) $n->sumatif;
-                } else {
-                    $sasRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
-                        ->where('mapel_id', $mapel->id)
-                        ->where('periode', 'sas')
-                        ->first();
-                    if ($sasRecord && $sasRecord->sumatif !== null) {
-                        $valUas = (float) $sasRecord->sumatif;
-                    }
+            // 3. Ekstrak Nilai SAS (UAS) — utamakan tabel Nilai live agar selaras dengan halaman Input Nilai Mapel
+            $valUas = null;
+            if ($preloadedLive !== null) {
+                $sasRecLive = $preloadedLive['sas']->get($mapel->id);
+                if ($sasRecLive && $sasRecLive->sumatif !== null) {
+                    $valUas = (float) $sasRecLive->sumatif;
                 }
+            } elseif ($n && $n->periode === 'sas' && $n->sumatif !== null) {
+                $valUas = (float) $n->sumatif;
+            } else {
+                $sasRecord = Nilai::where('kelas_siswa_id', $kelasSiswa->id)
+                    ->where('mapel_id', $mapel->id)
+                    ->where('periode', 'sas')
+                    ->first();
+                if ($sasRecord && $sasRecord->sumatif !== null) {
+                    $valUas = (float) $sasRecord->sumatif;
+                }
+            }
+            if ($valUas === null && $recRapor?->nilai_uas !== null) {
+                $valUas = (float) $recRapor->nilai_uas;
             }
 
             // 4. Hitung Nilai Katrol Rapor sesuai bobot dinamis sekolah (wajib komponen lengkap)
@@ -453,30 +476,79 @@ class HitungNilaiService
         $allKelasSiswaIds = $kelasSiswaList->pluck('id')->all();
 
         $semesterAktif = strtolower($sampleKelas?->tahunAjaran?->semester ?? 'ganjil');
+        $bulanSemester = $semesterAktif === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
 
-        /** @var Collection $allNilai Semua Nilai untuk periode ini, dikelompokkan per kelas_siswa_id */
-        $allNilai = count($allKelasSiswaIds) > 0
+        /** @var Collection $allNilaiAll Semua Nilai STS & SAS kelas ini, dikelompokkan per kelas_siswa_id */
+        $allNilaiAll = count($allKelasSiswaIds) > 0
             ? Nilai::whereIn('kelas_siswa_id', $allKelasSiswaIds)
-                ->where('periode', $periode)
+                ->whereIn('periode', ['sts', 'sas'])
                 ->get()
-                ->groupBy('kelas_siswa_id')
             : collect();
 
-        /** @var Collection $allNilaiSts Nilai STS sebagai fallback untuk periode SAS, dikelompokkan per kelas_siswa_id */
-        $allNilaiSts = (count($allKelasSiswaIds) > 0 && in_array($periode, ['sas', 'semester']))
-            ? Nilai::whereIn('kelas_siswa_id', $allKelasSiswaIds)
-                ->where('periode', 'sts')
-                ->get()
-                ->groupBy('kelas_siswa_id')
-            : collect();
+        $allNilaiSts = $allNilaiAll->where('periode', 'sts')->groupBy('kelas_siswa_id');
+        $allNilaiSas = $allNilaiAll->where('periode', 'sas')->groupBy('kelas_siswa_id');
+        $allNilai = $periode === 'sts' ? $allNilaiSts : $allNilaiSas;
 
-        /** @var Collection $allRaporMapel Semua NilaiRaporMapel, dikelompokkan per kelas_siswa_id */
+        /** @var Collection $allRaporMapel Semua NilaiRaporMapel semester aktif (terbaru di akhir agar menang saat keyBy) */
         $allRaporMapel = count($allKelasSiswaIds) > 0
             ? NilaiRaporMapel::whereIn('kelas_siswa_id', $allKelasSiswaIds)
                 ->where('semester', $semesterAktif)
+                ->orderBy('tahun')
+                ->orderBy('updated_at')
+                ->orderBy('id')
                 ->get()
                 ->groupBy('kelas_siswa_id')
             : collect();
+
+        /** @var Collection $allFormatifBulanan Semua NilaiFormatifBulanan semester aktif, dikelompokkan per kelas_siswa_id */
+        $allFormatifBulanan = count($allKelasSiswaIds) > 0
+            ? NilaiFormatifBulanan::whereIn('kelas_siswa_id', $allKelasSiswaIds)
+                ->whereIn('bulan', $bulanSemester)
+                ->orderBy('tahun')
+                ->orderBy('updated_at')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('kelas_siswa_id')
+            : collect();
+
+        /** @var array<int, array<int, array<int, array{teori: ?float, praktik: ?float}>>> $allHarianMap */
+        $allHarianMap = [];
+        if ($sampleKelas && count($allKelasSiswaIds) > 0) {
+            $penilaianKelas = PenilaianFormatifHarian::where('kelas_id', $sampleKelas->id)
+                ->whereIn('bulan', $bulanSemester)
+                ->get(['id', 'mapel_id', 'bulan', 'jenis']);
+
+            if ($penilaianKelas->isNotEmpty()) {
+                $penilaianMeta = $penilaianKelas->keyBy('id');
+                $harianRows = NilaiFormatifHarian::whereIn('penilaian_formatif_harian_id', $penilaianKelas->pluck('id'))
+                    ->whereIn('kelas_siswa_id', $allKelasSiswaIds)
+                    ->whereNotNull('nilai')
+                    ->get(['penilaian_formatif_harian_id', 'kelas_siswa_id', 'nilai']);
+
+                $harianBuckets = [];
+                foreach ($harianRows as $hr) {
+                    $meta = $penilaianMeta->get($hr->penilaian_formatif_harian_id);
+                    if (! $meta) {
+                        continue;
+                    }
+                    $jenisKey = $meta->jenis === 'praktik' ? 'praktik' : 'teori';
+                    $harianBuckets[(int) $hr->kelas_siswa_id][(int) $meta->mapel_id][(int) $meta->bulan][$jenisKey][] = (float) $hr->nilai;
+                }
+
+                foreach ($harianBuckets as $ksId => $perMapel) {
+                    foreach ($perMapel as $mId => $perBulan) {
+                        foreach ($perBulan as $bNum => $jenisVals) {
+                            $teoriVals = $jenisVals['teori'] ?? [];
+                            $praktikVals = $jenisVals['praktik'] ?? [];
+                            $allHarianMap[$ksId][$mId][$bNum] = [
+                                'teori' => count($teoriVals) > 0 ? round(array_sum($teoriVals) / count($teoriVals), 1) : null,
+                                'praktik' => count($praktikVals) > 0 ? round(array_sum($praktikVals) / count($praktikVals), 1) : null,
+                            ];
+                        }
+                    }
+                }
+            }
+        }
 
         /** @var Collection<int, Kehadiran> $allKehadiranMap Semua Kehadiran terpadu, key per kelas_siswa_id */
         $allKehadiranMap = count($allKelasSiswaIds) > 0
@@ -486,11 +558,12 @@ class HitungNilaiService
 
         foreach ($kelasSiswaList as $ks) {
             // Siapkan koleksi pre-loaded per siswa (keyBy mapel_id)
+            $nilaiStsSiswa = ($allNilaiSts->get($ks->id) ?? collect())->keyBy('mapel_id');
+            $nilaiSasSiswa = ($allNilaiSas->get($ks->id) ?? collect())->keyBy('mapel_id');
             $nilaiSiswa = ($allNilai->get($ks->id) ?? collect())->keyBy('mapel_id');
 
-            // Merge nilai STS sebagai fallback untuk mapel yang tidak ada nilai SAS-nya
+            // Merge nilai STS sebagai fallback formatif untuk mapel yang tidak ada nilai SAS-nya
             if (in_array($periode, ['sas', 'semester'])) {
-                $nilaiStsSiswa = ($allNilaiSts->get($ks->id) ?? collect())->keyBy('mapel_id');
                 foreach ($nilaiStsSiswa as $mapelId => $nilaiSts) {
                     if (! $nilaiSiswa->has($mapelId)) {
                         $nilaiSiswa->put($mapelId, $nilaiSts);
@@ -499,6 +572,7 @@ class HitungNilaiService
             }
 
             $raporMapelSiswa = ($allRaporMapel->get($ks->id) ?? collect())->keyBy('mapel_id');
+            $bulananSiswaByMapel = ($allFormatifBulanan->get($ks->id) ?? collect())->groupBy('mapel_id');
             $kehadiranRec = $allKehadiranMap->get($ks->id);
             $kehadiranSiswa = $kehadiranRec ? collect([$kehadiranRec]) : collect();
 
@@ -508,6 +582,13 @@ class HitungNilaiService
                 $nilaiSiswa,
                 $raporMapelSiswa,
                 $kehadiranSiswa,
+                null,
+                [
+                    'sts' => $nilaiStsSiswa,
+                    'sas' => $nilaiSasSiswa,
+                    'bulanan' => $bulananSiswaByMapel,
+                    'harian' => $allHarianMap[$ks->id] ?? [],
+                ],
             );
 
             $rekapSiswa[] = [
@@ -655,6 +736,9 @@ class HitungNilaiService
         $raporMapelRecords = count($kelasSiswaIds) > 0
             ? NilaiRaporMapel::whereIn('kelas_siswa_id', $kelasSiswaIds)
                 ->where('semester', $semesterLower)
+                ->orderBy('tahun')
+                ->orderBy('updated_at')
+                ->orderBy('id')
                 ->get()
             : collect();
         $formatifBulananRecords = count($kelasSiswaIds) > 0
@@ -2174,18 +2258,20 @@ class HitungNilaiService
         array $kelasSiswaIds,
         int $kelasId,
         int $mapelId,
-        int $tahun,
+        ?int $tahun,
         array $bulanSemester,
     ): array {
         if (empty($kelasSiswaIds) || empty($bulanSemester)) {
             return [];
         }
 
-        $penilaianList = PenilaianFormatifHarian::where('kelas_id', $kelasId)
+        $penilaianQuery = PenilaianFormatifHarian::where('kelas_id', $kelasId)
             ->where('mapel_id', $mapelId)
-            ->where('tahun', $tahun)
-            ->whereIn('bulan', $bulanSemester)
-            ->get(['id', 'bulan', 'jenis']);
+            ->whereIn('bulan', $bulanSemester);
+        if ($tahun !== null) {
+            $penilaianQuery->where('tahun', $tahun);
+        }
+        $penilaianList = $penilaianQuery->get(['id', 'bulan', 'jenis']);
 
         if ($penilaianList->isEmpty()) {
             return [];

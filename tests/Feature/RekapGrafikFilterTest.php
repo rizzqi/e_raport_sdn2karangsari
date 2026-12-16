@@ -7,9 +7,12 @@ use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\Nilai;
+use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiFormatifHarian;
 use App\Models\NilaiPembiasaan;
 use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
+use App\Models\PenilaianFormatifHarian;
 use App\Models\Sekolah;
 use App\Models\Siswa;
 use App\Models\User;
@@ -306,5 +309,80 @@ class RekapGrafikFilterTest extends TestCase
         $respSas->assertStatus(200);
         $respSas->assertViewHas('jenisNilai', 'rapor');
         $respSas->assertSee('Belum ada nilai');
+    }
+
+    public function test_leger_sts_dan_sas_identik_tanpa_koma_saat_semua_komponen_live_bernilai_sama_meski_cache_rapor_basi(): void
+    {
+        $kelas = Kelas::with('tahunAjaran')->first();
+        KelasSiswa::where('kelas_id', $kelas->id)->delete();
+
+        $siswa = Siswa::create(['nama' => 'Siti Seragam', 'nis' => '77020', 'jenis_kelamin' => 'P', 'status' => 'aktif']);
+        $ks = KelasSiswa::create(['kelas_id' => $kelas->id, 'siswa_id' => $siswa->id]);
+        $mapel = $kelas->mataPelajaran()->first(fn ($m): bool => ! $m->isAgama()) ?? $kelas->mataPelajaran()->first();
+
+        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $bulan = $semester === 'genap' ? 1 : 7;
+
+        // Data live: Harian = 80, Bulanan = 80, STS = 80, SAS = 80
+        $penilaian = PenilaianFormatifHarian::create([
+            'kelas_id' => $kelas->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => $bulan,
+            'nama' => 'Harian 1',
+            'jenis' => 'teori',
+            'bobot' => 1.0,
+            'urutan' => 1,
+        ]);
+        NilaiFormatifHarian::create([
+            'penilaian_formatif_harian_id' => $penilaian->id,
+            'kelas_siswa_id' => $ks->id,
+            'nilai' => 80,
+        ]);
+        NilaiFormatifBulanan::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'bulan' => $bulan,
+            'nilai' => 80,
+        ]);
+        Nilai::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'periode' => 'sts',
+            'sumatif' => 80,
+        ]);
+        Nilai::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'periode' => 'sas',
+            'sumatif' => 80,
+        ]);
+
+        // Simulasikan cache basi di NilaiRaporMapel yang angkanya berbeda & berkoma
+        NilaiRaporMapel::create([
+            'kelas_siswa_id' => $ks->id,
+            'mapel_id' => $mapel->id,
+            'tahun' => 2026,
+            'semester' => $semester,
+            'rata_formatif' => 85.5,
+            'nilai_uts' => 82,
+            'nilai_uas' => 77,
+            'nilai_rapor' => 81.9,
+            'is_locked' => false,
+        ]);
+
+        $service = app(HitungNilaiService::class);
+        $ksList = $kelas->kelasSiswa()->with('siswa')->get();
+
+        $rekapSts = $service->hitungRekapKelas($ksList, 'sts', 'ranking');
+        $rekapSas = $service->hitungRekapKelas($ksList, 'sas', 'ranking');
+
+        $this->assertSame('80', $rekapSts['rata_rata_kelas_format']);
+        $this->assertSame('80', $rekapSas['rata_rata_kelas_format']);
+        $this->assertSame('80', $rekapSts['siswa_list'][0]['hasil']['rata_sumatif_format']);
+        $this->assertSame('80', $rekapSas['siswa_list'][0]['hasil']['rata_sumatif_format']);
+        $this->assertSame(80.0, (float) $rekapSts['rekap_mapel'][$mapel->id]['rata_rata']);
+        $this->assertSame(80.0, (float) $rekapSas['rekap_mapel'][$mapel->id]['rata_rata']);
     }
 }
