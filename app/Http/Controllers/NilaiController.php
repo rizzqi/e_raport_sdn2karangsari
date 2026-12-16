@@ -41,6 +41,9 @@ class NilaiController extends Controller
         $this->authorizeAksesKelas($kelas);
 
         $periode = $request->input('periode', 'sts');
+        $kelas->loadMissing('tahunAjaran');
+        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
+        $tahunAktif = now()->year;
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->get();
 
@@ -102,6 +105,9 @@ class NilaiController extends Controller
         $formatifData = $request->input('formatif', []);
         $sumatifData = $request->input('sumatif', []);
         $predikatData = $request->input('predikat', []);
+        $kelas->loadMissing('tahunAjaran');
+        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
+        $tahunAktif = now()->year;
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->get();
         $ekskulInput = $request->input('ekskul', []);
@@ -280,6 +286,9 @@ class NilaiController extends Controller
         $this->authorizeAksesKelas($kelas);
 
         $mapelId = $request->input('mapel_id');
+        $kelas->loadMissing('tahunAjaran');
+        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
+        $tahunAktif = now()->year;
         $mapels = $kelas->mataPelajaran();
         $activeMapel = $mapelId ? $mapels->firstWhere('id', (int) $mapelId) : $mapels->first();
 
@@ -349,6 +358,9 @@ class NilaiController extends Controller
             ->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
+        $kelas->loadMissing('tahunAjaran');
+        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
+        $tahunAktif = now()->year;
         $mapels = $kelas->mataPelajaran();
         $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));
 
@@ -542,6 +554,9 @@ class NilaiController extends Controller
             $siswaByNoUrut[$idx + 1] = $ks;
         }
 
+        $kelas->loadMissing('tahunAjaran');
+        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
+        $tahunAktif = now()->year;
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
 
@@ -655,6 +670,8 @@ class NilaiController extends Controller
             $kelasSiswaList,
             $siswaByNoUrut,
             $periode,
+            $semesterAktif,
+            $tahunAktif,
             $colSakit,
             $colIzin,
             $colAlpa,
@@ -775,6 +792,22 @@ class NilaiController extends Controller
                             'sumatif' => $score,
                         ]);
 
+                        $rapor = NilaiRaporMapel::firstOrNew([
+                            'kelas_siswa_id' => $matchedKs->id,
+                            'mapel_id' => $mId,
+                            'tahun' => $tahunAktif,
+                            'semester' => $semesterAktif,
+                        ]);
+                        if (! $rapor->is_locked) {
+                            if ($periode === 'sts') {
+                                $rapor->nilai_uts = $score;
+                            } else {
+                                $rapor->nilai_uas = $score;
+                            }
+                            $rapor->save();
+                            HitungNilaiService::syncFormatifToRaporMapel($matchedKs->id, $mId, $tahunAktif, $semesterAktif);
+                        }
+
                         $siswaTerupdate[$matchedKs->id] = true;
                         $mapelTerupdate[$mId] = true;
                     }
@@ -824,154 +857,7 @@ class NilaiController extends Controller
      */
     protected function resolveMapelFromHeader(string $rawHeader, $mapels, ?int $targetMapelId = null): ?int
     {
-        $val = strtolower(trim($rawHeader));
-        $val = preg_replace('/\s+/', ' ', $val);
-
-        if (empty($val) || in_array($val, ['no', 'no.', 'nomor', 'nis', 'nisn', 'nipd', 'no induk', 'nomor induk', 'nama', 'nama siswa', 'nama lengkap', 'jumlah', 'total', 'rata', 'rata2', 'rata-rata', 'ranking', 'rank', 'keterangan', 'ket', 'status', 'kkm', 'sakit', 'izin', 'ijin', 'alpa', 'alpha', 's', 'i', 'a'])) {
-            return null;
-        }
-
-        if ($targetMapelId && in_array($val, ['nilai', 'nilai siswa', 'sumatif', 'nilai akhir', 'angka', 'nilai (0-100)'])) {
-            return $targetMapelId;
-        }
-
-        // Hapus keterangan dalam kurung seperti (0-100), (kkm: 70), (nilai)
-        $cleanVal = trim(preg_replace('/\s*\([^)]*\)/', '', $val));
-        $cleanVal = trim(preg_replace('/^nilai\s+/i', '', $cleanVal));
-
-        if ($targetMapelId && in_array($cleanVal, ['nilai', 'nilai siswa', 'sumatif', 'nilai akhir', 'angka'])) {
-            return $targetMapelId;
-        }
-
-        // 1. Direct match dengan nama mapel (persis atau setelah dibersihkan kurungnya)
-        foreach ($mapels as $m) {
-            $mNama = strtolower(trim($m->nama));
-            if ($val === $mNama || $cleanVal === $mNama) {
-                return $m->id;
-            }
-        }
-
-        // 2. Normalisasi awalan 'b.' / 'b ' -> 'bahasa '
-        $normalizedVal = preg_replace('/^b[\.\s]+/i', 'bahasa ', $val);
-        $normalizedVal = preg_replace('/\s+/', ' ', $normalizedVal);
-
-        foreach ($mapels as $m) {
-            $mNama = strtolower(trim($m->nama));
-            if ($normalizedVal === $mNama) {
-                return $m->id;
-            }
-        }
-
-        // 3. Singkatan standar SD di Indonesia
-        $aliasMap = [
-            'pai' => 'agama',
-            'p.a.i' => 'agama',
-            'paibp' => 'agama',
-            'pabp' => 'agama',
-            'agama' => 'agama',
-            'pendidikan agama' => 'agama',
-            'pend. agama' => 'agama',
-            'p.agama' => 'agama',
-            'pp' => 'pancasila',
-            'p.p' => 'pancasila',
-            'ppkn' => 'pancasila',
-            'pkn' => 'pancasila',
-            'pancasila' => 'pancasila',
-            'pendidikan pancasila' => 'pancasila',
-            'b. indonesia' => 'indonesia',
-            'b.indonesia' => 'indonesia',
-            'b indonesia' => 'indonesia',
-            'bindonesia' => 'indonesia',
-            'b. indo' => 'indonesia',
-            'b indo' => 'indonesia',
-            'bindo' => 'indonesia',
-            'bind' => 'indonesia',
-            'bin' => 'indonesia',
-            'indonesia' => 'indonesia',
-            'bahasa indonesia' => 'indonesia',
-            'matematika' => 'matematika',
-            'mtk' => 'matematika',
-            'm.t.k' => 'matematika',
-            'math' => 'matematika',
-            'mat' => 'matematika',
-            'ipas' => 'ipas',
-            'i.p.a.s' => 'ipas',
-            'ipa' => 'ipas',
-            'ips' => 'ipas',
-            'sbk' => 'seni',
-            's.b.k' => 'seni',
-            'sbdp' => 'seni',
-            's.b.d.p' => 'seni',
-            'seni' => 'seni',
-            'seni budaya' => 'seni',
-            'pjok' => 'pjok',
-            'p.j.o.k' => 'pjok',
-            'penjas' => 'jasmani',
-            'penjasorkes' => 'jasmani',
-            'olahraga' => 'jasmani',
-            'b. jawa' => 'jawa',
-            'b.jawa' => 'jawa',
-            'b jawa' => 'jawa',
-            'bjawa' => 'jawa',
-            'b. jw' => 'jawa',
-            'b jw' => 'jawa',
-            'bjw' => 'jawa',
-            'jawa' => 'jawa',
-            'bahasa jawa' => 'jawa',
-            'b. inggris' => 'inggris',
-            'b.inggris' => 'inggris',
-            'b inggris' => 'inggris',
-            'binggris' => 'inggris',
-            'b. ing' => 'inggris',
-            'b ing' => 'inggris',
-            'bing' => 'inggris',
-            'inggris' => 'inggris',
-            'english' => 'inggris',
-            'bahasa inggris' => 'inggris',
-            'b. using' => 'using',
-            'b.using' => 'using',
-            'b using' => 'using',
-            'busing' => 'using',
-            'b. us' => 'using',
-            'b us' => 'using',
-            'bus' => 'using',
-            'using' => 'using',
-            'osing' => 'using',
-            'b. osing' => 'using',
-            'b.osing' => 'using',
-            'b osing' => 'using',
-            'bosing' => 'using',
-            'bahasa using' => 'using',
-            'bahasa osing' => 'using',
-        ];
-
-        if (isset($aliasMap[$val])) {
-            $kw = $aliasMap[$val];
-            foreach ($mapels as $m) {
-                if (str_contains(strtolower($m->nama), $kw)) {
-                    return $m->id;
-                }
-            }
-        }
-
-        // 4. Substring dan akronim dalam kurung nama mapel
-        foreach ($mapels as $m) {
-            $mNama = strtolower(trim($m->nama));
-            if (preg_match('/\((.*?)\)/', $mNama, $matches)) {
-                $acronym = strtolower(trim($matches[1]));
-                if ($val === $acronym || str_contains($val, $acronym)) {
-                    return $m->id;
-                }
-            }
-            if (str_contains($val, $mNama) || str_contains($mNama, $val)) {
-                return $m->id;
-            }
-            if (str_contains($normalizedVal, $mNama) || str_contains($mNama, $normalizedVal)) {
-                return $m->id;
-            }
-        }
-
-        return null;
+        return MataPelajaran::resolveIdFromHeader($rawHeader, $mapels, $targetMapelId);
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
+use App\Models\MataPelajaran;
 use App\Models\Nilai;
 use App\Models\NilaiFormatifBulanan;
 use App\Models\NilaiRaporMapel;
@@ -816,39 +817,67 @@ class NilaiFormatifBulananController extends Controller
         $byNis = $kelasSiswaList->keyBy(fn ($ks) => trim((string) ($ks->siswa->nis ?? '')));
         $byName = $kelasSiswaList->keyBy(fn ($ks) => strtolower(trim((string) $ks->siswa->nama)));
 
-        $headerRow = array_map(fn ($h) => strtolower(trim((string) $h)), $rows[0]);
+        $kelas->loadMissing('tahunAjaran');
+        $semester = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
         $mapels = $kelas->mataPelajaran();
 
-        $nisCol = array_search('nis', $headerRow);
+        // Deteksi baris header dari maksimal 15 baris pertama (agar tahan terhadap baris judul di atas tabel)
+        $headerRowIdx = 0;
+        $nisCol = false;
         $namaCol = false;
-        foreach ($headerRow as $idx => $hdr) {
-            if (str_contains($hdr, 'nama') || str_contains($hdr, 'siswa') || str_contains($hdr, 'peserta')) {
-                $namaCol = $idx;
+        $mapelCols = [];
+        $nisHeaders = ['nis', 'nisn', 'nipd', 'no induk', 'nomor induk', 'no. induk', 'no_induk', 'nis / nisn', 'nis/nisn'];
+        $searchLimit = min(15, count($rows));
+
+        for ($r = 0; $r < $searchLimit; $r++) {
+            $candidateRow = $rows[$r];
+            $tempNis = false;
+            $tempNama = false;
+            $tempMapels = [];
+
+            foreach ($candidateRow as $idx => $rawHdr) {
+                $hdr = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) $rawHdr)));
+                if ($hdr === '') {
+                    continue;
+                }
+                if ($tempNis === false && in_array($hdr, $nisHeaders, true)) {
+                    $tempNis = $idx;
+
+                    continue;
+                }
+                if ($tempNama === false && (str_contains($hdr, 'nama') || in_array($hdr, ['siswa', 'peserta didik', 'pd'], true))) {
+                    $tempNama = $idx;
+
+                    continue;
+                }
+
+                $resolvedMapelId = MataPelajaran::resolveIdFromHeader((string) $rawHdr, $mapels);
+                if ($resolvedMapelId !== null && ! isset($tempMapels[$resolvedMapelId])) {
+                    $tempMapels[$resolvedMapelId] = $idx;
+                }
+            }
+
+            if (($tempNis !== false || $tempNama !== false) && ! empty($tempMapels)) {
+                $headerRowIdx = $r;
+                $nisCol = $tempNis;
+                $namaCol = $tempNama;
+                $mapelCols = $tempMapels;
                 break;
             }
         }
 
-        $mapelCols = [];
-        foreach ($mapels as $m) {
-            $mNama = strtolower(trim($m->nama));
-            foreach ($headerRow as $idx => $hdr) {
-                if ($idx === $nisCol || $idx === $namaCol) {
+        $importedCount = 0;
+        $dataRows = array_slice($rows, $headerRowIdx + 1);
+
+        DB::transaction(function () use ($dataRows, $nisCol, $byNis, $namaCol, $byName, $mapelCols, $tahun, $bulan, $semester, &$importedCount) {
+            $syncedPairs = [];
+            foreach ($dataRows as $r) {
+                $nisVal = $nisCol !== false ? ExcelReader::cleanNumberString(trim((string) ($r[$nisCol] ?? ''))) : '';
+                $namaVal = $namaCol !== false ? strtolower(trim((string) preg_replace('/\s+/', ' ', (string) ($r[$namaCol] ?? '')))) : '';
+
+                if ($namaVal === 'kkm' || strtolower($nisVal) === 'kkm') {
                     continue;
                 }
-                if ($hdr === $mNama || str_contains($hdr, $mNama) || str_contains($mNama, $hdr)) {
-                    $mapelCols[$m->id] = $idx;
-                    break;
-                }
-            }
-        }
-
-        $importedCount = 0;
-        $dataRows = array_slice($rows, 1);
-
-        DB::transaction(function () use ($dataRows, $nisCol, $byNis, $namaCol, $byName, $mapelCols, $tahun, $bulan, &$importedCount) {
-            foreach ($dataRows as $r) {
-                $nisVal = $nisCol !== false ? trim((string) ($r[$nisCol] ?? '')) : '';
-                $namaVal = $namaCol !== false ? strtolower(trim((string) ($r[$namaCol] ?? ''))) : '';
 
                 $ks = ($nisVal !== '' && isset($byNis[$nisVal])) ? $byNis[$nisVal] : ($namaVal !== '' && isset($byName[$namaVal]) ? $byName[$namaVal] : null);
                 if (! $ks) {
@@ -857,11 +886,16 @@ class NilaiFormatifBulananController extends Controller
 
                 foreach ($mapelCols as $mId => $cIdx) {
                     $rawVal = $r[$cIdx] ?? null;
-                    if ($rawVal === null || trim((string) $rawVal) === '') {
+                    if ($rawVal === null || trim((string) $rawVal) === '' || trim((string) $rawVal) === '-') {
                         continue;
                     }
 
-                    $val = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawVal))));
+                    $numStr = str_replace(',', '.', trim((string) $rawVal));
+                    if (! is_numeric($numStr)) {
+                        continue;
+                    }
+
+                    $val = max(0, min(100, (float) $numStr));
 
                     NilaiFormatifBulanan::updateOrCreate([
                         'kelas_siswa_id' => $ks->id,
@@ -872,8 +906,13 @@ class NilaiFormatifBulananController extends Controller
                         'nilai' => $val,
                     ]);
 
+                    $syncedPairs[$ks->id.'_'.$mId] = [$ks->id, $mId];
                     $importedCount++;
                 }
+            }
+
+            foreach ($syncedPairs as [$ksId, $mId]) {
+                HitungNilaiService::syncFormatifToRaporMapel($ksId, $mId, $tahun, $semester);
             }
         });
 

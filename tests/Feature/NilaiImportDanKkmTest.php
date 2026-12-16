@@ -7,8 +7,11 @@ use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\MataPelajaran;
 use App\Models\Nilai;
+use App\Models\NilaiFormatifBulanan;
 use App\Models\NilaiPembiasaan;
+use App\Models\NilaiRaporMapel;
 use App\Models\Pembiasaan;
+use App\Models\Siswa;
 use App\Models\User;
 use App\Services\ExcelReader;
 use App\Services\HitungNilaiService;
@@ -370,5 +373,196 @@ class NilaiImportDanKkmTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('konfirmasi');
+    }
+
+    public function test_import_nilai_kelas_4_mengenali_header_seni_budaya_seni_musik_dan_sinkron_rapor(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas4 = Kelas::where('nama', 'like', '%4%')->first() ?? Kelas::first();
+        $ks = $kelas4->kelasSiswa()->with('siswa')->first();
+        if (! $ks) {
+            $siswaBaru = Siswa::create(['nama' => 'Siswa Kelas Empat', 'nis' => '44001', 'jenis_kelamin' => 'L', 'status' => 'aktif']);
+            $ks = KelasSiswa::create(['kelas_id' => $kelas4->id, 'siswa_id' => $siswaBaru->id])->load('siswa');
+        }
+        $this->assertNotNull($ks);
+
+        $mapelSeni = $kelas4->mataPelajaran()->first(fn ($m): bool => str_contains(strtolower($m->nama), 'seni'));
+        $this->assertNotNull($mapelSeni);
+
+        // Variasi header yang umum dipakai di file guru: "Seni Budaya / Seni Musik"
+        $clipboardText = "No\tNIS\tNama Siswa\tSeni Budaya / Seni Musik\n"
+            ."1\t{$ks->siswa->nis}\t{$ks->siswa->nama}\t87\n";
+
+        $response = $this->actingAs($admin)->post(route('nilai.import.excel', $kelas4->id), [
+            'periode' => 'sts',
+            'data_teks' => $clipboardText,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $nilai = Nilai::where('kelas_siswa_id', $ks->id)
+            ->where('mapel_id', $mapelSeni->id)
+            ->where('periode', 'sts')
+            ->first();
+
+        $this->assertNotNull($nilai);
+        $this->assertSame(87.0, (float) $nilai->sumatif);
+
+        // Pastikan tersinkron juga ke NilaiRaporMapel.nilai_uts
+        $rapor = NilaiRaporMapel::where('kelas_siswa_id', $ks->id)
+            ->where('mapel_id', $mapelSeni->id)
+            ->first();
+        $this->assertNotNull($rapor);
+        $this->assertSame(87.0, (float) $rapor->nilai_uts);
+
+        // Uji variasi header lainnya di resolver terpadu
+        $mapelsKelas4 = $kelas4->mataPelajaran();
+        $this->assertSame($mapelSeni->id, MataPelajaran::resolveIdFromHeader('Seni Budaya (Seni Musik)', $mapelsKelas4));
+        $this->assertSame($mapelSeni->id, MataPelajaran::resolveIdFromHeader('Seni Budaya Seni Musik', $mapelsKelas4));
+        $this->assertSame($mapelSeni->id, MataPelajaran::resolveIdFromHeader('Seni Musik', $mapelsKelas4));
+        $this->assertSame($mapelSeni->id, MataPelajaran::resolveIdFromHeader("Seni Budaya\nSeni Musik", $mapelsKelas4));
+        $this->assertSame($mapelSeni->id, MataPelajaran::resolveIdFromHeader('SBdP (Seni Musik)', $mapelsKelas4));
+    }
+
+    public function test_import_formatif_bulanan_kelas_4_mengenali_seni_budaya_seni_musik_dan_abaikan_header_kosong(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $kelas4 = Kelas::where('nama', 'like', '%4%')->first() ?? Kelas::first();
+        $ks = $kelas4->kelasSiswa()->with('siswa')->first();
+        if (! $ks) {
+            $siswaBaru = Siswa::create(['nama' => 'Siswa Kelas Empat', 'nis' => '44001', 'jenis_kelamin' => 'L', 'status' => 'aktif']);
+            $ks = KelasSiswa::create(['kelas_id' => $kelas4->id, 'siswa_id' => $siswaBaru->id])->load('siswa');
+        }
+        $this->assertNotNull($ks);
+
+        $mapelSeni = $kelas4->mataPelajaran()->first(fn ($m): bool => str_contains(strtolower($m->nama), 'seni'));
+        $this->assertNotNull($mapelSeni);
+
+        $tahun = now()->year;
+        $bulan = strtolower($kelas4->tahunAjaran?->semester ?? 'ganjil') === 'genap' ? 1 : 7;
+
+        // Sisipkan kolom header kosong di tengah untuk memastikan tidak membajak mapel
+        $clipboardText = "NIS\tNama Siswa\t\tSeni Budaya / Seni Musik\n"
+            ."{$ks->siswa->nis}\t{$ks->siswa->nama}\t99\t86\n";
+
+        $response = $this->actingAs($admin)->post(route('kelas.nilai-formatif.import', $kelas4->id), [
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'data_teks' => $clipboardText,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $fmt = NilaiFormatifBulanan::where('kelas_siswa_id', $ks->id)
+            ->where('mapel_id', $mapelSeni->id)
+            ->where('tahun', $tahun)
+            ->where('bulan', $bulan)
+            ->first();
+
+        $this->assertNotNull($fmt);
+        $this->assertSame(86.0, (float) $fmt->nilai);
+    }
+
+    public function test_resolve_header_seni_membedakan_cabang_seni_musik_dan_seni_rupa_jika_keduanya_ada(): void
+    {
+        $seniMusik = MataPelajaran::create(['nama' => 'Seni Budaya (Seni Musik)', 'kkm' => 70, 'urutan' => 20, 'aktif' => true]);
+        $seniRupa = MataPelajaran::create(['nama' => 'Seni Budaya (Seni Rupa)', 'kkm' => 70, 'urutan' => 21, 'aktif' => true]);
+        $daftar = collect([$seniMusik, $seniRupa]);
+
+        $this->assertSame($seniMusik->id, MataPelajaran::resolveIdFromHeader('Seni Budaya / Seni Musik', $daftar));
+        $this->assertSame($seniMusik->id, MataPelajaran::resolveIdFromHeader('Seni Musik', $daftar));
+        $this->assertSame($seniRupa->id, MataPelajaran::resolveIdFromHeader('Seni Budaya / Seni Rupa', $daftar));
+        $this->assertSame($seniRupa->id, MataPelajaran::resolveIdFromHeader('Seni Rupa', $daftar));
+    }
+
+    public function test_resolve_header_semua_mapel_sd_dari_berbagai_variasi_kolom_excel(): void
+    {
+        $agama = MataPelajaran::create(['nama' => 'Pendidikan Agama dan Budi Pekerti', 'kkm' => 70, 'urutan' => 101, 'aktif' => true]);
+        $pancasila = MataPelajaran::create(['nama' => 'Pendidikan Pancasila', 'kkm' => 70, 'urutan' => 102, 'aktif' => true]);
+        $indo = MataPelajaran::create(['nama' => 'Bahasa Indonesia', 'kkm' => 70, 'urutan' => 103, 'aktif' => true]);
+        $mtk = MataPelajaran::create(['nama' => 'Matematika', 'kkm' => 70, 'urutan' => 104, 'aktif' => true]);
+        $ipas = MataPelajaran::create(['nama' => 'Ilmu Pengetahuan Alam dan Sosial', 'kkm' => 70, 'urutan' => 105, 'aktif' => true]);
+        $pjok = MataPelajaran::create(['nama' => 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'kkm' => 70, 'urutan' => 106, 'aktif' => true]);
+        $seni = MataPelajaran::create(['nama' => 'Seni dan Budaya', 'kkm' => 70, 'urutan' => 107, 'aktif' => true]);
+        $inggris = MataPelajaran::create(['nama' => 'Bahasa Inggris', 'kkm' => 70, 'urutan' => 108, 'aktif' => true]);
+        $jawa = MataPelajaran::create(['nama' => 'Bahasa Daerah / Bahasa Jawa', 'kkm' => 70, 'urutan' => 109, 'aktif' => true]);
+        $using = MataPelajaran::create(['nama' => 'Bahasa Using', 'kkm' => 70, 'urutan' => 110, 'aktif' => true]);
+        $koding = MataPelajaran::create(['nama' => 'Koding dan Kecerdasan Artifisial', 'kkm' => 70, 'urutan' => 111, 'aktif' => true]);
+
+        $semua = collect([$agama, $pancasila, $indo, $mtk, $ipas, $pjok, $seni, $inggris, $jawa, $using, $koding]);
+
+        $kasus = [
+            // Agama
+            ['PAI & BP', $agama->id],
+            ['Pendidikan Agama Islam', $agama->id],
+            ['Pend. Agama Islam dan Budi Pekerti', $agama->id],
+            ['PABP', $agama->id],
+            // Pancasila
+            ['Pend. Pancasila', $pancasila->id],
+            ['PPKn', $pancasila->id],
+            ['PKn', $pancasila->id],
+            ['P. Pancasila', $pancasila->id],
+            // Bahasa Indonesia
+            ['Bhs. Indonesia', $indo->id],
+            ['Bhs Indo', $indo->id],
+            ['B. Indo', $indo->id],
+            ['BI', $indo->id],
+            // Matematika
+            ['MTK', $mtk->id],
+            ['Mat.', $mtk->id],
+            ['Math', $mtk->id],
+            // IPAS (meski nama DB tidak memuat akronim "(IPAS)")
+            ['IPAS', $ipas->id],
+            ['IPA & IPS', $ipas->id],
+            ['IPA', $ipas->id],
+            // PJOK (meski nama DB tidak memuat akronim "(PJOK)")
+            ['PJOK', $pjok->id],
+            ['Penjaskes', $pjok->id],
+            ['Penjasorkes', $pjok->id],
+            ['Olahraga', $pjok->id],
+            // Seni Budaya & cabang-cabangnya
+            ['Seni Budaya / Seni Musik', $seni->id],
+            ['Seni Budaya (Seni Musik)', $seni->id],
+            ['Seni Rupa', $seni->id],
+            ['SBdP', $seni->id],
+            ['Senbud', $seni->id],
+            // Bahasa Inggris
+            ['Bhs. Inggris', $inggris->id],
+            ['B. Ing', $inggris->id],
+            ['English', $inggris->id],
+            // Bahasa Jawa / Daerah
+            ['Bhs. Jawa', $jawa->id],
+            ['B. Daerah', $jawa->id],
+            ['Mulok', $jawa->id],
+            // Bahasa Using / Osing
+            ['Basa Using', $using->id],
+            ['Bhs. Osing', $using->id],
+            ['B. Using', $using->id],
+            // Koding & KA
+            ['KKA', $koding->id],
+            ['Koding & KA', $koding->id],
+            ['Coding', $koding->id],
+            ['Informatika', $koding->id],
+            // Kolom non-mapel harus diabaikan
+            ['L/P', null],
+            ['Predikat', null],
+            ['P', null],
+            ['Rata-rata', null],
+            ['', null],
+        ];
+
+        foreach ($kasus as [$header, $expectedId]) {
+            $this->assertSame(
+                $expectedId,
+                MataPelajaran::resolveIdFromHeader($header, $semua),
+                "Header '{$header}' tidak cocok dengan mapel yang diharapkan."
+            );
+        }
+
+        // Pastikan B. Using tidak menimpa Bahasa Jawa saat mapel Using tidak ada di kelas
+        $tanpaUsing = collect([$jawa]);
+        $this->assertNull(MataPelajaran::resolveIdFromHeader('B. Using', $tanpaUsing));
     }
 }
