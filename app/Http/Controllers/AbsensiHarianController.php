@@ -7,6 +7,7 @@ use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\Sekolah;
+use App\Models\TahunAjaran;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,9 +26,15 @@ class AbsensiHarianController extends Controller
         $tanggal = $request->input('tanggal', now()->format('Y-m-d'));
         $tanggalObj = Carbon::parse($tanggal)->locale('id');
 
+        $tahunAktif = TahunAjaran::aktif()->first();
+
         $kelasQuery = Kelas::with(['wali', 'tahunAjaran', 'kelasSiswa', 'guruPengampu.mapel', 'guruPengampu.user'])
             ->withCount('kelasSiswa')
             ->orderBy('nama');
+
+        if ($tahunAktif) {
+            $kelasQuery->where('tahun_ajaran_id', $tahunAktif->id);
+        }
 
         $allKelas = $kelasQuery->get();
 

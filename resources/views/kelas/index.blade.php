@@ -22,8 +22,28 @@
             </div>
         </div>
 
-        @if(auth()->user()->isAdmin())
-            <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            @if($tahunAjaranList->count() > 1)
+                <form action="{{ route('kelas.index') }}" method="GET" class="inline-flex items-center">
+                    <label for="filter_tahun_ajaran_id" class="sr-only">Filter Periode Tahun Ajaran</label>
+                    <select id="filter_tahun_ajaran_id"
+                            name="tahun_ajaran_id"
+                            onchange="this.form.submit()"
+                            data-kelas-tahun-filter
+                            class="px-3 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-bold rounded-xl text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                        @foreach($tahunAjaranList as $ta)
+                            <option value="{{ $ta->id }}" {{ (string) $selectedTahunAjaranId === (string) $ta->id ? 'selected' : '' }}>
+                                {{ $ta->nama_lengkap }}{{ $ta->aktif ? ' (Aktif)' : '' }} — {{ $ta->kelas_count }} Kelas
+                            </option>
+                        @endforeach
+                        <option value="semua" {{ $selectedTahunAjaranId === 'semua' ? 'selected' : '' }}>
+                            Semua Periode ({{ $tahunAjaranList->sum('kelas_count') }} Kelas)
+                        </option>
+                    </select>
+                </form>
+            @endif
+
+            @if(auth()->user()->isAdmin())
                 <a href="{{ route('kelas.mutasi.index') }}"
                    class="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-slate-50 text-indigo-700 hover:text-indigo-800 border border-indigo-200 font-bold rounded-xl text-xs shadow-xs transition hover:-translate-y-0.5">
                     <i class="fa-solid fa-graduation-cap mr-1.5 text-indigo-600"></i> Kenaikan &amp; Kelulusan
@@ -32,8 +52,8 @@
                     class="inline-flex items-center justify-center px-4 py-2.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
                     <i class="fa-solid fa-plus mr-1.5"></i> Tambah Kelas Baru
                 </button>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
     <!-- Grid Kartu Kelas -->
@@ -304,8 +324,26 @@
                 <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
                     <i class="fa-solid fa-chalkboard"></i>
                 </div>
-                <p class="font-bold text-slate-700 text-base">Belum ada data rombongan belajar.</p>
-                <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Silakan tambahkan kelas baru atau hubungi administrator sekolah untuk memuat data awal.</p>
+                <p class="font-bold text-slate-700 text-base">
+                    Belum ada data rombongan belajar{{ $selectedTahunAjaran ? ' pada periode ' . $selectedTahunAjaran->nama_lengkap : '' }}.
+                </p>
+                @if(auth()->user()->isAdmin() && $selectedTahunAjaran && $sumberRombelDefault)
+                    <p class="text-xs text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+                        Arsip kelas dan nilai pada periode <strong>{{ $sumberRombelDefault->nama_lengkap }}</strong> tetap aman. Anda dapat menyalin rombel &amp; siswa aktif langsung ke periode ini.
+                    </p>
+                    <form action="{{ route('tahun-ajaran.salin-rombel', $selectedTahunAjaran->id) }}" method="POST" class="mt-4">
+                        @csrf
+                        <input type="hidden" name="sumber_tahun_ajaran_id" value="{{ $sumberRombelDefault->id }}">
+                        <input type="hidden" name="salin_siswa" value="1">
+                        <button type="submit"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>Salin {{ $sumberRombelDefault->kelas_count }} Rombel &amp; Siswa dari {{ $sumberRombelDefault->nama_lengkap }}</span>
+                        </button>
+                    </form>
+                @else
+                    <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Silakan tambahkan kelas baru atau hubungi administrator sekolah untuk memuat data awal.</p>
+                @endif
             </div>
         @endforelse
     </div>

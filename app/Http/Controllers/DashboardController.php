@@ -11,10 +11,11 @@ use App\Models\Sekolah;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Services\HitungNilaiService;
+use App\Services\SalinRombelSemesterService;
 
 class DashboardController extends Controller
 {
-    public function index(HitungNilaiService $hitungService)
+    public function index(HitungNilaiService $hitungService, SalinRombelSemesterService $salinService)
     {
         $user = auth()->user();
         $tahunAktif = TahunAjaran::aktif()->first();
@@ -33,18 +34,25 @@ class DashboardController extends Controller
             ->sortBy(fn (Kelas $k): int => $k->tingkat ?? 999)
             ->values();
 
-        if ($user->isWali()) {
-            $waliKelasIds = $kelasList->pluck('id');
-            $totalSiswa = Siswa::whereHas('kelasSiswa', function ($q) use ($waliKelasIds) {
-                $q->whereIn('kelas_id', $waliKelasIds);
+        $kelasIds = $kelasList->pluck('id');
+        $totalKelas = $kelasList->count();
+
+        if ($kelasIds->isNotEmpty()) {
+            $totalSiswa = Siswa::whereHas('kelasSiswa', function ($q) use ($kelasIds) {
+                $q->whereIn('kelas_id', $kelasIds);
             })->where('status', 'aktif')->count();
-            $totalKelas = $kelasList->count();
+
+            $totalRaportDicetak = Raport::whereHas('kelasSiswa', function ($q) use ($kelasIds) {
+                $q->whereIn('kelas_id', $kelasIds);
+            })->count();
         } else {
-            $totalSiswa = Siswa::where('status', 'aktif')->count();
-            $totalKelas = Kelas::count();
+            $totalSiswa = 0;
+            $totalRaportDicetak = 0;
         }
 
-        $totalRaportDicetak = Raport::count();
+        $sumberRombelDefault = ($user->isAdmin() && $tahunAktif && $kelasList->isEmpty())
+            ? $salinService->findDefaultSumberUntuk($tahunAktif)
+            : null;
         $tahunMulai = $tahunAktif?->tahun_mulai ?? (int) date('Y');
         $semesterAktif = strtolower($tahunAktif?->semester ?? 'ganjil');
 
@@ -183,7 +191,8 @@ class DashboardController extends Controller
             'persenProgresSekolah',
             'kelasSudahInput',
             'kelasBelumInput',
-            'rataSiswaPerKelas'
+            'rataSiswaPerKelas',
+            'sumberRombelDefault'
         ));
     }
 }

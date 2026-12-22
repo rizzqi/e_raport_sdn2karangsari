@@ -205,6 +205,7 @@ Route::middleware('auth')->group(function () {
             ->parameters(['tahun-ajaran' => 'tahunAjaran'])
             ->only(['index', 'store', 'destroy']);
         Route::post('/tahun-ajaran/{tahunAjaran}/set-aktif', [TahunAjaranController::class, 'setAktif'])->name('tahun-ajaran.set-aktif');
+        Route::post('/tahun-ajaran/{tahunAjaran}/salin-rombel', [TahunAjaranController::class, 'salinRombel'])->name('tahun-ajaran.salin-rombel');
 
         // Mata Pelajaran & Pembiasaan
         Route::get('/mapel-pembiasaan', [MataPelajaranController::class, 'index'])->name('mapel.index');

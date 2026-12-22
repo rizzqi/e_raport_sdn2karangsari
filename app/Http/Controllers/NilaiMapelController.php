@@ -34,13 +34,31 @@ class NilaiMapelController extends Controller
     public function redirectInputNilaiUser(Request $request): RedirectResponse
     {
         $user = auth()->user();
+        $tahunAktif = TahunAjaran::aktif()->first();
 
-        // 1. Jika user adalah Wali Kelas, langsung arahkan ke kelas binaannya
-        $kelas = $user->kelasWali()->first();
-
-        // 2. Jika bukan wali kelas atau belum memiliki kelas binaan, cari dari penugasan guru
+        // 1. Jika user adalah Wali Kelas, prioritaskan kelas binaan di tahun ajaran aktif
+        $kelas = null;
+        if ($tahunAktif) {
+            $kelas = $user->kelasWali()
+                ->where('tahun_ajaran_id', $tahunAktif->id)
+                ->first();
+        }
         if (! $kelas) {
-            $penugasan = $user->penugasanGuru()->with('kelas')->first();
+            $kelas = $user->kelasWali()->latest('id')->first();
+        }
+
+        // 2. Jika bukan wali kelas atau belum memiliki kelas binaan, cari dari penugasan guru di tahun ajaran aktif
+        if (! $kelas && $tahunAktif) {
+            $penugasanAktif = $user->penugasanGuru()
+                ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
+                ->with('kelas')
+                ->first();
+            if ($penugasanAktif && $penugasanAktif->kelas) {
+                $kelas = $penugasanAktif->kelas;
+            }
+        }
+        if (! $kelas) {
+            $penugasan = $user->penugasanGuru()->with('kelas')->latest('id')->first();
             if ($penugasan && $penugasan->kelas) {
                 $kelas = $penugasan->kelas;
             }
@@ -48,7 +66,6 @@ class NilaiMapelController extends Controller
 
         // 3. Jika admin atau belum memiliki relasi kelas khusus, ambil kelas aktif pertama
         if (! $kelas) {
-            $tahunAktif = TahunAjaran::aktif()->first();
             $query = Kelas::query();
             if ($tahunAktif) {
                 $query->where('tahun_ajaran_id', $tahunAktif->id);

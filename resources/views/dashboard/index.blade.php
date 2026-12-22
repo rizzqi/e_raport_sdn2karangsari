@@ -472,8 +472,27 @@
                     </div>
                 </div>
             @empty
-                <div class="p-8 text-center text-slate-600">
-                    <p class="font-bold text-slate-800">Belum ada rombel terdaftar.</p>
+                <div class="p-8 text-center text-slate-600 space-y-3" data-dashboard-empty-rombel>
+                    <p class="font-bold text-slate-800">
+                        Belum ada rombel terdaftar{{ $tahunAktif ? ' pada periode ' . $tahunAktif->nama_lengkap : '' }}.
+                    </p>
+                    @if(auth()->user()->isAdmin() && $tahunAktif && $sumberRombelDefault)
+                        <p class="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                            Data rombel dan nilai dari periode <strong>{{ $sumberRombelDefault->nama_lengkap }}</strong> tetap aman tersimpan sebagai arsip. Salin rombel &amp; siswa aktif agar periode ini siap digunakan.
+                        </p>
+                        <form action="{{ route('tahun-ajaran.salin-rombel', $tahunAktif->id) }}" method="POST" class="pt-1">
+                            @csrf
+                            <input type="hidden" name="sumber_tahun_ajaran_id" value="{{ $sumberRombelDefault->id }}">
+                            <input type="hidden" name="salin_siswa" value="1">
+                            <button type="submit"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                                <i class="fa-solid fa-copy"></i>
+                                <span>Salin {{ $sumberRombelDefault->kelas_count }} Rombel &amp; Siswa dari {{ $sumberRombelDefault->nama_lengkap }}</span>
+                            </button>
+                        </form>
+                    @else
+                        <p class="text-xs text-slate-500">Silakan tambahkan atau salin rombel di menu Data Sekolah &rarr; Rombel (Kelas).</p>
+                    @endif
                 </div>
             @endforelse
 
@@ -705,10 +724,36 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-12 text-center text-slate-600">
+                            <td colspan="5" class="py-12 px-6 text-center text-slate-600">
                                 <i class="fa-solid fa-chalkboard text-4xl mb-3 block text-slate-300"></i>
-                                <p class="font-bold text-slate-800">Belum ada rombongan belajar terdaftar.</p>
-                                <p class="text-xs text-slate-600 mt-1">Silakan tambahkan data rombel di menu Data Sekolah &rarr; Rombel (Kelas).</p>
+                                <p class="font-bold text-slate-800 text-base">
+                                    Belum ada rombongan belajar terdaftar{{ $tahunAktif ? ' pada periode ' . $tahunAktif->nama_lengkap : '' }}.
+                                </p>
+                                @if(auth()->user()->isAdmin() && $tahunAktif && $sumberRombelDefault)
+                                    <p class="text-xs text-slate-600 mt-1.5 max-w-lg mx-auto leading-relaxed">
+                                        Data rombel &amp; nilai dari periode <strong>{{ $sumberRombelDefault->nama_lengkap }}</strong> tetap aman sebagai arsip. Klik tombol di bawah untuk menyalin seluruh kelas, wali kelas, guru pengampu, KKM, dan siswa aktif ke periode ini.
+                                    </p>
+                                    <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                                        <form action="{{ route('tahun-ajaran.salin-rombel', $tahunAktif->id) }}" method="POST" class="inline">
+                                            @csrf
+                                            <input type="hidden" name="sumber_tahun_ajaran_id" value="{{ $sumberRombelDefault->id }}">
+                                            <input type="hidden" name="salin_siswa" value="1">
+                                            <button type="submit"
+                                                data-dashboard-copy-rombel-btn
+                                                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                                                <i class="fa-solid fa-copy"></i>
+                                                <span>Salin {{ $sumberRombelDefault->kelas_count }} Rombel &amp; Siswa dari {{ $sumberRombelDefault->nama_lengkap }}</span>
+                                            </button>
+                                        </form>
+                                        <a href="{{ route('tahun-ajaran.index') }}"
+                                           class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs transition">
+                                            <i class="fa-solid fa-calendar-days text-slate-500"></i>
+                                            <span>Kelola Tahun Ajaran</span>
+                                        </a>
+                                    </div>
+                                @else
+                                    <p class="text-xs text-slate-600 mt-1">Silakan tambahkan data rombel di menu Data Sekolah &rarr; Rombel (Kelas).</p>
+                                @endif
                             </td>
                         </tr>
                     @endforelse

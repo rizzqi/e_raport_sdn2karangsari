@@ -28,10 +28,17 @@ class SiswaController extends Controller
         $status = $request->input('status');
         $kelasId = $request->input('kelas_id');
 
+        $tahunAktif = TahunAjaran::aktif()->first();
         $query = Siswa::with(['kelasSiswa.kelas.tahunAjaran']);
 
         if ($isWali) {
-            $waliKelasIds = $user->kelasWali()->pluck('id');
+            $waliKelasIds = $user->kelasWali()
+                ->when($tahunAktif, fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
+                ->pluck('id');
+
+            if ($waliKelasIds->isEmpty()) {
+                $waliKelasIds = $user->kelasWali()->pluck('id');
+            }
 
             // Wali kelas hanya dapat melihat murid di kelas yang diampunya
             $query->whereHas('kelasSiswa', function ($q) use ($waliKelasIds) {
@@ -68,7 +75,18 @@ class SiswaController extends Controller
 
             $totalSiswaCount = Siswa::count();
             $tanpaKelasCount = Siswa::whereDoesntHave('kelasSiswa')->count();
-            $kelasList = Kelas::with('tahunAjaran')->withCount('kelasSiswa')->orderBy('nama', 'asc')->get();
+            $kelasList = Kelas::with('tahunAjaran')
+                ->when($tahunAktif, fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
+                ->withCount('kelasSiswa')
+                ->orderBy('nama', 'asc')
+                ->get();
+
+            if ($kelasList->isEmpty()) {
+                $kelasList = Kelas::with('tahunAjaran')
+                    ->withCount('kelasSiswa')
+                    ->orderBy('nama', 'asc')
+                    ->get();
+            }
         }
 
         if ($search) {

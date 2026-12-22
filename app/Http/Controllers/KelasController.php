@@ -7,6 +7,7 @@ use App\Models\KelasGuru;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\SalinRombelSemesterService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,12 +17,32 @@ use Illuminate\View\View;
 
 class KelasController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, SalinRombelSemesterService $salinService): View
     {
         $user = auth()->user();
         $tahunAktif = TahunAjaran::aktif()->first();
+        $tahunAjaranList = TahunAjaran::withCount('kelas')
+            ->orderBy('tahun', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $filterParam = $request->query('tahun_ajaran_id');
+        if ($filterParam === 'semua') {
+            $selectedTahunAjaranId = 'semua';
+            $selectedTahunAjaran = null;
+        } elseif ($filterParam !== null && $filterParam !== '' && ctype_digit((string) $filterParam)) {
+            $selectedTahunAjaran = $tahunAjaranList->firstWhere('id', (int) $filterParam);
+            $selectedTahunAjaranId = $selectedTahunAjaran ? (string) $selectedTahunAjaran->id : ($tahunAktif ? (string) $tahunAktif->id : 'semua');
+        } else {
+            $selectedTahunAjaran = $tahunAktif;
+            $selectedTahunAjaranId = $tahunAktif ? (string) $tahunAktif->id : 'semua';
+        }
 
         $query = Kelas::with(['wali', 'tahunAjaran', 'sekolah'])->withCount('kelasSiswa');
+
+        if ($selectedTahunAjaran) {
+            $query->where('tahun_ajaran_id', $selectedTahunAjaran->id);
+        }
 
         if ($user->isWali()) {
             $query->where('wali_id', $user->id);
@@ -34,11 +55,23 @@ class KelasController extends Controller
                 $k->id,
             ])
             ->values();
-        $tahunAjaranList = TahunAjaran::orderBy('tahun', 'desc')->get();
         $waliList = User::where('role', 'wali')->get();
         $sekolah = Sekolah::first();
 
-        return view('kelas.index', compact('kelasList', 'tahunAjaranList', 'waliList', 'sekolah', 'tahunAktif'));
+        $sumberRombelDefault = ($user->isAdmin() && $selectedTahunAjaran && $kelasList->isEmpty())
+            ? $salinService->findDefaultSumberUntuk($selectedTahunAjaran)
+            : null;
+
+        return view('kelas.index', compact(
+            'kelasList',
+            'tahunAjaranList',
+            'waliList',
+            'sekolah',
+            'tahunAktif',
+            'selectedTahunAjaran',
+            'selectedTahunAjaranId',
+            'sumberRombelDefault'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
