@@ -197,25 +197,25 @@
 
         <div class="sheet-card text-[8.5pt] leading-tight">
             <!-- KOP SURAT RESMI STANDAR SEKOLAH -->
-            <table class="w-full border-collapse border-b-[3px] border-double border-black pb-1 mb-2.5">
+            <table class="w-full border-collapse border-b-[3px] border-double border-black pb-1.5 mb-2.5">
                 <tr>
-                    <td class="w-[15%] text-left border-none align-middle">
+                    <td class="w-[14%] text-left border-none align-middle">
                         @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                            <img src="{{ asset('storage/' . $sekolah->logo) }}" class="max-h-[60px] max-w-[60px] object-contain">
+                            <img src="{{ asset('storage/' . $sekolah->logo) }}" class="max-h-[88px] max-w-[88px] object-contain">
                         @endif
                     </td>
-                    <td class="w-[70%] text-center border-none align-middle">
-                        <h3 class="m-0 text-[10pt] font-bold uppercase tracking-wide">{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</h3>
-                        <h3 class="m-0 text-[10pt] font-bold uppercase tracking-wide">{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</h3>
-                        <h2 class="my-0.5 text-[13pt] font-black uppercase tracking-wide">{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</h2>
-                        <p class="m-0 text-[8pt]">{{ $sekolah->alamat ?? 'Jl. Parijatah Nomor. 45 Karangsari, Banyuwangi, Jawa Timur' }}</p>
-                        <p class="m-0 text-[7.5pt] text-slate-700">
+                    <td class="w-[72%] text-center border-none align-middle">
+                        <h3 class="m-0 text-[12.5pt] font-bold uppercase tracking-wide leading-tight">{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</h3>
+                        <h3 class="m-0 text-[12.5pt] font-bold uppercase tracking-wide leading-tight">{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</h3>
+                        <h2 class="my-0.5 text-[16.5pt] font-black uppercase tracking-wide leading-tight">{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</h2>
+                        <p class="m-0 text-[9.5pt] leading-tight">{{ $sekolah->alamat ?? 'Jl. Parijatah Nomor. 45 Karangsari, Banyuwangi, Jawa Timur' }}</p>
+                        <p class="m-0 text-[8.5pt] text-slate-700 leading-tight">
                             {{ $sekolah->kontak ?? 'Kode Pos 68468, NPSN : 20526449, NSS : 101052502014, NIS : 100380, sdn2krsr@gmail.com' }}
                         </p>
                     </td>
-                    <td class="w-[15%] text-right border-none align-middle">
+                    <td class="w-[14%] text-right border-none align-middle">
                         @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                            <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" class="max-h-[60px] max-w-[60px] object-contain ml-auto">
+                            <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" class="max-h-[88px] max-w-[88px] object-contain ml-auto">
                         @endif
                     </td>
                 </tr>

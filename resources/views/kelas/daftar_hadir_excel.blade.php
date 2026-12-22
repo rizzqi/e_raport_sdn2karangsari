@@ -18,23 +18,23 @@
     <!-- KOP & JUDUL -->
     <table>
         <tr>
-            <td style="width: 80px; text-align: center; vertical-align: middle;">
+            <td style="width: 96px; text-align: center; vertical-align: middle;">
                 @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                    <img src="{{ asset('storage/' . $sekolah->logo) }}" width="65" height="65" alt="Logo Pemda">
+                    <img src="{{ asset('storage/' . $sekolah->logo) }}" width="82" height="82" alt="Logo Pemda">
                 @endif
             </td>
             <td colspan="5" class="text-center font-bold">
-                <div style="font-size: 11pt;">{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</div>
-                <div style="font-size: 11pt;">{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</div>
-                <div style="font-size: 14pt;">{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</div>
-                <div style="font-size: 9pt; font-weight: normal;">{{ $sekolah->alamat ?? 'Jl. Parijatah No. 45 Karangsari, Kec. Sempu, Banyuwangi' }}</div>
+                <div style="font-size: 12.5pt;">{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</div>
+                <div style="font-size: 12.5pt;">{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</div>
+                <div style="font-size: 16.5pt;">{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</div>
+                <div style="font-size: 10pt; font-weight: normal;">{{ $sekolah->alamat ?? 'Jl. Parijatah No. 45 Karangsari, Kec. Sempu, Banyuwangi' }}</div>
                 @if(!empty($sekolah->kontak))
-                    <div style="font-size: 8pt; font-weight: normal;">{{ $sekolah->kontak }}</div>
+                    <div style="font-size: 9pt; font-weight: normal;">{{ $sekolah->kontak }}</div>
                 @endif
             </td>
-            <td style="width: 80px; text-align: center; vertical-align: middle;">
+            <td style="width: 96px; text-align: center; vertical-align: middle;">
                 @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" width="65" height="65" alt="Logo Tut Wuri">
+                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" width="82" height="82" alt="Logo Tut Wuri">
                 @endif
             </td>
         </tr>

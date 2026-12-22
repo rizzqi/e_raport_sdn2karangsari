@@ -126,23 +126,25 @@
     <div class="bg-white p-6 md:p-8 rounded-2xl border border-slate-200/80 shadow-sm print-box">
 
         <!-- Kop Surat Resmi -->
-        <div class="border-b-2 border-black pb-2 mb-3">
-            <div class="flex items-center justify-between text-center relative">
-                @if($kelas->sekolah && $kelas->sekolah->logo)
-                    <img src="{{ asset('storage/' . $kelas->sekolah->logo) }}" alt="Logo" class="w-14 h-14 object-contain absolute left-0 top-0">
-                @endif
+        <div class="border-b-4 border-double border-black pb-2.5 mb-3">
+            <div class="flex items-center justify-between gap-3 print:gap-2 text-center">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 print:w-[82px] print:h-[82px] shrink-0 flex items-center justify-center">
+                    @if($kelas->sekolah && $kelas->sekolah->logo)
+                        <img src="{{ asset('storage/' . $kelas->sekolah->logo) }}" alt="Logo" class="max-h-20 max-w-20 sm:max-h-24 sm:max-w-24 print:max-h-[82px] print:max-w-[82px] object-contain">
+                    @endif
+                </div>
 
-                <div class="w-full px-16">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-black">
+                <div class="flex-1 text-center font-serif">
+                    <h3 class="text-sm sm:text-base print:text-[12pt] font-bold uppercase tracking-wider text-black leading-tight">
                         {{ $kelas->sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}
                     </h3>
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-black">
+                    <h3 class="text-sm sm:text-base print:text-[12pt] font-bold uppercase tracking-wider text-black leading-tight">
                         {{ $kelas->sekolah->dinas ?? 'DINAS PENDIDIKAN' }}
                     </h3>
-                    <h1 class="text-base font-black uppercase tracking-wide text-black my-0.5">
+                    <h1 class="text-lg sm:text-xl print:text-[16pt] font-black uppercase tracking-wide text-black my-0.5 leading-tight">
                         {{ $kelas->sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}
                     </h1>
-                    <p class="text-[8pt] text-black">
+                    <p class="text-xs print:text-[9pt] text-black leading-tight">
                         {{ $kelas->sekolah->alamat ?? 'Jl. Parijatah No. 45 Karangsari, Kec. Sempu, Kab. Banyuwangi' }}
                         @if($kelas->sekolah && $kelas->sekolah->kontak)
                             &bull; {{ $kelas->sekolah->kontak }}
@@ -150,9 +152,11 @@
                     </p>
                 </div>
 
-                @if($kelas->sekolah && $kelas->sekolah->logo_kanan)
-                    <img src="{{ asset('storage/' . $kelas->sekolah->logo_kanan) }}" alt="Logo Tut Wuri" class="w-14 h-14 object-contain absolute right-0 top-0">
-                @endif
+                <div class="w-20 h-20 sm:w-24 sm:h-24 print:w-[82px] print:h-[82px] shrink-0 flex items-center justify-center">
+                    @if($kelas->sekolah && $kelas->sekolah->logo_kanan)
+                        <img src="{{ asset('storage/' . $kelas->sekolah->logo_kanan) }}" alt="Logo Tut Wuri" class="max-h-20 max-w-20 sm:max-h-24 sm:max-w-24 print:max-h-[82px] print:max-w-[82px] object-contain">
+                    @endif
+                </div>
             </div>
         </div>
 

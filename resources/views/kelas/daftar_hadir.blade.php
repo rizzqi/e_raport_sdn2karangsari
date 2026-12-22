@@ -224,40 +224,40 @@
     <div class="printable-sheet bg-white p-8 md:p-12 rounded-2xl border border-slate-200 shadow-sm max-w-4xl mx-auto text-black">
         
         <!-- KOP SURAT RESMI SEKOLAH DENGAN LOGO RAPOR -->
-        <div class="pb-3 border-b-4 border-double border-black">
-            <div class="flex items-center justify-between gap-4">
+        <div class="pb-3.5 border-b-4 border-double border-black">
+            <div class="flex items-center justify-between gap-3 sm:gap-4 print:gap-2">
                 <!-- Logo Kiri (Pemda Banyuwangi) -->
-                <div class="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 flex items-center justify-center">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 print:w-[88px] print:h-[88px] shrink-0 flex items-center justify-center">
                     @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                        <img src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Pemda" class="max-h-16 sm:max-h-20 max-w-16 sm:max-w-20 object-contain">
+                        <img src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Pemda" class="max-h-20 sm:max-h-24 max-w-20 sm:max-w-24 print:max-h-[88px] print:max-w-[88px] object-contain">
                     @endif
                 </div>
 
                 <!-- Teks Kop Tengah -->
                 <div class="flex-1 text-center font-serif text-black space-y-0.5">
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider leading-tight text-black m-0">
+                    <h3 class="text-sm sm:text-base print:text-[12.5pt] font-bold uppercase tracking-wider leading-tight text-black m-0">
                         {{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}
                     </h3>
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider leading-tight text-black m-0">
+                    <h3 class="text-sm sm:text-base print:text-[12.5pt] font-bold uppercase tracking-wider leading-tight text-black m-0">
                         {{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}
                     </h3>
-                    <h2 class="text-base sm:text-xl font-black uppercase text-black tracking-wider leading-tight m-0 mt-0.5">
+                    <h2 class="text-xl sm:text-2xl print:text-[16.5pt] font-black uppercase text-black tracking-wider leading-tight m-0 mt-0.5">
                         {{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}
                     </h2>
-                    <p class="text-[11px] sm:text-xs text-black leading-tight m-0 mt-1">
+                    <p class="text-xs sm:text-sm print:text-[9.5pt] text-black leading-tight m-0 mt-1">
                         Alamat: {{ $sekolah->alamat ?? 'Jl. Parijatah No. 45 Karangsari, Kec. Sempu, Banyuwangi' }}
                     </p>
                     @if(!empty($sekolah->kontak))
-                        <p class="text-[10px] text-black leading-tight m-0">
+                        <p class="text-[11px] sm:text-xs print:text-[8.5pt] text-black leading-tight m-0">
                             {{ $sekolah->kontak }}
                         </p>
                     @endif
                 </div>
 
                 <!-- Logo Kanan (Tut Wuri Handayani / Sekolah) -->
-                <div class="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 flex items-center justify-center">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 print:w-[88px] print:h-[88px] shrink-0 flex items-center justify-center">
                     @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                        <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Tut Wuri" class="max-h-16 sm:max-h-20 max-w-16 sm:max-w-20 object-contain">
+                        <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Tut Wuri" class="max-h-20 sm:max-h-24 max-w-20 sm:max-w-24 print:max-h-[88px] print:max-w-[88px] object-contain">
                     @endif
                 </div>
             </div>

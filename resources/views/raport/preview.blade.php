@@ -178,40 +178,40 @@
     <div class="page-sheet max-w-[850px] mx-auto bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-xl print:shadow-none print:border-none print:p-0 print:m-0 text-slate-900">
 
         <!-- 1. KOP SURAT RESMI STANDAR F4 -->
-        <div class="pb-3 border-b-4 border-double border-slate-900">
-            <div class="flex items-center justify-between gap-4">
+        <div class="pb-3.5 border-b-4 border-double border-slate-900">
+            <div class="flex items-center justify-between gap-3 sm:gap-4 print:gap-2">
                 <!-- Logo Kiri -->
-                <div class="w-20 h-20 flex-shrink-0 flex items-center justify-center">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 print:w-[90px] print:h-[90px] shrink-0 flex items-center justify-center">
                     @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                        <img src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Pemda" class="max-h-20 max-w-20 object-contain">
+                        <img src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Pemda" class="max-h-24 max-w-24 sm:max-h-28 sm:max-w-28 print:max-h-[90px] print:max-w-[90px] object-contain">
                     @endif
                 </div>
 
                 <!-- Teks Kop Tengah -->
                 <div class="flex-1 text-center font-serif text-slate-900 space-y-0.5">
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider leading-tight">
+                    <h3 class="text-sm sm:text-base print:text-[12.5pt] font-bold uppercase tracking-wider leading-tight">
                         {{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}
                     </h3>
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider leading-tight">
+                    <h3 class="text-sm sm:text-base print:text-[12.5pt] font-bold uppercase tracking-wider leading-tight">
                         {{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}
                     </h3>
-                    <h2 class="text-base sm:text-xl font-black uppercase text-slate-900 tracking-wider leading-tight">
+                    <h2 class="text-xl sm:text-2xl print:text-[16.5pt] font-black uppercase text-slate-900 tracking-wider leading-tight">
                         {{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}
                     </h2>
-                    <p class="text-[11px] sm:text-xs italic text-slate-600 leading-tight">
+                    <p class="text-xs sm:text-sm print:text-[9.5pt] italic text-slate-600 print:text-black leading-tight">
                         {{ $sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi' }}
                     </p>
                     @if($sekolah->kontak)
-                        <p class="text-[10px] text-slate-500 leading-tight">
+                        <p class="text-[11px] sm:text-xs print:text-[8.5pt] text-slate-500 print:text-slate-800 leading-tight">
                             {{ $sekolah->kontak }}
                         </p>
                     @endif
                 </div>
 
                 <!-- Logo Kanan -->
-                <div class="w-20 h-20 flex-shrink-0 flex items-center justify-center">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 print:w-[90px] print:h-[90px] shrink-0 flex items-center justify-center">
                     @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                        <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Tut Wuri / Sekolah" class="max-h-20 max-w-20 object-contain">
+                        <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Tut Wuri / Sekolah" class="max-h-24 max-w-24 sm:max-h-28 sm:max-w-28 print:max-h-[90px] print:max-w-[90px] object-contain">
                     @endif
                 </div>
             </div>

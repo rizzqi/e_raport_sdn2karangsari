@@ -102,10 +102,10 @@ class RaportDocxService
         $phpWord->setDefaultFontName('Calibri');
         $phpWord->setDefaultFontSize(10);
 
-        $phpWord->addFontStyle('kopPemda', ['bold' => true, 'size' => 11]);
-        $phpWord->addFontStyle('kopSekolah', ['bold' => true, 'size' => 13]);
-        $phpWord->addFontStyle('kopAlamat', ['italic' => true, 'size' => 8.5]);
-        $phpWord->addFontStyle('kopKontak', ['size' => 8, 'color' => '333333']);
+        $phpWord->addFontStyle('kopPemda', ['bold' => true, 'size' => 13]);
+        $phpWord->addFontStyle('kopSekolah', ['bold' => true, 'size' => 17]);
+        $phpWord->addFontStyle('kopAlamat', ['italic' => true, 'size' => 10]);
+        $phpWord->addFontStyle('kopKontak', ['size' => 9, 'color' => '333333']);
         $phpWord->addFontStyle('judulRaport', ['bold' => true, 'size' => 12, 'underline' => 'single']);
         $phpWord->addFontStyle('boldText', ['bold' => true, 'size' => 10]);
         $phpWord->addFontStyle('tableHeader', ['bold' => true, 'size' => 9.5]);
@@ -153,25 +153,35 @@ class RaportDocxService
         $kopRow = $kopTable->addRow();
 
         // Kolom Logo Kiri
-        $cellKiri = $kopRow->addCell(1300, ['valign' => VerticalJc::CENTER]);
+        $cellKiri = $kopRow->addCell(1450, ['valign' => VerticalJc::CENTER]);
         if ($logoKiriPath) {
-            $cellKiri->addImage($logoKiriPath, ['width' => 50, 'height' => 50, 'alignment' => Jc::CENTER]);
+            $logoKiriSize = $this->resolveContainedImageSize($logoKiriPath, 68, 68);
+            $cellKiri->addImage($logoKiriPath, [
+                'width' => $logoKiriSize['width'],
+                'height' => $logoKiriSize['height'],
+                'alignment' => Jc::CENTER,
+            ]);
         }
 
         // Kolom Teks Kop Tengah
-        $kopCell = $kopRow->addCell(7400, ['valign' => VerticalJc::CENTER]);
-        $kopCell->addText(strtoupper($sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI'), 'kopPemda', ['alignment' => Jc::CENTER, 'spaceAfter' => 15]);
-        $kopCell->addText(strtoupper($sekolah->dinas ?? 'DINAS PENDIDIKAN'), 'kopPemda', ['alignment' => Jc::CENTER, 'spaceAfter' => 15]);
-        $kopCell->addText(strtoupper($sekolah->nama ?? 'SD NEGERI 2 KARANGSARI'), 'kopSekolah', ['alignment' => Jc::CENTER, 'spaceAfter' => 25]);
-        $kopCell->addText($sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi', 'kopAlamat', ['alignment' => Jc::CENTER, 'spaceAfter' => 15]);
+        $kopCell = $kopRow->addCell(7100, ['valign' => VerticalJc::CENTER]);
+        $kopCell->addText(strtoupper($sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI'), 'kopPemda', ['alignment' => Jc::CENTER, 'spaceAfter' => 20]);
+        $kopCell->addText(strtoupper($sekolah->dinas ?? 'DINAS PENDIDIKAN'), 'kopPemda', ['alignment' => Jc::CENTER, 'spaceAfter' => 20]);
+        $kopCell->addText(strtoupper($sekolah->nama ?? 'SD NEGERI 2 KARANGSARI'), 'kopSekolah', ['alignment' => Jc::CENTER, 'spaceAfter' => 30]);
+        $kopCell->addText($sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi', 'kopAlamat', ['alignment' => Jc::CENTER, 'spaceAfter' => 20]);
         if ($sekolah && $sekolah->kontak) {
-            $kopCell->addText($sekolah->kontak, 'kopKontak', ['alignment' => Jc::CENTER, 'spaceAfter' => 25]);
+            $kopCell->addText($sekolah->kontak, 'kopKontak', ['alignment' => Jc::CENTER, 'spaceAfter' => 30]);
         }
 
         // Kolom Logo Kanan
-        $cellKanan = $kopRow->addCell(1300, ['valign' => VerticalJc::CENTER]);
+        $cellKanan = $kopRow->addCell(1450, ['valign' => VerticalJc::CENTER]);
         if ($logoKananPath) {
-            $cellKanan->addImage($logoKananPath, ['width' => 50, 'height' => 50, 'alignment' => Jc::CENTER]);
+            $logoKananSize = $this->resolveContainedImageSize($logoKananPath, 68, 68);
+            $cellKanan->addImage($logoKananPath, [
+                'width' => $logoKananSize['width'],
+                'height' => $logoKananSize['height'],
+                'alignment' => Jc::CENTER,
+            ]);
         }
 
         // Garis Pembatas Kop
@@ -350,18 +360,11 @@ class RaportDocxService
         $ttdRow3->addCell(3000)->addTextBreak(4);
         $cellKepsekTtd = $ttdRow3->addCell(3000);
         if ($ttdPath) {
-            $ttdWidth = 148;
-            $ttdHeight = 72;
-            $imageSize = @getimagesize($ttdPath);
-            if ($imageSize && $imageSize[0] > 0 && $imageSize[1] > 0) {
-                $ratio = min($ttdWidth / $imageSize[0], $ttdHeight / $imageSize[1]);
-                $ttdWidth = (int) round($imageSize[0] * $ratio);
-                $ttdHeight = (int) round($imageSize[1] * $ratio);
-            }
+            $ttdSize = $this->resolveContainedImageSize($ttdPath, 148, 72);
 
             $cellKepsekTtd->addImage($ttdPath, [
-                'width' => $ttdWidth,
-                'height' => $ttdHeight,
+                'width' => $ttdSize['width'],
+                'height' => $ttdSize['height'],
                 'alignment' => Jc::CENTER,
             ]);
         } else {
@@ -381,5 +384,28 @@ class RaportDocxService
         $ttdRow5->addCell(3000)->addText($nipKepsek, 'tableBody', ['alignment' => Jc::CENTER]);
         $nipWali = $kelas->nip_wali !== '-' ? "NIP. {$kelas->nip_wali}" : 'NIP. -';
         $ttdRow5->addCell(3000)->addText($nipWali, 'tableBody', ['alignment' => Jc::CENTER]);
+    }
+
+    /**
+     * Hitung ukuran gambar proporsional agar muat dalam kotak target (satuan pt).
+     *
+     * @return array{width: int, height: int}
+     */
+    protected function resolveContainedImageSize(string $imagePath, int $maxWidth, int $maxHeight): array
+    {
+        $width = $maxWidth;
+        $height = $maxHeight;
+        $imageSize = @getimagesize($imagePath);
+
+        if ($imageSize && $imageSize[0] > 0 && $imageSize[1] > 0) {
+            $ratio = min($maxWidth / $imageSize[0], $maxHeight / $imageSize[1]);
+            $width = max(1, (int) round($imageSize[0] * $ratio));
+            $height = max(1, (int) round($imageSize[1] * $ratio));
+        }
+
+        return [
+            'width' => $width,
+            'height' => $height,
+        ];
     }
 }

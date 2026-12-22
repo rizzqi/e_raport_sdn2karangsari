@@ -34,9 +34,9 @@
             text-align: center;
             line-height: 1.25;
         }
-        .kop-title h3 { margin: 0; font-size: 10pt; font-weight: bold; }
-        .kop-title h2 { margin: 2px 0; font-size: 14pt; font-weight: bold; }
-        .kop-title p { margin: 0; font-size: 8.5pt; font-style: italic; }
+        .kop-title h3 { margin: 0; font-size: 12.5pt; line-height: 1.2; font-weight: bold; }
+        .kop-title h2 { margin: 2px 0; font-size: 16.5pt; line-height: 1.15; font-weight: bold; }
+        .kop-title p { margin: 0; font-size: 9.5pt; line-height: 1.25; font-style: italic; }
 
         .identitas-table {
             width: 100%;
@@ -90,20 +90,20 @@
     <!-- KOP -->
     <table class="kop-table">
         <tr>
-            <td style="width: 15%; text-align: left;">
+            <td style="width: 14%; text-align: left;">
                 @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                    <img src="{{ asset('storage/' . $sekolah->logo) }}" style="max-height: 65px; max-width: 65px;">
+                    <img src="{{ asset('storage/' . $sekolah->logo) }}" style="max-height: 85px; max-width: 85px;">
                 @endif
             </td>
-            <td style="width: 70%;" class="kop-title">
+            <td style="width: 72%;" class="kop-title">
                 <h3>{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</h3>
                 <h3>{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</h3>
                 <h2>{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</h2>
                 <p>{{ $sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi' }}</p>
             </td>
-            <td style="width: 15%; text-align: right;">
+            <td style="width: 14%; text-align: right;">
                 @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" style="max-height: 65px; max-width: 65px;">
+                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" style="max-height: 85px; max-width: 85px;">
                 @endif
             </td>
         </tr>

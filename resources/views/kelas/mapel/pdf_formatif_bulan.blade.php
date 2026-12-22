@@ -29,26 +29,29 @@
         }
         .header-center h3 {
             margin: 0;
-            font-size: 10pt;
+            font-size: 12pt;
+            line-height: 1.2;
             font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
         .header-center h2 {
             margin: 2px 0;
-            font-size: 13pt;
+            font-size: 16pt;
+            line-height: 1.15;
             font-weight: 900;
             text-transform: uppercase;
         }
         .header-center p {
             margin: 0;
-            font-size: 8.5pt;
+            font-size: 9.5pt;
+            line-height: 1.25;
             font-style: italic;
             color: #333;
         }
         .logo-img {
-            max-height: 65px;
-            max-width: 65px;
+            max-height: 84px;
+            max-width: 84px;
         }
         .title-block {
             text-align: center;
@@ -125,7 +128,7 @@
     <!-- KOP SURAT RESMI STANDAR F4 -->
     <table class="header-table">
         <tr>
-            <td style="width: 75px; text-align: left;">
+            <td style="width: 92px; text-align: left;">
                 @if($sekolah && $sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
                     <img src="{{ public_path('storage/' . $sekolah->logo) }}" class="logo-img" alt="Logo Pemda">
                 @endif
@@ -136,10 +139,10 @@
                 <h2>{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</h2>
                 <p>{{ $sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi' }}</p>
                 @if($sekolah && $sekolah->kontak)
-                    <p style="font-size: 7.5pt; color: #555;">{{ $sekolah->kontak }}</p>
+                    <p style="font-size: 8.5pt; color: #555;">{{ $sekolah->kontak }}</p>
                 @endif
             </td>
-            <td style="width: 75px; text-align: right;">
+            <td style="width: 92px; text-align: right;">
                 @if($sekolah && $sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
                     <img src="{{ public_path('storage/' . $sekolah->logo_kanan) }}" class="logo-img" alt="Logo Tut Wuri">
                 @endif

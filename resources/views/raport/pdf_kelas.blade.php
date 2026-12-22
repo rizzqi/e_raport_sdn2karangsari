@@ -41,17 +41,17 @@
             width: 100%;
             border-collapse: collapse;
             border-bottom: 3px double #000;
-            padding-bottom: 4px;
+            padding-bottom: 6px;
             margin-bottom: {{ $lay['section_gap'] }};
         }
         .kop-table td {
             vertical-align: middle;
         }
-        .kop-table h3 { margin: 1px 0; font-size: 9.5pt; font-weight: bold; text-transform: uppercase; }
-        .kop-table h2 { margin: 2px 0; font-size: 12pt; font-weight: bold; text-transform: uppercase; }
-        .kop-table p { margin: 1px 0; font-size: 8pt; }
+        .kop-table h3 { margin: 1px 0; font-size: 12.5pt; line-height: 1.2; font-weight: bold; text-transform: uppercase; }
+        .kop-table h2 { margin: 2px 0; font-size: 16.5pt; line-height: 1.15; font-weight: bold; text-transform: uppercase; }
+        .kop-table p { margin: 1px 0; font-size: 9.5pt; line-height: 1.25; }
         .kop-table .alamat { font-style: italic; }
-        .kop-table .kontak { font-size: 7.5pt; color: #333; }
+        .kop-table .kontak { font-size: 8.5pt; color: #333; }
         .judul {
             text-align: center;
             margin-bottom: {{ $lay['section_gap'] }};
@@ -151,12 +151,12 @@
             <!-- KOP SURAT RESMI F4 -->
             <table class="kop-table">
                 <tr>
-                    <td style="width: 15%; text-align: left;">
+                    <td style="width: 14%; text-align: left;">
                         @if($logoKiriPath && file_exists($logoKiriPath))
-                            <img src="{{ $logoKiriPath }}" style="max-height: 65px; max-width: 65px;">
+                            <img src="{{ $logoKiriPath }}" style="max-height: 88px; max-width: 88px;">
                         @endif
                     </td>
-                    <td style="width: 70%; text-align: center;">
+                    <td style="width: 72%; text-align: center;">
                         <h3>{{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}</h3>
                         <h3>{{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}</h3>
                         <h2>{{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}</h2>
@@ -165,9 +165,9 @@
                             <p class="kontak">{{ $sekolah->kontak }}</p>
                         @endif
                     </td>
-                    <td style="width: 15%; text-align: right;">
+                    <td style="width: 14%; text-align: right;">
                         @if($logoKananPath && file_exists($logoKananPath))
-                            <img src="{{ $logoKananPath }}" style="max-height: 65px; max-width: 65px;">
+                            <img src="{{ $logoKananPath }}" style="max-height: 88px; max-width: 88px;">
                         @endif
                     </td>
                 </tr>

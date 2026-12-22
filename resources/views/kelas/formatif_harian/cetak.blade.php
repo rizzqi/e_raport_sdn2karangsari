@@ -35,9 +35,9 @@
             text-align: center;
             line-height: 1.2;
         }
-        .kop-title h3 { margin: 0; font-size: 10pt; font-weight: bold; }
-        .kop-title h2 { margin: 2px 0; font-size: 13pt; font-weight: bold; }
-        .kop-title p { margin: 0; font-size: 8pt; font-style: italic; }
+        .kop-title h3 { margin: 0; font-size: 12.5pt; line-height: 1.2; font-weight: bold; }
+        .kop-title h2 { margin: 2px 0; font-size: 16.5pt; line-height: 1.15; font-weight: bold; }
+        .kop-title p { margin: 0; font-size: 9.5pt; line-height: 1.25; font-style: italic; }
 
         .identitas-table {
             width: 100%;
@@ -101,11 +101,11 @@
     <!-- Kop Surat Resmi Sekolah -->
     <table class="kop-table">
         <tr>
-            <td style="width: 70px; text-align: center;">
+            <td style="width: 92px; text-align: center;">
                 @if($sekolah && $sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo" style="height: 60px;">
+                    <img src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo" style="max-height: 84px; max-width: 84px;">
                 @elseif(file_exists(public_path('storage/sekolah/logo_kanan_6ace3397cbcc5.png')))
-                    <img src="{{ asset('storage/sekolah/logo_kanan_6ace3397cbcc5.png') }}" alt="Logo" style="height: 60px;">
+                    <img src="{{ asset('storage/sekolah/logo_kanan_6ace3397cbcc5.png') }}" alt="Logo" style="max-height: 84px; max-width: 84px;">
                 @else
                     <div style="font-size: 24pt; font-weight: bold;">SD</div>
                 @endif
@@ -116,7 +116,7 @@
                 <h2>{{ strtoupper($sekolah->nama ?? 'SD NEGERI 2 KARANGSARI') }}</h2>
                 <p>{{ $sekolah->alamat ?? 'Dusun Karanganyar, Desa Karangsari, Kec. Sempu, Kab. Banyuwangi' }}</p>
             </td>
-            <td style="width: 70px;"></td>
+            <td style="width: 92px;"></td>
         </tr>
     </table>
 
