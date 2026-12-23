@@ -10,17 +10,6 @@ use Illuminate\Support\Facades\DB;
 
 class PenempatanSiswaController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware(function ($request, $next) {
-            if (! auth()->check() || ! auth()->user()->isAdmin()) {
-                abort(403, 'Akses ditolak. Penempatan siswa hanya dapat dilakukan oleh Administrator.');
-            }
-
-            return $next($request);
-        });
-    }
-
     public function index(Kelas $kelas)
     {
         $kelas->load(['tahunAjaran', 'wali', 'kelasSiswa.siswa']);
@@ -56,6 +45,8 @@ class PenempatanSiswaController extends Controller
 
     public function remove(Kelas $kelas, KelasSiswa $kelasSiswa)
     {
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
+
         $kelasSiswa->delete();
 
         return redirect()->route('penempatan.index', $kelas->id)->with('success', 'Siswa berhasil dikeluarkan dari kelas.');

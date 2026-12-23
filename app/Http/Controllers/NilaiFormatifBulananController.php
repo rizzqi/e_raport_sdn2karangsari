@@ -101,6 +101,7 @@ class NilaiFormatifBulananController extends Controller
     public function inputSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): View
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $bulan = (int) $request->input('bulan', now()->month);
@@ -166,6 +167,7 @@ class NilaiFormatifBulananController extends Controller
     public function simpanSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): RedirectResponse
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $bulan = (int) $request->input('bulan', now()->month);
@@ -225,6 +227,7 @@ class NilaiFormatifBulananController extends Controller
     public function raportSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): View
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $bulan = (int) $request->input('bulan', now()->month);
@@ -1061,6 +1064,7 @@ class NilaiFormatifBulananController extends Controller
     public function rekapSemesterSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): View
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $kelas->load(['tahunAjaran', 'wali', 'sekolah', 'mapelKkm']);
         $sekolah = $kelas->sekolah ?? Sekolah::first();

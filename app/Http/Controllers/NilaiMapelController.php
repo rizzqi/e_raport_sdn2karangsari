@@ -2866,9 +2866,16 @@ class NilaiMapelController extends Controller
         $bobotUts = $sekolah ? $sekolah->getBobotUts() : 30;
         $bobotUas = $sekolah ? $sekolah->getBobotUas() : 30;
         $fase = $kelas->fase ?? 'A';
+        $validKsIds = array_flip(
+            $kelas->kelasSiswa()
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all()
+        );
 
         DB::transaction(function () use (
             $nilaiData,
+            $validKsIds,
             $mapel,
             $tahun,
             $semester,
@@ -2879,6 +2886,12 @@ class NilaiMapelController extends Controller
             $fase
         ) {
             foreach ($nilaiData as $ksId => $rawVal) {
+                $ksIdStr = (string) $ksId;
+                if (! ctype_digit($ksIdStr) || ! isset($validKsIds[(int) $ksIdStr])) {
+                    continue;
+                }
+                $ksId = (int) $ksIdStr;
+
                 $val = null;
                 if ($rawVal !== null && trim((string) $rawVal) !== '') {
                     $val = max(0, min(100, (float) str_replace(',', '.', trim((string) $rawVal))));
@@ -2952,8 +2965,20 @@ class NilaiMapelController extends Controller
         $bobotFormatif = $sekolah ? $sekolah->getBobotFormatif() : 40;
         $bobotUts = $sekolah ? $sekolah->getBobotUts() : 30;
         $bobotUas = $sekolah ? $sekolah->getBobotUas() : 30;
+        $validKsIds = array_flip(
+            $kelas->kelasSiswa()
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all()
+        );
 
         foreach ($catatanData as $ksId => $catatanText) {
+            $ksIdStr = (string) $ksId;
+            if (! ctype_digit($ksIdStr) || ! isset($validKsIds[(int) $ksIdStr])) {
+                continue;
+            }
+            $ksId = (int) $ksIdStr;
+
             $rapor = NilaiRaporMapel::firstOrNew([
                 'kelas_siswa_id' => $ksId,
                 'mapel_id' => $mapel->id,
@@ -2992,6 +3017,7 @@ class NilaiMapelController extends Controller
     public function simpanRaporSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request): RedirectResponse
     {
         $this->authorizeAkses($kelas, false);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $tahun = (int) $request->input('tahun', now()->year);
         $semester = strtolower($request->input('semester', 'ganjil'));
@@ -3247,6 +3273,7 @@ class NilaiMapelController extends Controller
     public function cetakFormatifSiswaPdf(Kelas $kelas, MataPelajaran $mapel, KelasSiswa $kelasSiswa, Request $request)
     {
         $this->authorizeAkses($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
         $kelasSiswa->load('siswa');

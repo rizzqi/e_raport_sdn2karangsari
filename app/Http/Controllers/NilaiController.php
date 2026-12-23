@@ -39,6 +39,7 @@ class NilaiController extends Controller
     public function inputSiswa(Kelas $kelas, KelasSiswa $kelasSiswa, Request $request)
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $periode = $request->input('periode', 'sts');
         $kelas->loadMissing('tahunAjaran');
@@ -100,6 +101,7 @@ class NilaiController extends Controller
     public function simpanSiswa(Request $request, Kelas $kelas, KelasSiswa $kelasSiswa)
     {
         $this->authorizeAksesKelas($kelas);
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
         $periode = $request->input('periode', 'sts');
         $formatifData = $request->input('formatif', []);
