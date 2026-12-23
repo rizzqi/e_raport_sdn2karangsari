@@ -5,22 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\Siswa;
+use App\Services\DataTerkaitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PenempatanSiswaController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware(function ($request, $next) {
-            if (! auth()->check() || ! auth()->user()->isAdmin()) {
-                abort(403, 'Akses ditolak. Penempatan siswa hanya dapat dilakukan oleh Administrator.');
-            }
-
-            return $next($request);
-        });
-    }
-
     public function index(Kelas $kelas)
     {
         $kelas->load(['tahunAjaran', 'wali', 'kelasSiswa.siswa']);
@@ -54,8 +44,17 @@ class PenempatanSiswaController extends Controller
         return redirect()->route('penempatan.index', $kelas->id)->with('success', count($request->siswa_ids).' siswa berhasil ditempatkan ke kelas.');
     }
 
-    public function remove(Kelas $kelas, KelasSiswa $kelasSiswa)
+    public function remove(Kelas $kelas, KelasSiswa $kelasSiswa, DataTerkaitService $dataTerkait)
     {
+        $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
+
+        $blocking = $dataTerkait->getBlockingLabelsForKelasSiswa([$kelasSiswa->id]);
+        if ($blocking !== []) {
+            $detail = implode(', ', $blocking);
+
+            return back()->with('error', "Siswa tidak dapat dikeluarkan dari kelas {$kelas->nama} karena sudah memiliki data akademik ({$detail}).");
+        }
+
         $kelasSiswa->delete();
 
         return redirect()->route('penempatan.index', $kelas->id)->with('success', 'Siswa berhasil dikeluarkan dari kelas.');

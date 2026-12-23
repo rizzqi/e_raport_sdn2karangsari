@@ -5,12 +5,12 @@ namespace Database\Seeders;
 use App\Models\Kelas;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class WaliKelasSeeder extends Seeder
 {
+    use SeedsDefaultUsers;
+
     /**
      * Run the database seeds.
      */
@@ -58,14 +58,7 @@ class WaliKelasSeeder extends Seeder
             $namaWali = $kelas?->wali_nama ?: $defaultWali[$i]['nama'];
             $nipWali = ($kelas?->wali_nip !== null && $kelas?->wali_nip !== '') ? $kelas->wali_nip : $defaultWali[$i]['nip'];
 
-            $user = User::updateOrCreate(
-                ['email' => "wali{$i}@sdn2karangsari.sch.id"],
-                [
-                    'name' => $namaWali,
-                    'password' => Hash::make('password'),
-                    'role' => 'wali',
-                ]
-            );
+            $user = $this->firstOrCreateSeededUser("wali{$i}@sdn2karangsari.sch.id", $namaWali, 'wali');
 
             if ($kelas) {
                 $kelas->update([

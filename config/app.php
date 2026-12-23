@@ -47,11 +47,14 @@ return [
     |--------------------------------------------------------------------------
     |
     | Jika true, tombol akses cepat akun demo akan tampil di halaman login.
-    | Secara default hanya aktif pada lingkungan 'local' atau 'testing'.
+    | Secara default hanya aktif pada lingkungan 'local' atau 'testing', dan
+    | selalu dinonaktifkan pada lingkungan 'production'.
     |
     */
 
-    'demo_accounts' => (bool) env('APP_DEMO_ACCOUNTS', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+    'demo_accounts' => env('APP_ENV', 'production') === 'production'
+        ? false
+        : (bool) env('APP_DEMO_ACCOUNTS', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
 
     /*
     |--------------------------------------------------------------------------

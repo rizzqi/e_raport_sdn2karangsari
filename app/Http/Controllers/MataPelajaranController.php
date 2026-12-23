@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ekstrakurikuler;
 use App\Models\MataPelajaran;
 use App\Models\Pembiasaan;
+use App\Services\DataTerkaitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -96,8 +97,15 @@ class MataPelajaranController extends Controller
         return redirect()->route('mapel.index')->with('success', "Mata pelajaran \"{$mapel->nama}\" berhasil {$status}.");
     }
 
-    public function destroyMapel(MataPelajaran $mapel)
+    public function destroyMapel(MataPelajaran $mapel, DataTerkaitService $dataTerkait): RedirectResponse
     {
+        $blocking = $dataTerkait->getBlockingLabelsForMapel($mapel);
+        if ($blocking !== []) {
+            $detail = implode(', ', $blocking);
+
+            return back()->with('error', "Mata pelajaran \"{$mapel->nama}\" tidak dapat dihapus karena masih memiliki data terkait ({$detail}). Nonaktifkan mata pelajaran ini sebagai gantinya.");
+        }
+
         $mapel->delete();
 
         return redirect()->route('mapel.index')->with('success', 'Mata pelajaran berhasil dihapus.');
@@ -148,8 +156,12 @@ class MataPelajaranController extends Controller
         return redirect()->route('mapel.index')->with('success', "Aspek pembiasaan \"{$pembiasaan->nama}\" berhasil {$status}.");
     }
 
-    public function destroyPembiasaan(Pembiasaan $pembiasaan)
+    public function destroyPembiasaan(Pembiasaan $pembiasaan, DataTerkaitService $dataTerkait): RedirectResponse
     {
+        if ($dataTerkait->hasDataForPembiasaan($pembiasaan)) {
+            return back()->with('error', "Aspek pembiasaan \"{$pembiasaan->nama}\" tidak dapat dihapus karena masih memiliki data nilai pembiasaan siswa. Nonaktifkan aspek pembiasaan ini sebagai gantinya.");
+        }
+
         $pembiasaan->delete();
 
         return redirect()->route('mapel.index')->with('success', 'Aspek pembiasaan berhasil dihapus.');
@@ -207,8 +219,12 @@ class MataPelajaranController extends Controller
     /**
      * Hapus kegiatan ekstrakurikuler beserta catatan nilainya.
      */
-    public function destroyEkstrakurikuler(Ekstrakurikuler $ekstrakurikuler): RedirectResponse
+    public function destroyEkstrakurikuler(Ekstrakurikuler $ekstrakurikuler, DataTerkaitService $dataTerkait): RedirectResponse
     {
+        if ($dataTerkait->hasDataForEkstrakurikuler($ekstrakurikuler)) {
+            return back()->with('error', "Kegiatan ekstrakurikuler \"{$ekstrakurikuler->nama}\" tidak dapat dihapus karena masih memiliki data nilai ekstrakurikuler siswa. Nonaktifkan kegiatan ini sebagai gantinya.");
+        }
+
         $ekstrakurikuler->delete();
 
         return redirect()->route('mapel.index')->with('success', 'Kegiatan ekstrakurikuler berhasil dihapus.');

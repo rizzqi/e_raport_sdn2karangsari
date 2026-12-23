@@ -67,13 +67,23 @@ class CetakController extends Controller
             $cakupan = 'kelas';
         }
 
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
+        $bulan = $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $kelas->bulanDefault($semester);
+
         $options = [
             'cakupan' => $cakupan,
             'kelas_siswa_id' => $request->filled('kelas_siswa_id') ? (int) $request->input('kelas_siswa_id') : null,
             'mapel_id' => $request->filled('mapel_id') ? (int) $request->input('mapel_id') : null,
-            'tahun' => (int) $request->input('tahun', now()->year),
-            'bulan' => (int) $request->input('bulan', now()->month),
-            'semester' => strtolower((string) $request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil')),
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'semester' => $semester,
         ];
 
         $hasil = $this->cetakService->cekKelengkapanCetak($kelas, $jenis, $options, auth()->user());
@@ -110,9 +120,15 @@ class CetakController extends Controller
             ? (int) $request->input('kelas_siswa_id')
             : null;
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $bulan = max(1, min(12, (int) $request->input('bulan', now()->month)));
-        $semester = strtolower((string) $request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil'));
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
+        $bulan = max(1, min(12, $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $kelas->bulanDefault($semester)));
         $periode = $request->input('periode');
         if (! in_array($periode, ['sts', 'sas'], true)) {
             $periode = str_starts_with($jenis, 'sts_') ? 'sts' : 'sas';

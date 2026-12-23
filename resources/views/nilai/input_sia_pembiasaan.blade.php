@@ -55,7 +55,7 @@
             <!-- Tombol Tarik dari Absensi Bulanan -->
             <form action="{{ route('kelas.sia-pembiasaan.tarik-absensi', $kelas->id) }}" method="POST" onsubmit="return confirm('Tarik akumulasi kehadiran dari absensi bulanan semester ini? Nilai Sakit, Izin, dan Alpa saat ini akan diperbarui dengan hitungan dari modul absensi bulanan.')">
                 @csrf
-                <input type="hidden" name="tahun" value="{{ now()->year }}">
+                <input type="hidden" name="tahun" value="{{ $kelas->tahunKalenderDefault() }}">
                 <button type="submit" class="px-3 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-300 font-bold rounded-xl text-xs transition flex items-center shadow-2xs"
                     title="Tarik otomatis akumulasi Sakit, Izin, dan Alpa dari modul Absensi Bulanan">
                     <i class="fa-solid fa-rotate mr-1.5 text-cyan-600"></i> Tarik dari Absensi

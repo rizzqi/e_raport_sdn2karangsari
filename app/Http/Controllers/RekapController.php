@@ -20,6 +20,8 @@ class RekapController extends Controller
 
     public function index(Kelas $kelas, Request $request)
     {
+        $this->authorize('view', $kelas);
+
         $periode = (string) $request->input('periode', 'sts');
         if (! in_array($periode, ['sts', 'sas'], true)) {
             $periode = 'sts';
@@ -46,13 +48,12 @@ class RekapController extends Controller
 
         // Ambil daftar kelas untuk pemilih/tab ganti kelas cepat
         $user = auth()->user();
-        $queryKelas = Kelas::where('tahun_ajaran_id', $kelas->tahun_ajaran_id);
-        if ($user && $user->isWali()) {
-            $queryKelas->where('wali_id', $user->id);
-        }
-        $kelasList = $queryKelas->get()->sortBy(function (Kelas $k) {
-            return $k->tingkat ?? 999;
-        })->values();
+        $kelasList = Kelas::where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->with('guruPengampu.mapel')
+            ->get()
+            ->filter(fn (Kelas $k): bool => $user->can('view', $k))
+            ->sortBy(fn (Kelas $k): int => $k->tingkat ?? 999)
+            ->values();
 
         return view('rekap.index', compact('kelas', 'periode', 'sortBy', 'rekapData', 'tanggal', 'tanggalObj', 'kelasList', 'jenisNilai', 'bulan'));
     }
@@ -62,6 +63,8 @@ class RekapController extends Controller
      */
     public function cetak(Kelas $kelas, Request $request)
     {
+        $this->authorize('view', $kelas);
+
         $periode = $request->input('periode', 'sas'); // Default ke 'sas' untuk rekap semester penuh
         $sortBy = $request->input('sort', 'ranking');
         $kelas->load(['tahunAjaran', 'wali', 'sekolah', 'mapelKkm']);

@@ -3,12 +3,12 @@
 namespace Database\Seeders;
 
 use App\Models\Kelas;
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class WaliKelas6Seeder extends Seeder
 {
+    use SeedsDefaultUsers;
+
     /**
      * Run the database seeds.
      */
@@ -19,14 +19,7 @@ class WaliKelas6Seeder extends Seeder
         $namaWali = $kelas6?->wali_nama ?: 'Diah Puji Lestari, S.Pd';
         $nipWali = $kelas6?->wali_nip ?: '19920723 202221 2 004';
 
-        $user = User::updateOrCreate(
-            ['email' => 'wali6@sdn2karangsari.sch.id'],
-            [
-                'name' => $namaWali,
-                'password' => Hash::make('password'),
-                'role' => 'wali',
-            ]
-        );
+        $user = $this->firstOrCreateSeededUser('wali6@sdn2karangsari.sch.id', $namaWali, 'wali');
 
         if ($kelas6) {
             $kelas6->update([

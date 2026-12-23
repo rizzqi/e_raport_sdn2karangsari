@@ -28,3 +28,4 @@ Homestead.yaml
 Thumbs.db
 *:Zone.Identifier
 *.Identifier
+/*.sql

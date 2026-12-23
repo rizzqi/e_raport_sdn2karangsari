@@ -32,6 +32,7 @@ class ImportSqlBackup extends Command
 
         if (! File::exists($filePath)) {
             $this->error("File backup tidak ditemukan: {$filePath}");
+            $this->line('File backup tidak disimpan di git dan harus disalin secara manual, atau jalankan: php artisan db:import-backup <file>');
 
             return self::FAILURE;
         }

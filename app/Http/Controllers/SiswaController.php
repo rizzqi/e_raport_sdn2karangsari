@@ -6,6 +6,7 @@ use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\DataTerkaitService;
 use App\Services\ExcelReader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -269,8 +270,16 @@ class SiswaController extends Controller
     /**
      * Hapus data siswa.
      */
-    public function destroy(Siswa $siswa): RedirectResponse
+    public function destroy(Siswa $siswa, DataTerkaitService $dataTerkait): RedirectResponse
     {
+        $kelasSiswaIds = $siswa->kelasSiswa()->pluck('id');
+        $blocking = $dataTerkait->getBlockingLabelsForKelasSiswa($kelasSiswaIds);
+        if ($blocking !== []) {
+            $detail = implode(', ', $blocking);
+
+            return back()->with('error', "Siswa {$siswa->nama} tidak dapat dihapus karena masih memiliki data akademik ({$detail}). Ubah status siswa menjadi \"lulus\" untuk mengarsipkan.");
+        }
+
         $siswa->delete();
 
         return redirect()->route('siswa.index')->with('success', 'Data siswa berhasil dihapus.');

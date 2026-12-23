@@ -77,6 +77,7 @@ Sistem Informasi Pengolahan Nilai dan Pencetakan Raport Digital Kurikulum Merdek
      ```bash
      php artisan db:import-backup --fresh
      ```
+     (File backup tidak disimpan di git dan harus disalin secara manual terlebih dahulu.)
    - Atau untuk migrasi standar dengan data seeder demo:
      ```bash
      php artisan migrate:fresh --seed

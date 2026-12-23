@@ -2,9 +2,9 @@
     $cetakSekolah = $sekolah ?? $kelas->sekolah ?? \App\Models\Sekolah::first() ?? new \App\Models\Sekolah;
     $cetakMapelList = $mapelList ?? $kelas->mataPelajaran();
     $cetakSiswaList = $kelasSiswaList ?? $kelas->kelasSiswa()->with('siswa')->get()->sortBy('siswa.nama', SORT_NATURAL | SORT_FLAG_CASE)->values();
-    $cetakTahun = (int) ($tahun ?? now()->year);
-    $cetakBulan = (int) ($bulan ?? now()->month);
-    $cetakSemester = strtolower((string) ($semester ?? $kelas->tahunAjaran->semester ?? 'ganjil'));
+    $cetakSemester = strtolower((string) ($semester ?? $kelas->semesterDefault()));
+    $cetakTahun = (int) ($tahun ?? $kelas->tahunKalenderDefault($cetakSemester));
+    $cetakBulan = (int) ($bulan ?? $kelas->bulanDefault($cetakSemester));
     $cetakDefaultPaper = $cetakSekolah->getDefaultPaperSize();
     $cetakDefaultOrientation = $cetakSekolah->getDefaultPaperOrientation();
     $cetakDefaultMargin = $cetakSekolah->getDefaultMarginPreset();
