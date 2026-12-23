@@ -69,7 +69,7 @@
         </div>
 
         <!-- Toolbar Aksi Utama Rombel (Diringkas Menjadi 4 Kontrol Bersih & Ergonomis) -->
-        <div class="flex flex-wrap items-center gap-2 relative z-20">
+        <div class="flex flex-wrap items-center gap-2 relative">
             <!-- 1. Tombol Utama: Input Nilai (Paling Sering Digunakan) -->
             <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
                class="px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/20 hover:shadow-lg transition-all flex items-center gap-1.5">
@@ -93,13 +93,15 @@
 
             <!-- 4. Menu Administrasi & Pengaturan Rombel -->
             <div class="dropdown relative inline-block text-left" 
-                 :class="{ 'z-50': openAlatMenu, 'z-10': !openAlatMenu }"
+                 :class="{ 'z-[60]': openAlatMenu, 'z-auto': !openAlatMenu }"
                  x-data="{ 
                      openAlatMenu: false,
+                     alignRight: true,
                      id: 'dropdown_kelola_kelas',
                      toggle() {
                          this.openAlatMenu = !this.openAlatMenu;
                          if (this.openAlatMenu) {
+                             this.alignRight = this.$el.getBoundingClientRect().right >= 280;
                              window.dispatchEvent(new CustomEvent('close-dropdowns', { detail: { except: this.id } }));
                          }
                      }
@@ -123,7 +125,7 @@
                      x-transition:leave-start="opacity-100"
                      x-transition:leave-end="opacity-0"
                      @click="openAlatMenu = false"
-                     class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 sm:hidden"
+                     class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[55] sm:hidden"
                      style="display: none;"></div>
 
                 <div x-show="openAlatMenu" 
@@ -133,7 +135,8 @@
                      x-transition:leave="transition ease-in duration-150"
                      x-transition:leave-start="translate-y-0 sm:opacity-100 sm:scale-100"
                      x-transition:leave-end="translate-y-full sm:translate-y-0 sm:opacity-0 sm:scale-95"
-                     class="dropdown-menu absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 py-2 text-xs divide-y divide-slate-100 max-h-[70vh] sm:max-h-[85vh] overflow-y-auto scrollbar-thin" style="display: none;">
+                     :class="alignRight ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'"
+                     class="dropdown-menu absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-100 z-[60] py-2 text-xs divide-y divide-slate-100 max-h-[70vh] sm:max-h-[85vh] overflow-y-auto scrollbar-thin" style="display: none;">
 
                     <!-- Mobile Header & Drag Handle (Khusus HP <=640px) -->
                     <div class="sm:hidden px-4 pt-2.5 pb-2 border-b border-slate-100 bg-slate-50/80">
@@ -155,25 +158,25 @@
                             Pengaturan Rombel
                         </div>
                         @if(auth()->user()->isAdmin())
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalEditKelas').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalEditKelas').classList.remove('hidden')"
                                class="w-full text-left flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-solid fa-pen-to-square w-5 text-emerald-600 mr-2 text-center"></i> Edit Kelas & Fase
                             </button>
                         @endif
                         @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
                                class="w-full text-left flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-solid fa-user-pen w-5 text-amber-600 mr-2 text-center"></i> Edit Wali Kelas &amp; NIP
                             </button>
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalEditTanggalRaport').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalEditTanggalRaport').classList.remove('hidden')"
                                class="w-full text-left flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-regular fa-calendar-days w-5 text-indigo-600 mr-2 text-center"></i> Atur Tanggal Rapor STS &amp; SAS
                             </button>
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalEditGuruPengampu').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalEditGuruPengampu').classList.remove('hidden')"
                                class="w-full text-left flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-solid fa-chalkboard-user w-5 text-blue-600 mr-2 text-center"></i> Atur 3 Guru Mata Pelajaran
                             </button>
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalEditKkmKelas').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalEditKkmKelas').classList.remove('hidden')"
                                class="w-full text-left flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-solid fa-sliders w-5 text-purple-600 mr-2 text-center"></i> Atur KKM / KKTP Rombel
                             </button>
@@ -212,11 +215,11 @@
                     <!-- Impor & Tindakan Khusus -->
                     @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
                         <div class="py-1">
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalImportNilai').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalImportNilai').classList.remove('hidden')"
                                     class="w-full text-left flex items-center px-4 py-2 text-emerald-800 hover:bg-emerald-50 font-medium">
                                 <i class="fa-solid fa-file-arrow-up w-5 text-emerald-600 mr-2 text-center"></i> Impor Nilai Excel/PDF
                             </button>
-                            <button type="button" onclick="openAlatMenu = false; document.getElementById('modalKosongkanNilai').classList.remove('hidden')"
+                            <button type="button" @click="openAlatMenu = false; document.getElementById('modalKosongkanNilai').classList.remove('hidden')"
                                     class="w-full text-left flex items-center px-4 py-2 text-rose-700 hover:bg-rose-50 font-medium">
                                 <i class="fa-solid fa-trash-can w-5 text-rose-600 mr-2 text-center"></i> Kosongkan Nilai Rapor
                             </button>
@@ -257,7 +260,7 @@
 
         <!-- 3 Guru Pengampu Mapel (Non-Wali) -->
         <div class="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div class="flex items-center space-x-2">
                     <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
                         <i class="fa-solid fa-chalkboard-user"></i>
@@ -364,7 +367,7 @@
     </div>
 
     <!-- Tabel Daftar Siswa di Kelas -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs">
         <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
                 <div class="flex items-center gap-2">
@@ -490,7 +493,7 @@
         </div>
 
         <!-- Tabel untuk Desktop & Tablet -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto lg:overflow-visible">
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
                     <tr>
@@ -504,7 +507,10 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($kelas->kelasSiswa as $index => $ks)
-                        @php $s = $ks->siswa; @endphp
+                        @php
+                            $s = $ks->siswa;
+                            $openUpward = $loop->count > 2 && $loop->remaining < 2;
+                        @endphp
                         <tr class="siswa-table-row hover:bg-slate-50/70 transition"
                             data-nama="{{ strtolower($s->nama) }}" data-nis="{{ $s->nis }}" data-nisn="{{ $s->nisn ?? '' }}">
                             <td class="py-3.5 px-4 text-center text-slate-500 font-bold">{{ $index + 1 }}</td>
@@ -537,7 +543,7 @@
                                 </a>
 
                                 <!-- Dropdown STS Per Siswa -->
-                                <div class="inline-block relative" x-data="{ openSts: false }">
+                                <div class="inline-block relative" :class="{ 'z-[60]': openSts, 'z-auto': !openSts }" x-data="{ openSts: false }" @keydown.escape.window="openSts = false">
                                     <button @click="openSts = !openSts" type="button"
                                         class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs"
                                         title="Menu Raport STS (Pratinjau, Lembar Ringkas, Unduh PDF, Word)">
@@ -546,7 +552,7 @@
                                         <i class="fa-solid fa-chevron-down ml-1 text-[9px]"></i>
                                     </button>
                                     <div x-show="openSts" @click.outside="openSts = false" x-cloak
-                                         class="absolute right-0 mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 z-30 py-1 text-xs text-left">
+                                         class="absolute right-0 {{ $openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1' }} w-48 bg-white rounded-xl shadow-xl border border-slate-200 z-[60] py-1 text-xs text-left">
                                         <div class="px-3 py-1 text-[10px] font-bold uppercase text-amber-700 bg-amber-50">Tengah Semester (STS)</div>
                                         <a href="{{ route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sts']) }}"
                                            class="flex items-center px-3 py-1.5 text-slate-700 hover:bg-slate-50 font-semibold">
@@ -568,7 +574,7 @@
                                 </div>
 
                                 <!-- Dropdown SAS Per Siswa -->
-                                <div class="inline-block relative" x-data="{ openSas: false }">
+                                <div class="inline-block relative" :class="{ 'z-[60]': openSas, 'z-auto': !openSas }" x-data="{ openSas: false }" @keydown.escape.window="openSas = false">
                                     <button @click="openSas = !openSas" type="button"
                                         class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition shadow-2xs"
                                         title="Menu Raport SAS (Pratinjau, Lembar Ringkas, Unduh PDF, Word)">
@@ -577,7 +583,7 @@
                                         <i class="fa-solid fa-chevron-down ml-1 text-[9px]"></i>
                                     </button>
                                     <div x-show="openSas" @click.outside="openSas = false" x-cloak
-                                         class="absolute right-0 mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 z-30 py-1 text-xs text-left">
+                                         class="absolute right-0 {{ $openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1' }} w-48 bg-white rounded-xl shadow-xl border border-slate-200 z-[60] py-1 text-xs text-left">
                                         <div class="px-3 py-1 text-[10px] font-bold uppercase text-indigo-700 bg-indigo-50">Akhir Semester (SAS)</div>
                                         <a href="{{ route('raport.preview', ['kelasSiswa' => $ks->id, 'periode' => 'sas']) }}"
                                            class="flex items-center px-3 py-1.5 text-slate-700 hover:bg-slate-50 font-semibold">
@@ -628,7 +634,7 @@
 
     <!-- Modal Edit Nama dan NIP Wali Kelas -->
     <div id="modalEditWaliKelas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
@@ -678,7 +684,7 @@
 
     <!-- Modal Atur Tanggal Raport (STS & SAS) -->
     <div id="modalEditTanggalRaport" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
@@ -761,7 +767,7 @@
                             </span>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                             <div>
                                 <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Mata Pelajaran</label>
                                 <select name="guru[{{ $idx }}][mapel_id]" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 bg-white">
@@ -805,9 +811,9 @@
                     </div>
                 @endfor
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span class="text-[11px] text-slate-400 italic">Nama guru akan otomatis menjadi pengawas saat mata pelajaran terkait dipilih.</span>
-                    <div class="flex items-center space-x-2">
+                    <div class="flex items-center justify-end gap-2 shrink-0">
                         <button type="button" onclick="document.getElementById('modalEditGuruPengampu').classList.add('hidden')"
                             class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
                             Batal
@@ -921,7 +927,7 @@
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-emerald-500">
                     </div>
 
-                    <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <button type="button" onclick="konfirmasiHapusKelas()"
                             class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition flex items-center"
                             title="Hapus Rombongan Belajar">
@@ -950,7 +956,7 @@
 
     <!-- Modal Dialog Cetak Nilai Bulanan -->
     <div id="modalCetakBulanan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
@@ -1058,7 +1064,7 @@
 
     <!-- Modal Dialog Cetak Rekap Semester Otomatis -->
     <div id="modalCetakRekapSemester" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">

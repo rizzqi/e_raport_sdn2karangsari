@@ -19,7 +19,7 @@
         <!-- KELOLA MATA PELAJARAN -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col justify-between">
             <div>
-                <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
                     <div>
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                             <i class="fa-solid fa-graduation-cap text-emerald-600 mr-2"></i> Mata Pelajaran
@@ -28,7 +28,7 @@
                     </div>
 
                     <button onclick="document.getElementById('modalTambahMapel').classList.remove('hidden')"
-                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition">
+                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shrink-0">
                         <i class="fa-solid fa-plus mr-1"></i> Tambah Mapel
                     </button>
                 </div>
@@ -46,12 +46,12 @@
 
                 <div class="divide-y divide-slate-100">
                     @forelse($mapelList as $m)
-                        <div class="p-3.5 flex items-center justify-between hover:bg-slate-50 transition {{ !$m->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
-                            <div class="flex items-center space-x-3">
-                                <span class="w-6 h-6 rounded-lg {{ $m->aktif ? 'bg-slate-100 text-slate-600' : 'bg-slate-200 text-slate-400' }} font-bold text-xs flex items-center justify-center shrink-0">
+                        <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50 transition {{ !$m->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
+                            <div class="flex items-start sm:items-center space-x-3 min-w-0">
+                                <span class="w-6 h-6 rounded-lg {{ $m->aktif ? 'bg-slate-100 text-slate-600' : 'bg-slate-200 text-slate-400' }} font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
                                     {{ $m->urutan }}
                                 </span>
-                                <div>
+                                <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <p class="font-bold text-sm {{ $m->aktif ? 'text-slate-800' : 'text-slate-500 line-through' }}">{{ $m->nama }}</p>
                                         @if($m->aktif)
@@ -79,7 +79,7 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center space-x-1.5 shrink-0 ml-2">
+                            <div class="flex items-center justify-end space-x-1.5 shrink-0 sm:ml-2 pl-9 sm:pl-0">
                                 <form action="{{ route('mapel.toggle-status', $m->id) }}" method="POST" class="inline">
                                     @csrf
                                     @if($m->aktif)
@@ -115,7 +115,7 @@
         <!-- KELOLA PEMBIASAAN -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col justify-between">
             <div>
-                <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
                     <div>
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                             <i class="fa-solid fa-heart text-rose-500 mr-2"></i> Aspek Pembiasaan / Karakter
@@ -124,20 +124,20 @@
                     </div>
 
                     <button onclick="document.getElementById('modalTambahPembiasaan').classList.remove('hidden')"
-                        class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition">
+                        class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition shrink-0">
                         <i class="fa-solid fa-plus mr-1"></i> Tambah Aspek
                     </button>
                 </div>
 
                 <div class="divide-y divide-slate-100">
                     @forelse($pembiasaanList as $p)
-                        <div class="p-3.5 flex items-center justify-between hover:bg-slate-50 transition {{ !$p->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
-                            <div class="flex items-center space-x-3">
-                                <span class="w-6 h-6 rounded-lg {{ $p->aktif ? 'bg-slate-100 text-slate-600' : 'bg-slate-200 text-slate-400' }} font-bold text-xs flex items-center justify-center shrink-0">
+                        <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50 transition {{ !$p->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
+                            <div class="flex items-start sm:items-center space-x-3 min-w-0">
+                                <span class="w-6 h-6 rounded-lg {{ $p->aktif ? 'bg-slate-100 text-slate-600' : 'bg-slate-200 text-slate-400' }} font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
                                     {{ $p->urutan }}
                                 </span>
-                                <div>
-                                    <div class="flex items-center gap-1.5">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
                                         <p class="font-bold text-sm {{ $p->aktif ? 'text-slate-800' : 'text-slate-500 line-through' }}">{{ $p->nama }}</p>
                                         @if($p->aktif)
                                             <span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">Aktif</span>
@@ -149,7 +149,7 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center space-x-1.5 shrink-0 ml-2">
+                            <div class="flex items-center justify-end space-x-1.5 shrink-0 sm:ml-2 pl-9 sm:pl-0">
                                 <form action="{{ route('pembiasaan.toggle-status', $p->id) }}" method="POST" class="inline">
                                     @csrf
                                     @if($p->aktif)
@@ -200,9 +200,9 @@
             </button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-4 p-4 bg-slate-50/30">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 p-4 bg-slate-50/30">
             @forelse($ekskulList as $eks)
-                <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between hover:border-teal-300 transition {{ !$eks->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-teal-300 transition {{ !$eks->aktif ? 'bg-slate-50/80 opacity-75' : '' }}">
                     <div class="flex items-center space-x-3 min-w-0">
                         <span class="w-6 h-6 rounded-lg {{ $eks->aktif ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-slate-200 text-slate-400' }} font-bold text-xs flex items-center justify-center shrink-0">
                             {{ $eks->urutan }}
@@ -257,8 +257,8 @@
     </div>
 
     <!-- Modal Tambah Mapel -->
-    <div id="modalTambahMapel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-6 border border-slate-100">
+    <div id="modalTambahMapel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100">
             <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">Tambah Mata Pelajaran</h3>
             <form action="{{ route('mapel.store') }}" method="POST" class="space-y-4">
                 @csrf
@@ -316,8 +316,8 @@
     </div>
 
     <!-- Modal Edit Mapel -->
-    <div id="modalEditMapel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-6 border border-slate-100">
+    <div id="modalEditMapel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100">
             <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">Ubah Mata Pelajaran</h3>
             <form id="formEditMapel" method="POST" class="space-y-4">
                 @csrf

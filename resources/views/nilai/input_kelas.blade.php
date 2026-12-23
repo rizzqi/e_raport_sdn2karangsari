@@ -155,7 +155,7 @@
                         <p class="text-xs text-slate-400 mt-1">Total {{ $kelasSiswaList->count() }} siswa di kelas ini. Cukup masukkan nilai siswa (0 - 100).</p>
                     </div>
 
-                    <div class="flex items-center space-x-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="resetFormInputsOnScreen()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center border border-slate-200" title="Kosongkan isian nilai di layar ini (belum tersimpan ke server)">
                             <i class="fa-solid fa-eraser mr-1.5 text-slate-500"></i> Bersihkan Isian Layar
                         </button>
@@ -286,18 +286,18 @@
                     <span class="text-xs text-slate-500">
                         Mapel: <strong>{{ $activeMapel->nama }}</strong> | Standar KKM: <strong>{{ $activeMapel->kkm ?? 70 }}</strong>
                     </span>
-                    <div class="flex items-center space-x-2">
-                        <button type="button" onclick="resetFormInputsOnScreen()" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center border border-slate-200" title="Kosongkan kotak nilai di layar jika salah ketik">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="resetFormInputsOnScreen()" class="flex-1 sm:flex-none justify-center px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center border border-slate-200" title="Kosongkan kotak nilai di layar jika salah ketik">
                             <i class="fa-solid fa-eraser mr-1.5 text-slate-500"></i> Bersihkan Isian Layar
                         </button>
-                        <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-md transition flex items-center">
+                        <button type="submit" class="flex-1 sm:flex-none justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition flex items-center">
                             <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Seluruh Nilai Mapel Ini
                         </button>
                     </div>
                 </div>
 
                 <!-- Floating Mobile Action Bar (Khusus HP agar Guru Mudah Simpan saat Scroll) -->
-                <div class="md:hidden fixed bottom-15 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 shadow-[0_-2px_15px_rgba(0,0,0,0.1)] flex items-center gap-2">
+                <div class="md:hidden fixed bottom-[72px] left-3 right-3 z-30 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-2">
                     <button type="submit"
                         class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-md shadow-emerald-600/25 flex items-center justify-center gap-1.5 transition">
                         <i class="fa-solid fa-floppy-disk"></i>
@@ -310,7 +310,7 @@
 
     <!-- Modal Edit Nama dan NIP Wali Kelas -->
     <div id="modalEditWaliKelas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">

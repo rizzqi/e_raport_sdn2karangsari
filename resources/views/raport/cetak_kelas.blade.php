@@ -162,7 +162,11 @@
     @endif
 
     <!-- Container Seluruh Lembar Raport Siswa -->
-    <div id="semua-lembar-raport" class="space-y-12 print:space-y-0">
+    <div class="sm:hidden no-print flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 border border-slate-200/80 rounded-xl px-3 py-1.5">
+        <i class="fa-solid fa-arrows-left-right text-emerald-600"></i>
+        <span>Geser lembar rapor ke kanan/kiri untuk melihat tampilan cetak penuh</span>
+    </div>
+    <div id="semua-lembar-raport" class="space-y-12 print:space-y-0 overflow-x-auto pb-2 print:overflow-visible print:pb-0">
         @foreach($laporanSiswa as $item)
             @php
                 $ks = $item['kelasSiswa'];
@@ -175,7 +179,7 @@
 
             <!-- Lembar Raport Tiap Siswa (1 Siswa = 1 Halaman F4) -->
             <div id="sheet-siswa-{{ $siswa->id }}"
-                 class="sheet-raport page-sheet max-w-[850px] mx-auto bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-xl print:shadow-none print:border-none print:p-0 print:m-0 text-slate-900">
+                 class="sheet-raport page-sheet min-w-[740px] max-w-[850px] print:min-w-0 mx-auto bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-xl print:shadow-none print:border-none print:p-0 print:m-0 text-slate-900">
 
                 <!-- 1. KOP SURAT RESMI STANDAR F4 -->
                 <div class="pb-3.5 border-b-4 border-double border-slate-900">

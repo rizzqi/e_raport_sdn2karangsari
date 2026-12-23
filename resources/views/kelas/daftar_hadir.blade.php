@@ -221,7 +221,12 @@
     </div>
 
     <!-- Lembar Dokumen Siap Cetak (A4 Style) -->
-    <div class="printable-sheet bg-white p-8 md:p-12 rounded-2xl border border-slate-200 shadow-sm max-w-4xl mx-auto text-black">
+    <div class="sm:hidden no-print flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 border border-slate-200/80 rounded-xl px-3 py-1.5">
+        <i class="fa-solid fa-arrows-left-right text-emerald-600"></i>
+        <span>Geser lembar daftar hadir ke kanan/kiri untuk melihat tampilan cetak A4</span>
+    </div>
+    <div class="overflow-x-auto pb-2 print:overflow-visible print:pb-0">
+    <div class="printable-sheet bg-white p-8 md:p-12 rounded-2xl border border-slate-200 shadow-sm min-w-[740px] max-w-4xl print:min-w-0 mx-auto text-black">
         
         <!-- KOP SURAT RESMI SEKOLAH DENGAN LOGO RAPOR -->
         <div class="pb-3.5 border-b-4 border-double border-black">
@@ -442,6 +447,7 @@
             </div>
         </div>
 
+    </div>
     </div>
 
 </div>

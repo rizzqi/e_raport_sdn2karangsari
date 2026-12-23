@@ -13,19 +13,11 @@
             </h1>
             <p class="text-xs text-slate-500">Kelola identitas profil akun Anda dan perbarui kata sandi secara berkala demi keamanan.</p>
         </div>
-        <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+        <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold self-start sm:self-auto shrink-0">
             <i class="fa-solid fa-shield-halved text-emerald-600 mr-2"></i>
             Peran: <span class="capitalize ml-1 font-bold">{{ $user->role === 'admin' ? 'Administrator' : ($user->role === 'kepsek' ? 'Kepala Sekolah' : ($user->role === 'wali' ? 'Wali Kelas' : 'Guru')) }}</span>
         </div>
     </div>
-
-    <!-- Alert Sukses / Galat -->
-    @if(session('success'))
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
-            <i class="fa-solid fa-circle-check text-emerald-600 text-base shrink-0"></i>
-            <span class="font-medium">{{ session('success') }}</span>
-        </div>
-    @endif
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 

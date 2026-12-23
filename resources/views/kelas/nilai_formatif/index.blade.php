@@ -140,7 +140,7 @@
 
     <!-- Tabel Daftar Siswa & Rapor Formatif -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="flex items-center space-x-2">
                 <i class="fa-solid fa-users-viewfinder text-indigo-600"></i>
                 <h3 class="font-bold text-sm text-slate-900">Daftar Rapor Peserta Didik ({{ $namaBulan }} {{ $tahun }})</h3>
@@ -204,7 +204,7 @@
                                 @endif
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <div class="flex items-center justify-center space-x-1.5">
+                                <div class="flex items-center justify-center space-x-1.5 whitespace-nowrap">
                                     <!-- Tombol Input / Edit Nilai Siswa -->
                                     <a href="{{ route('kelas.nilai-formatif.input-siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $ks->id, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
                                        class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 transition flex items-center shadow-2xs"
@@ -246,8 +246,8 @@
 </div>
 
 <!-- Modal Impor Nilai Formatif Excel -->
-<div id="modalImporExcel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-6 border border-slate-100 text-left">
+<div id="modalImporExcel" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100 text-left">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
                 <i class="fa-solid fa-file-excel text-emerald-600 mr-2 text-base"></i> Impor Nilai Formatif dari Excel

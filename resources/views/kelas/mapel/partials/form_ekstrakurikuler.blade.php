@@ -43,12 +43,12 @@
                 @csrf
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
 
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto max-h-[70vh]">
                     <table class="w-full text-left border-collapse">
-                        <thead>
+                        <thead class="sticky top-0 z-20">
                             <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                <th class="px-4 py-3 w-12 text-center sticky left-0 bg-slate-50 z-10 border-r border-slate-200">No</th>
-                                <th class="px-4 py-3 min-w-[210px] sticky left-12 bg-slate-50 z-10 border-r border-slate-200">Nama Siswa</th>
+                                <th class="px-3 sm:px-4 py-3 w-10 sm:w-12 text-center sm:sticky sm:left-0 bg-slate-50 sm:z-30 border-r border-slate-200">No</th>
+                                <th class="px-3 sm:px-4 py-3 min-w-[130px] max-w-[155px] sm:min-w-[210px] sm:max-w-none sticky left-0 sm:left-12 bg-slate-50 z-30 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Siswa</th>
                                 @foreach($ekskulList as $eks)
                                     <th class="px-4 py-3 min-w-[230px] border-r border-slate-200 last:border-r-0 align-top">
                                         <div class="flex items-start justify-between gap-2">
@@ -67,12 +67,12 @@
                         <tbody class="divide-y divide-slate-100 text-xs">
                             @forelse($kelasSiswaList as $idx => $ks)
                                 <tr class="hover:bg-slate-50/70 transition">
-                                    <td class="px-4 py-3 text-center font-semibold text-slate-500 sticky left-0 bg-white z-10 border-r border-slate-100">
+                                    <td class="px-3 sm:px-4 py-3 text-center font-semibold text-slate-500 sm:sticky sm:left-0 bg-white sm:z-10 border-r border-slate-100">
                                         {{ $idx + 1 }}
                                     </td>
-                                    <td class="px-4 py-3 sticky left-12 bg-white z-10 border-r border-slate-100">
-                                        <p class="font-bold text-slate-900">{{ $ks->siswa->nama }}</p>
-                                        <p class="text-[11px] text-slate-400">NISN: {{ $ks->siswa->nisn ?: '-' }}</p>
+                                    <td class="px-3 sm:px-4 py-3 sticky left-0 sm:left-12 bg-white z-10 max-w-[155px] sm:max-w-none border-r border-slate-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                        <p class="font-bold text-slate-900 truncate sm:whitespace-normal" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</p>
+                                        <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">NISN: {{ $ks->siswa->nisn ?: '-' }}</p>
                                     </td>
 
                                     @foreach($ekskulList as $eks)

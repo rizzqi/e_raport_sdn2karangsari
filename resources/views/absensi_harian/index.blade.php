@@ -650,7 +650,7 @@
         </form>
 
         <!-- Floating Sticky Action Bar Khusus HP -->
-        <div class="md:hidden fixed bottom-15 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 shadow-[0_-4px_18px_rgba(0,0,0,0.08)] space-y-1.5">
+        <div class="md:hidden fixed bottom-[72px] left-3 right-3 z-30 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xl space-y-1.5">
             <div id="unsavedBadgeMobile" class="hidden text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 flex items-center justify-between">
                 <span class="flex items-center gap-1.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -712,8 +712,8 @@
                 <table class="w-full text-xs text-center border-collapse">
                     <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                         <tr>
-                            <th class="py-2.5 px-2 w-8 text-center border-r border-slate-200 sticky left-0 bg-slate-100 z-10">No</th>
-                            <th class="py-2.5 px-3 text-left w-48 border-r border-slate-200 sticky left-8 bg-slate-100 z-10">Nama Siswa</th>
+                            <th class="py-2.5 px-2 w-8 text-center border-r border-slate-200 sm:sticky sm:left-0 bg-slate-100 sm:z-10">No</th>
+                            <th class="py-2.5 px-2.5 sm:px-3 text-left min-w-[135px] sm:w-48 border-r border-slate-200 sticky left-0 sm:left-8 bg-slate-100 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Siswa</th>
                             @for($d = 1; $d <= $jumlahHariBulan; $d++)
                                 @php
                                     $colDate = \Carbon\Carbon::createFromDate($tahun, $bulan, $d);
@@ -741,10 +741,10 @@
                                 $persenHadir = $totalHariTercatat > 0 ? round(($rekap['H'] / $totalHariTercatat) * 100) : 100;
                             @endphp
                             <tr class="hover:bg-slate-50 transition">
-                                <td class="py-2 px-1 text-center font-mono text-slate-600 border-r border-slate-200 sticky left-0 bg-white">
+                                <td class="py-2 px-1 text-center font-mono text-slate-600 border-r border-slate-200 sm:sticky sm:left-0 sm:z-10 bg-white">
                                     {{ $index + 1 }}
                                 </td>
-                                <td class="py-2 px-3 text-left font-bold text-slate-900 border-r border-slate-200 sticky left-8 bg-white truncate max-w-xs">
+                                <td class="py-2 px-2.5 sm:px-3 text-left font-bold text-slate-900 border-r border-slate-200 sticky left-0 sm:left-8 z-10 bg-white truncate max-w-[135px] sm:max-w-[210px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                                     {{ $ks->siswa->nama }}
                                 </td>
                                 @for($d = 1; $d <= $jumlahHariBulan; $d++)
@@ -801,7 +801,7 @@
     <!-- Modal Konfirmasi Hapus Data Presensi Tanggal Ini -->
     @if($canEditCurrent && $absenHariIni->isNotEmpty())
         <div id="modalKonfirmasiHapusAbsensi" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-            <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+            <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
                 <div class="flex items-start gap-4">
                     <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-xl">
                         <i class="fa-solid fa-triangle-exclamation"></i>

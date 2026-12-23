@@ -33,63 +33,63 @@
     </div>
 
     <!-- Preview Kop Surat -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
+    <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center">
                 <i class="fa-solid fa-eye mr-1.5 text-blue-500"></i> Pratinjau Kop Surat Raport (F4 / Folio)
             </h2>
             <span class="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md font-mono">Format Kop Resmi</span>
         </div>
 
-        <div class="p-6 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl">
-            <div class="flex items-center justify-between gap-4">
+        <div class="p-3.5 sm:p-6 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl">
+            <div class="flex items-center justify-between gap-2 sm:gap-4">
                 <!-- Logo Kiri -->
-                <div id="kop_container_logo_kiri" class="w-24 h-24 shrink-0 flex items-center justify-center bg-white rounded-lg border border-slate-200 overflow-hidden">
+                <div id="kop_container_logo_kiri" class="w-14 h-14 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center bg-white rounded-lg border border-slate-200 overflow-hidden p-1">
                     @if($sekolah->logo && file_exists(public_path('storage/' . $sekolah->logo)))
-                        <img id="kop_img_logo_kiri" src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Kiri" class="max-h-20 max-w-20 object-contain">
+                        <img id="kop_img_logo_kiri" src="{{ asset('storage/' . $sekolah->logo) }}" alt="Logo Kiri" class="max-h-12 max-w-12 sm:max-h-20 sm:max-w-20 object-contain">
                     @else
-                        <div id="kop_placeholder_logo_kiri" class="text-center text-slate-400 text-[10px] leading-tight p-1">
-                            <i class="fa-solid fa-landmark text-lg block mb-0.5 text-slate-300"></i>
+                        <div id="kop_placeholder_logo_kiri" class="text-center text-slate-400 text-[9px] sm:text-[10px] leading-tight p-1">
+                            <i class="fa-solid fa-landmark text-sm sm:text-lg block mb-0.5 text-slate-300"></i>
                             Logo Pemda
                         </div>
                     @endif
                 </div>
 
                 <!-- Teks Kop Tengah -->
-                <div class="flex-1 text-center font-serif text-slate-900 space-y-0.5">
-                    <p class="text-sm sm:text-base font-bold uppercase tracking-wide leading-tight">
+                <div class="flex-1 min-w-0 text-center font-serif text-slate-900 space-y-0.5">
+                    <p class="text-[10px] sm:text-base font-bold uppercase tracking-wide leading-tight">
                         {{ $sekolah->pemda ?? 'PEMERINTAH KABUPATEN BANYUWANGI' }}
                     </p>
-                    <p class="text-sm sm:text-base font-bold uppercase tracking-wide leading-tight">
+                    <p class="text-[10px] sm:text-base font-bold uppercase tracking-wide leading-tight">
                         {{ $sekolah->dinas ?? 'DINAS PENDIDIKAN' }}
                     </p>
-                    <p class="text-xl sm:text-2xl font-black uppercase text-slate-900 tracking-wider leading-tight">
+                    <p class="text-sm sm:text-2xl font-black uppercase text-slate-900 tracking-wide sm:tracking-wider leading-tight">
                         {{ $sekolah->nama ?? 'SD NEGERI 2 KARANGSARI' }}
                     </p>
-                    <p class="text-xs sm:text-sm italic text-slate-600 leading-tight">
+                    <p class="text-[10px] sm:text-sm italic text-slate-600 leading-tight">
                         {{ $sekolah->alamat ?? 'Jl. Karangsari No. 12, Sempu, Banyuwangi' }}
                     </p>
                     @if($sekolah->kontak)
-                        <p class="text-[11px] sm:text-xs text-slate-500 leading-tight">
+                        <p class="text-[9.5px] sm:text-xs text-slate-500 leading-tight">
                             {{ $sekolah->kontak }}
                         </p>
                     @endif
                 </div>
 
                 <!-- Logo Kanan -->
-                <div id="kop_container_logo_kanan" class="w-24 h-24 shrink-0 flex items-center justify-center bg-white rounded-lg border border-slate-200 overflow-hidden">
+                <div id="kop_container_logo_kanan" class="w-14 h-14 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center bg-white rounded-lg border border-slate-200 overflow-hidden p-1">
                     @if($sekolah->logo_kanan && file_exists(public_path('storage/' . $sekolah->logo_kanan)))
-                        <img id="kop_img_logo_kanan" src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Kanan" class="max-h-20 max-w-20 object-contain">
+                        <img id="kop_img_logo_kanan" src="{{ asset('storage/' . $sekolah->logo_kanan) }}" alt="Logo Kanan" class="max-h-12 max-w-12 sm:max-h-20 sm:max-w-20 object-contain">
                     @else
-                        <div id="kop_placeholder_logo_kanan" class="text-center text-slate-400 text-[10px] leading-tight p-1">
-                            <i class="fa-solid fa-graduation-cap text-lg block mb-0.5 text-slate-300"></i>
+                        <div id="kop_placeholder_logo_kanan" class="text-center text-slate-400 text-[9px] sm:text-[10px] leading-tight p-1">
+                            <i class="fa-solid fa-graduation-cap text-sm sm:text-lg block mb-0.5 text-slate-300"></i>
                             Logo Sekolah
                         </div>
                     @endif
                 </div>
             </div>
             <!-- Garis Double Tebal Kop Standar Surat Resmi -->
-            <div class="mt-4 border-b-4 border-double border-slate-900"></div>
+            <div class="mt-3 sm:mt-4 border-b-4 border-double border-slate-900"></div>
         </div>
     </div>
 
@@ -324,10 +324,10 @@
                                 @endif
                             </div>
 
-                            <div class="flex-1 space-y-2 w-full">
-                                <div class="flex items-center gap-2">
+                            <div class="flex-1 space-y-2 w-full min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <input type="file" id="file_ttd" name="ttd" accept="image/*"
-                                        class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                                        class="w-full sm:w-auto sm:flex-1 min-w-0 text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
 
                                     <button type="button" id="btn_recrop_ttd" onclick="reCropExisting('ttd')"
                                         class="{{ $sekolah->ttd ? '' : 'hidden' }} shrink-0 px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition">
@@ -431,8 +431,8 @@
                         <div class="relative">
                             <input type="number" min="30" max="200" name="hari_efektif_semester" id="hari_efektif_semester"
                                 value="{{ old('hari_efektif_semester', $sekolah->hari_efektif_semester ?? 108) }}" required
-                                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
-                            <span class="absolute right-3 top-2 text-xs font-bold text-slate-400">Hari</span>
+                                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
+                            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Hari</span>
                         </div>
                         <span class="text-[10px] text-slate-500 mt-1 block">Rata-rata 1 semester: 100 - 115 hari</span>
                     </div>
@@ -444,8 +444,8 @@
                         <div class="relative">
                             <input type="number" min="50" max="100" name="persen_kehadiran_minimal" id="persen_kehadiran_minimal"
                                 value="{{ old('persen_kehadiran_minimal', $sekolah->persen_kehadiran_minimal ?? 75) }}" required
-                                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
-                            <span class="absolute right-3 top-2 text-xs font-bold text-slate-400">%</span>
+                                class="w-full pl-3 pr-10 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
+                            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
                         </div>
                         <span class="text-[10px] text-slate-500 mt-1 block">Standar sekolah: 75% kehadiran aktif</span>
                     </div>
@@ -457,8 +457,8 @@
                         <div class="relative">
                             <input type="number" min="0" max="30" name="batas_alpa_maksimal" id="batas_alpa_maksimal"
                                 value="{{ old('batas_alpa_maksimal', $sekolah->batas_alpa_maksimal ?? 3) }}" required
-                                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
-                            <span class="absolute right-3 top-2 text-xs font-bold text-slate-400">Hari</span>
+                                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
+                            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Hari</span>
                         </div>
                         <span class="text-[10px] text-slate-500 mt-1 block">Maksimal tanpa keterangan sebelum peringatan</span>
                     </div>
@@ -470,8 +470,8 @@
                         <div class="relative">
                             <input type="number" min="0" max="30" name="batas_izin_maksimal" id="batas_izin_maksimal"
                                 value="{{ old('batas_izin_maksimal', $sekolah->batas_izin_maksimal ?? 7) }}" required
-                                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
-                            <span class="absolute right-3 top-2 text-xs font-bold text-slate-400">Hari</span>
+                                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500">
+                            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Hari</span>
                         </div>
                         <span class="text-[10px] text-slate-500 mt-1 block">Sakit (dengan surat) tidak dibatasi</span>
                     </div>
@@ -551,13 +551,13 @@
                 </div>
             </div>
 
-            <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div class="text-xs text-slate-500 flex items-center">
-                    <i class="fa-solid fa-circle-info text-blue-500 mr-1.5"></i>
-                    Perubahan langsung berlaku pada lembar Cetak &amp; Unduh Raport (A4 &amp; F4 / Folio).
+            <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-slate-500 flex items-start sm:items-center">
+                    <i class="fa-solid fa-circle-info text-blue-500 mr-1.5 mt-0.5 sm:mt-0 shrink-0"></i>
+                    <span>Perubahan langsung berlaku pada lembar Cetak &amp; Unduh Raport (A4 &amp; F4 / Folio).</span>
                 </div>
-                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md text-sm transition flex items-center">
-                    <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Perubahan Identitas & Kop
+                <button type="submit" class="w-full sm:w-auto justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md text-sm transition flex items-center shrink-0">
+                    <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Perubahan Identitas &amp; Kop
                 </button>
             </div>
         </form>
@@ -569,7 +569,7 @@
 <div id="cropModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header Modal -->
-        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
             <div>
                 <h3 id="cropModalTitle" class="text-sm font-bold text-slate-900 flex items-center">
                     <i class="fa-solid fa-crop-simple text-emerald-600 mr-2"></i> Crop Logo Kop Raport

@@ -49,7 +49,7 @@
             </a>
 
             <!-- Switcher STS / SAS -->
-            <div class="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 text-xs font-bold">
+            <div class="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center gap-1 text-xs font-bold">
                 <a href="{{ route('raport.preview', ['kelasSiswa' => $kelasSiswa->id, 'periode' => 'sts', 'paper' => $cfg['paper'], 'orientation' => $cfg['orientation'], 'margin' => $cfg['margin']]) }}"
                    class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sts' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
                    <i class="fa-solid fa-file-invoice mr-1"></i> STS (Tengah Semester)
@@ -90,7 +90,7 @@
 
         <div class="flex flex-wrap items-center gap-2">
             <!-- Ganti Tanggal Raport (No-Print) -->
-            <div class="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs">
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs">
                 <i class="fa-regular fa-calendar-days text-slate-500"></i>
                 <label for="inputTanggalRaport" class="font-bold text-slate-700 whitespace-nowrap">Tgl Rapor:</label>
                 <input type="date" id="inputTanggalRaport" value="{{ $tanggalObj->format('Y-m-d') }}"
@@ -174,8 +174,15 @@
         </div>
     @endif
 
+    <!-- Petunjuk Geser Layar HP untuk Pratinjau Lembar F4/A4 -->
+    <div class="sm:hidden no-print flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 border border-slate-200/80 rounded-xl px-3 py-1.5">
+        <i class="fa-solid fa-arrows-left-right text-emerald-600"></i>
+        <span>Geser lembar rapor ke kanan/kiri untuk melihat tampilan cetak penuh</span>
+    </div>
+
     <!-- Official Report Card Sheet (Standard F4 / Folio: 215 x 330 mm) -->
-    <div class="page-sheet max-w-[850px] mx-auto bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-xl print:shadow-none print:border-none print:p-0 print:m-0 text-slate-900">
+    <div class="overflow-x-auto pb-2 -mx-1 px-1 print:overflow-visible print:p-0 print:m-0">
+    <div class="page-sheet min-w-[740px] max-w-[850px] print:min-w-0 mx-auto bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-xl print:shadow-none print:border-none print:p-0 print:m-0 text-slate-900">
 
         <!-- 1. KOP SURAT RESMI STANDAR F4 -->
         <div class="pb-3.5 border-b-4 border-double border-slate-900">
@@ -446,10 +453,11 @@
         </div>
 
     </div>
+    </div>
 
     <!-- Modal Edit Wali Kelas & NIP -->
     <div id="modalEditWaliKelas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <h3 class="font-bold text-slate-900 text-sm flex items-center">
                     <i class="fa-solid fa-user-pen text-amber-600 mr-2"></i> Edit Nama & NIP Wali Kelas

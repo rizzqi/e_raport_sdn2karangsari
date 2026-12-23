@@ -152,10 +152,10 @@
     </div>
 
     <!-- Modal Konfirmasi Kosongkan Riwayat -->
-    <div id="modalKosongkanRiwayat" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
+    <div id="modalKosongkanRiwayat" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
             <!-- Header Modal -->
-            <div class="p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
+            <div class="p-4 sm:p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between shrink-0">
                 <div class="flex items-center space-x-3">
                     <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg font-bold shadow-xs">
                         <i class="fa-solid fa-triangle-exclamation"></i>
@@ -175,7 +175,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('raport.riwayat.kosongkan') }}" method="POST" class="p-6 space-y-4">
+            <form action="{{ route('raport.riwayat.kosongkan') }}" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 @csrf
                 @method('DELETE')
 
@@ -193,7 +193,7 @@
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                         Pilihan Periode Riwayat yang Dikosongkan
                     </label>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/50 has-[:checked]:text-rose-900">
                             <input type="radio" name="periode" value="semua" class="sr-only" checked>
                             <span class="block text-xs font-bold">Semua</span>

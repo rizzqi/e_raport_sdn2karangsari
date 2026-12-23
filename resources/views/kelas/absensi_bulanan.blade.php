@@ -99,12 +99,12 @@
                 </button>
             </div>
 
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto max-h-[70vh]">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
+                    <thead class="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
                         <tr>
                             <th class="py-3 px-3 w-12 text-center">No</th>
-                            <th class="py-3 px-4 min-w-[200px]">Nama Peserta Didik</th>
+                            <th class="py-3 px-3 sm:px-4 min-w-[135px] max-w-[165px] sm:min-w-[200px] sm:max-w-none sticky left-0 z-30 bg-slate-50 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
                             <th class="py-3 px-3 w-28">NIS</th>
                             <th class="py-3 px-3 w-28 text-center bg-amber-50/60 text-amber-900">Sakit (Hari)</th>
                             <th class="py-3 px-3 w-28 text-center bg-blue-50/60 text-blue-900">Izin (Hari)</th>
@@ -124,8 +124,8 @@
                             @endphp
                             <tr class="hover:bg-slate-50/70 transition">
                                 <td class="py-3 px-3 text-center text-slate-400 font-bold text-xs">{{ $idx + 1 }}</td>
-                                <td class="py-3 px-4 font-bold text-slate-900">
-                                    {{ $ks->siswa->nama }}
+                                <td class="py-3 px-3 sm:px-4 font-bold text-slate-900 sticky left-0 z-10 bg-white max-w-[165px] sm:max-w-none border-r border-slate-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                    <span class="block truncate sm:whitespace-normal text-xs sm:text-sm" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</span>
                                 </td>
                                 <td class="py-3 px-3 font-mono text-xs text-slate-500">{{ $ks->siswa->nis }}</td>
                                 <td class="py-2 px-3 text-center bg-amber-50/30">
@@ -168,11 +168,11 @@
                 </table>
             </div>
 
-            <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span class="text-xs text-slate-500">
                     Total Siswa: <strong class="text-slate-800">{{ $kelasSiswaList->count() }}</strong> anak
                 </span>
-                <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-md transition flex items-center">
+                <button type="submit" class="w-full sm:w-auto justify-center px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-md transition flex items-center">
                     <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Seluruh Absensi Bulan {{ $namaBulan }}
                 </button>
             </div>

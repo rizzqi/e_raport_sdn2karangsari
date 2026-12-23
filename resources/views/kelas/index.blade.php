@@ -12,7 +12,7 @@
                 <i class="fa-solid fa-chalkboard-user text-xl"></i>
             </div>
             <div>
-                <h1 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
                     <span>Rombongan Belajar (Kelas)</span>
                     <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                         {{ $kelasList->count() }} Kelas
@@ -24,13 +24,13 @@
 
         <div class="flex flex-wrap items-center gap-2">
             @if($tahunAjaranList->count() > 1)
-                <form action="{{ route('kelas.index') }}" method="GET" class="inline-flex items-center">
+                <form action="{{ route('kelas.index') }}" method="GET" class="flex items-center w-full sm:w-auto max-w-full">
                     <label for="filter_tahun_ajaran_id" class="sr-only">Filter Periode Tahun Ajaran</label>
                     <select id="filter_tahun_ajaran_id"
                             name="tahun_ajaran_id"
                             onchange="this.form.submit()"
                             data-kelas-tahun-filter
-                            class="px-3 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-bold rounded-xl text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                            class="w-full sm:w-auto max-w-full px-3 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-bold rounded-xl text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
                         @foreach($tahunAjaranList as $ta)
                             <option value="{{ $ta->id }}" {{ (string) $selectedTahunAjaranId === (string) $ta->id ? 'selected' : '' }}>
                                 {{ $ta->nama_lengkap }}{{ $ta->aktif ? ' (Aktif)' : '' }} — {{ $ta->kelas_count }} Kelas
@@ -115,7 +115,7 @@
                      if ($event.detail.except !== 'more-' + cardId) openMoreMenu = false;
                  "
                  @keydown.escape.window="openEditMenu = false; openMoreMenu = false"
-                 :class="(openEditMenu || openMoreMenu) ? 'z-30' : 'z-0'"
+                 :class="(openEditMenu || openMoreMenu) ? 'z-50' : 'z-0'"
                  class="relative bg-white rounded-2xl border border-slate-200/80 border-t-4 {{ $accentColor }} shadow-sm hover:shadow-lg transition-all duration-200 flex flex-col justify-between group">
                 <div>
                     <!-- Header Kartu -->
@@ -540,7 +540,7 @@
                             class="w-full px-3.5 py-2.5 border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-mono focus:ring-4 focus:ring-emerald-500/15 bg-slate-50/70 focus:bg-white transition">
                     </div>
 
-                    <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <button type="button" onclick="konfirmasiHapusKelas()"
                             class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition flex items-center shadow-2xs"
                             title="Hapus Rombongan Belajar">

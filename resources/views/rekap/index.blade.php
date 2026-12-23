@@ -179,7 +179,7 @@
             </div>
 
             <!-- Tombol Aksi Utama (Simpan, Cetak Rapor, Lainnya) -->
-            <div class="flex flex-wrap items-center gap-2 relative z-20">
+            <div class="flex flex-wrap items-center gap-2 relative">
                 @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
                     <button type="button" onclick="simpanTanggalRekap()"
                             class="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
@@ -198,13 +198,15 @@
 
                 <!-- Dropdown Lainnya (Semua Cetak Tambahan & Alat Bantu) -->
                 <div class="dropdown relative inline-block text-left"
-                     :class="{ 'z-50': openLainnya, 'z-10': !openLainnya }"
+                     :class="{ 'z-[60]': openLainnya, 'z-auto': !openLainnya }"
                      x-data="{
                          openLainnya: false,
+                         alignRight: true,
                          id: 'dropdown_rekap_lainnya',
                          toggle() {
                              this.openLainnya = !this.openLainnya;
                              if (this.openLainnya) {
+                                 this.alignRight = this.$el.getBoundingClientRect().right >= 280;
                                  window.dispatchEvent(new CustomEvent('close-dropdowns', { detail: { except: this.id } }));
                              }
                          }
@@ -228,7 +230,7 @@
                          x-transition:leave-start="opacity-100"
                          x-transition:leave-end="opacity-0"
                          @click="openLainnya = false"
-                         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 sm:hidden"
+                         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[55] sm:hidden"
                          style="display: none;"></div>
 
                     <!-- Menu Dropdown (Desktop: Popover, Mobile: Bottom Sheet) -->
@@ -239,7 +241,8 @@
                          x-transition:leave="transition ease-in duration-150"
                          x-transition:leave-start="translate-y-0 sm:opacity-100 sm:scale-100"
                          x-transition:leave-end="translate-y-full sm:translate-y-0 sm:opacity-0 sm:scale-95"
-                         class="dropdown-menu absolute right-0 mt-2 w-64 bg-white rounded-xl border border-slate-200 py-1.5 divide-y divide-slate-100 shadow-xl z-50 max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
+                         :class="alignRight ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'"
+                         class="dropdown-menu absolute right-0 mt-2 w-64 bg-white rounded-xl border border-slate-200 py-1.5 divide-y divide-slate-100 shadow-xl z-[60] max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
                          style="display: none;">
 
                         <!-- Mobile Header -->
@@ -395,7 +398,7 @@
     @endphp
     <!-- Visualisasi & Analisis Grafik Nilai (Khusus Layar / No-Print) -->
     <div id="section-grafik" class="no-print" x-data="{ showGrafik: true, activeTab: 'semua', rankLimit: 10, jenisNilai: '{{ $initJenisNilai }}', bulanFormatif: '{{ $bulan ?? '' }}' }">
-        <div class="bg-white rounded-xl border border-slate-200/70 shadow-2xs overflow-hidden">
+        <div class="bg-white rounded-xl border border-slate-200/70 shadow-2xs">
             <!-- Header Kartu Visualisasi (Ringkas & Responsif) -->
             <div class="px-4 py-3 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
                 <div class="flex items-center gap-2">
@@ -407,9 +410,9 @@
                     </span>
                 </div>
 
-                <div class="flex items-center gap-2 justify-between md:justify-end">
+                <div class="flex items-center gap-2 justify-between md:justify-end min-w-0">
                     <!-- Tab Utama (Dapat digeser di HP) -->
-                    <div class="inline-flex items-center rounded-lg p-0.5 bg-slate-100 text-xs font-semibold overflow-x-auto max-w-full whitespace-nowrap" x-show="showGrafik">
+                    <div class="inline-flex items-center rounded-lg p-0.5 bg-slate-100 text-xs font-semibold overflow-x-auto min-w-0 flex-1 md:flex-initial max-w-full whitespace-nowrap scrollbar-none" x-show="showGrafik">
                         <button type="button" @click="activeTab = 'semua'; window.switchRekapTab && window.switchRekapTab('semua')"
                                 :class="activeTab === 'semua' ? 'bg-white text-blue-700 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
                                 class="px-2.5 py-1 rounded-md transition shrink-0 cursor-pointer">
@@ -614,8 +617,8 @@
                              :class="(activeTab === 'semua') ? 'lg:col-span-7' : 'col-span-12'"
                              x-show="activeTab === 'semua' || activeTab === 'mapel'">
                             <div>
-                                <div class="flex items-center justify-between mb-2">
-                                    <div>
+                                <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-2">
+                                    <div class="min-w-0">
                                         <h3 class="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider flex items-center">
                                             <i class="fa-solid fa-chart-column text-blue-600 mr-2"></i> Performa Mapel vs KKM
                                         </h3>
@@ -624,7 +627,7 @@
                                         </p>
                                     </div>
                                     <button type="button" onclick="downloadChart('chartMapel', 'Grafik_Mapel_{{ Str::slug($kelas->nama) }}_{{ $periode }}')"
-                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center gap-1.5"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center gap-1.5 shrink-0"
                                             title="Unduh grafik Mapel vs KKM lengkap dengan keterangan">
                                         <i class="fa-solid fa-download text-blue-600"></i>
                                         <span>Unduh Gambar</span>
@@ -652,8 +655,8 @@
                              :class="(activeTab === 'semua') ? 'lg:col-span-5' : 'col-span-12'"
                              x-show="activeTab === 'semua' || activeTab === 'distribusi'">
                             <div>
-                                <div class="flex items-center justify-between mb-2">
-                                    <div>
+                                <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-2">
+                                    <div class="min-w-0">
                                         <h3 class="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider flex items-center">
                                             <i class="fa-solid fa-chart-pie text-emerald-600 mr-2"></i> Distribusi Capaian Siswa
                                         </h3>
@@ -662,7 +665,7 @@
                                         </p>
                                     </div>
                                     <button type="button" onclick="downloadChart('chartDistribusi', 'Grafik_Distribusi_{{ Str::slug($kelas->nama) }}_{{ $periode }}')"
-                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center gap-1.5"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition flex items-center gap-1.5 shrink-0"
                                             title="Unduh grafik distribusi capaian lengkap dengan keterangan">
                                         <i class="fa-solid fa-download text-emerald-600"></i>
                                         <span>Unduh Gambar</span>
@@ -718,14 +721,14 @@
                                     </p>
                                 </div>
 
-                                <div class="flex flex-wrap items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                     <!-- Filter Pilihan Mata Pelajaran -->
-                                    <div class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                                        <label for="selectMapelRentang" class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                                    <div class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs max-w-full w-full sm:w-auto min-w-0">
+                                        <label for="selectMapelRentang" class="text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0">
                                             <i class="fa-solid fa-book-open text-blue-600"></i> Mapel:
                                         </label>
                                         <select id="selectMapelRentang" onchange="switchRentangMapel(this.value)"
-                                                class="text-xs font-bold text-slate-800 bg-transparent border-none focus:ring-0 p-0 pr-4 cursor-pointer">
+                                                class="text-xs font-bold text-slate-800 bg-transparent border-none focus:ring-0 p-0 pr-4 cursor-pointer min-w-0 flex-1 max-w-full truncate">
                                             <option value="semua">📊 Semua Mapel (Grafik Bertumpuk)</option>
                                             <option value="rata_rata">🎯 Rata-rata Nilai Akhir Siswa</option>
                                             @foreach($rekapData['mapels'] as $m)
@@ -947,7 +950,7 @@
                                                 @foreach($siswaAlpaTinggi as $sat)
                                                     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-rose-300 font-bold text-rose-700 text-[11px]">
                                                         <span>{{ $sat['nama'] }}</span>
-                                                        <span class="px-1 py-0.2 rounded bg-rose-600 text-white text-[10px] font-black">{{ $sat['alpa'] }} Alpa</span>
+                                                        <span class="px-1 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black">{{ $sat['alpa'] }} Alpa</span>
                                                     </span>
                                                 @endforeach
                                             </div>
@@ -990,10 +993,10 @@
                                     <!-- Tren Bulanan Juli - Desember -->
                                     <div class="lg:col-span-7 bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between">
                                         <div>
-                                            <div class="text-xs font-bold text-slate-800 flex items-center justify-between mb-2">
+                                            <div class="text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2 mb-2">
                                                 <span class="flex items-center gap-1.5"><i class="fa-solid fa-chart-line text-blue-600"></i> Tren Ketidakhadiran per Bulan (Juli - Desember)</span>
                                                 <button type="button" onclick="downloadChart('chartKehadiranTren', 'Grafik_Tren_Kehadiran_{{ Str::slug($kelas->nama) }}_{{ $periode }}')"
-                                                        class="text-[10px] text-blue-600 hover:underline font-bold flex items-center gap-1">
+                                                        class="text-[10px] text-blue-600 hover:underline font-bold flex items-center gap-1 shrink-0">
                                                     <i class="fa-solid fa-download"></i> Unduh Tren
                                                 </button>
                                             </div>
@@ -1130,12 +1133,12 @@
 
                                 <!-- Box Khusus: Daftar Siswa "Perlu Bimbingan" -->
                                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                                    <div class="flex items-center justify-between mb-2.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                                         <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                                             <i class="fa-solid fa-user-pen text-rose-600"></i>
                                             <span>Daftar Siswa "Perlu Bimbingan" (Monitoring Intervensi Karakter)</span>
                                         </h4>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ count($siswaPB) > 0 ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200' }}">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ count($siswaPB) > 0 ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200' }}">
                                             {{ count($siswaPB) }} Siswa Memerlukan Bimbingan
                                         </span>
                                     </div>
@@ -1246,7 +1249,7 @@
                 <thead class="bg-slate-50 border-b border-slate-200 font-bold uppercase text-slate-700">
                     <tr>
                         <th class="py-2.5 px-1.5 w-8 text-center border-r border-slate-200/60 print:w-[3%]">No</th>
-                        <th class="py-2.5 px-2.5 min-w-[140px] max-w-[200px] border-r border-slate-200/60 text-left sticky left-0 bg-slate-50 z-10 print:static print:w-[19%] print:text-left print:px-1">Nama Siswa</th>
+                        <th class="py-2.5 px-2.5 min-w-[125px] max-w-[155px] sm:min-w-[140px] sm:max-w-[200px] border-r border-slate-200/60 text-left sticky left-0 bg-slate-50 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] print:static print:shadow-none print:w-[19%] print:text-left print:px-1">Nama Siswa</th>
                         <th class="py-2.5 px-1.5 w-16 border-r border-slate-200/60 text-center font-mono print:w-[8%]">NIS</th>
                         @foreach($rekapData['mapels'] as $m)
                             <th class="py-2 px-1 text-center min-w-[58px] max-w-[85px] align-top border-r border-slate-200/60 whitespace-normal print:w-[6%]" title="{{ $m->nama }} (KKM: {{ $kelas->getKkmForMapel($m) }})">
@@ -1277,9 +1280,9 @@
                         @endphp
                         <tr class="hover:bg-slate-50/80 transition {{ $rank === 1 ? 'bg-amber-50/40' : ($rank === 2 ? 'bg-slate-50/50' : ($rank === 3 ? 'bg-orange-50/20' : '')) }}">
                             <td class="py-2 px-1 text-center text-slate-500 font-bold border-r border-slate-100 print:text-black">{{ $idx + 1 }}</td>
-                            <td class="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap border-r border-slate-100 text-left sticky left-0 bg-white z-10 print:static print:text-black print:px-1 {{ $rank === 1 ? '!bg-amber-50/90' : ($rank === 2 ? '!bg-slate-50/90' : ($rank === 3 ? '!bg-orange-50/70' : '')) }}">
+                            <td class="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap border-r border-slate-100 text-left sticky left-0 bg-white z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] print:static print:shadow-none print:text-black print:px-1 {{ $rank === 1 ? '!bg-amber-50/90' : ($rank === 2 ? '!bg-slate-50/90' : ($rank === 3 ? '!bg-orange-50/70' : '')) }}">
                                 <div class="flex items-center space-x-1">
-                                    <a href="{{ route('nilai.input.siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $item['kelas_siswa']->id, 'periode' => $periode]) }}" class="hover:text-emerald-600 transition truncate max-w-[170px]" title="{{ $s->nama }}">
+                                    <a href="{{ route('nilai.input.siswa', ['kelas' => $kelas->id, 'kelasSiswa' => $item['kelas_siswa']->id, 'periode' => $periode]) }}" class="hover:text-emerald-600 transition truncate max-w-[115px] sm:max-w-[170px]" title="{{ $s->nama }}">
                                         {{ $s->nama }}
                                     </a>
                                     @if($rank === 1)
@@ -1393,7 +1396,7 @@
 
     <!-- Modal Edit Nama dan NIP Wali Kelas -->
     <div id="modalEditWaliKelas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100 text-left">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100 text-left">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">

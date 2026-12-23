@@ -65,12 +65,12 @@
         <input type="hidden" name="bulan" value="{{ $bulan }}">
 
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto max-h-[70vh]">
                 <table class="w-full text-left text-xs border-collapse">
-                    <thead>
+                    <thead class="sticky top-0 z-20">
                         <tr class="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
-                            <th class="py-3 px-3 w-10 text-center sticky left-0 bg-slate-50 z-10 border-r border-slate-200">No</th>
-                            <th class="py-3 px-4 min-w-[200px] sticky left-10 bg-slate-50 z-10 border-r border-slate-200">Nama Peserta Didik</th>
+                            <th class="py-3 px-3 w-10 text-center sm:sticky sm:left-0 bg-slate-50 sm:z-30 border-r border-slate-200">No</th>
+                            <th class="py-3 px-3 sm:px-4 min-w-[130px] max-w-[155px] sm:min-w-[200px] sm:max-w-none sticky left-0 sm:left-10 bg-slate-50 z-30 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
                             @foreach($mapels as $m)
                                 @php
                                     $kkm = $kelas->getKkmForMapel($m);
@@ -85,12 +85,12 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($kelasSiswaList as $idx => $ks)
                             <tr class="hover:bg-indigo-50/20 transition">
-                                <td class="py-2.5 px-3 text-center font-bold text-slate-400 sticky left-0 bg-white z-10 border-r border-slate-200">
+                                <td class="py-2.5 px-3 text-center font-bold text-slate-400 sm:sticky sm:left-0 bg-white sm:z-10 border-r border-slate-200">
                                     {{ $idx + 1 }}
                                 </td>
-                                <td class="py-2.5 px-4 font-semibold text-slate-800 sticky left-10 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
-                                    <div class="font-bold text-slate-900">{{ $ks->siswa->nama }}</div>
-                                    <div class="text-[10px] text-slate-400 font-mono">NIS: {{ $ks->siswa->nis }}</div>
+                                <td class="py-2.5 px-3 sm:px-4 font-semibold text-slate-800 sticky left-0 sm:left-10 bg-white z-10 max-w-[155px] sm:max-w-none border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                    <div class="font-bold text-slate-900 truncate sm:whitespace-nowrap" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</div>
+                                    <div class="text-[10px] text-slate-400 font-mono truncate">NIS: {{ $ks->siswa->nis }}</div>
                                 </td>
                                 @foreach($mapels as $m)
                                     @php

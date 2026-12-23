@@ -6,10 +6,12 @@
      :class="{ 'z-[60]': open, 'z-auto': !open }"
      x-data="{ 
          open: false,
+         alignRight: true,
          id: '{{ $dropdownUid }}',
          toggle() {
              this.open = !this.open;
              if (this.open) {
+                 this.alignRight = this.$el.getBoundingClientRect().right >= 304;
                  window.dispatchEvent(new CustomEvent('close-dropdowns', { detail: { except: this.id } }));
              }
          }
@@ -47,6 +49,7 @@
          x-transition:leave="transition ease-in duration-150"
          x-transition:leave-start="translate-y-0 sm:opacity-100 sm:scale-100"
          x-transition:leave-end="translate-y-full sm:translate-y-0 sm:opacity-0 sm:scale-95"
+         :class="alignRight ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'"
          class="dropdown-menu absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 py-2 z-[60] divide-y divide-slate-100 shadow-2xl max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
          style="display: none;">
 

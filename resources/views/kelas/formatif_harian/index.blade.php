@@ -145,7 +145,7 @@
                              x-cloak
                              x-transition.opacity.duration.150ms
                              role="tooltip"
-                             class="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-2 w-72 p-3 rounded-xl bg-slate-900 text-white text-[11px] leading-relaxed shadow-xl z-40"
+                             class="fixed left-4 right-4 top-20 sm:absolute sm:left-1/2 sm:right-auto sm:top-full sm:-translate-x-1/2 sm:mt-2 sm:w-72 p-3 rounded-xl bg-slate-900 text-white text-[11px] leading-relaxed shadow-xl z-[60]"
                              style="display: none;">
                             <p class="font-bold text-blue-300 mb-0.5">Otomatisasi Nilai Formatif</p>
                             <p class="text-slate-200">{{ $panduanSingkat }}</p>
@@ -765,12 +765,12 @@
                     @endif
                 </div>
             @else
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto max-h-[70vh]">
                     <table class="w-full text-left text-xs border-collapse">
-                        <thead>
+                        <thead class="sticky top-0 z-20">
                             <tr class="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
                                 <th rowspan="2" class="py-3 px-3 w-10 text-center border-r border-slate-200 align-middle">No</th>
-                                <th rowspan="2" class="py-3 px-4 min-w-[200px] border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_0_#e2e8f0] align-middle">
+                                <th rowspan="2" class="py-3 px-3 sm:px-4 min-w-[135px] max-w-[160px] sm:min-w-[200px] sm:max-w-none border-r border-slate-200 sticky left-0 bg-slate-50 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] align-middle">
                                     Nama Peserta Didik
                                 </th>
 
@@ -864,7 +864,7 @@
                                             @endif
 
                                             @if($p->jenis === 'praktik')
-                                                <span class="inline-block px-1.5 py-0.2 rounded text-[8px] font-black uppercase bg-cyan-100 text-cyan-800">
+                                                <span class="inline-block px-1.5 py-0.5 rounded text-[8px] font-black uppercase bg-cyan-100 text-cyan-800">
                                                     Praktik
                                                 </span>
                                             @endif
@@ -887,7 +887,7 @@
                                     <td class="py-2.5 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                         {{ $idx + 1 }}
                                     </td>
-                                    <td class="py-2.5 px-4 border-r border-slate-200 whitespace-nowrap sticky left-0 bg-white z-10 shadow-[1px_0_0_0_#e2e8f0]">
+                                    <td class="py-2.5 px-3 sm:px-4 border-r border-slate-200 sticky left-0 bg-white z-10 max-w-[160px] sm:max-w-none sm:whitespace-nowrap shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                                         <div class="flex items-center gap-1.5">
                                             <span class="font-bold text-slate-900">{{ $ks->siswa->nama }}</span>
                                             @if($isLockedRow)
@@ -1015,7 +1015,7 @@
     <div x-show="modalTambah" x-cloak
          class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div @click.away="modalTambah = false"
-             class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-xs">
+             class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 text-xs">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">
@@ -1138,7 +1138,7 @@
     <div x-show="modalEdit" x-cloak
          class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div @click.away="modalEdit = false"
-             class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-xs">
+             class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 text-xs">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-sm">
@@ -1231,7 +1231,7 @@
     <div x-show="modalKosongkan" x-cloak
          class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div @click.away="modalKosongkan = false"
-             class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-xs">
+             class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 text-xs">
             <div class="flex items-center justify-between pb-3 border-b border-rose-100 mb-4">
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-sm">
@@ -1316,7 +1316,7 @@
 
     <!-- Floating Indikator Status Simpan Otomatis -->
     <div id="harianAutosavePill"
-         class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
+         class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 hidden transition-all duration-300 pointer-events-none no-print">
         <div id="harianAutosavePillInner"
              class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
         </div>

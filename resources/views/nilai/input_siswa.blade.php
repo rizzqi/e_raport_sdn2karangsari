@@ -271,7 +271,7 @@
                 </div>
 
                 <!-- STATUS SIMPAN OTOMATIS & NAVIGASI -->
-                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 sticky bottom-4 z-20">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 md:sticky md:bottom-4 z-20">
                     <div class="flex items-center justify-between gap-2">
                         <span id="siswaAutosaveCardBadge"
                               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -306,7 +306,7 @@
 
     <!-- Floating Indikator Status Autosave -->
     <div id="siswaAutosavePill"
-         class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
+         class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 hidden transition-all duration-300 pointer-events-none no-print">
         <div id="siswaAutosavePillInner"
              class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
         </div>

@@ -1,9 +1,9 @@
 <!-- Modal Import Nilai dari File Excel, PDF, atau Clipboard -->
-<div id="modalImportNilai" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
+<div id="modalImportNilai" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
 
         <!-- Header Modal -->
-        <div class="p-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+        <div class="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between shrink-0">
             <div>
                 <h3 class="text-base font-bold text-slate-900 flex items-center">
                     <i class="fa-solid fa-file-arrow-up text-emerald-600 mr-2 text-lg"></i>
@@ -12,12 +12,12 @@
                 <p class="text-xs text-slate-500 mt-0.5">Unggah file spreadsheet (Excel / CSV), dokumen PDF (.pdf), atau salin-tempel dari clipboard</p>
             </div>
             <button type="button" onclick="document.getElementById('modalImportNilai').classList.add('hidden')"
-                class="w-8 h-8 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                class="w-9 h-9 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <form action="{{ route('nilai.import.excel', $kelas->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+        <form action="{{ route('nilai.import.excel', $kelas->id) }}" method="POST" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
             @csrf
 
             <!-- Pilihan Periode & Target -->

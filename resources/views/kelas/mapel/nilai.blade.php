@@ -76,7 +76,7 @@
                              x-cloak
                              x-transition.opacity.duration.150ms
                              data-nilai-info-popover
-                             class="absolute left-0 top-full mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-3.5 z-[60] text-xs space-y-2.5"
+                             class="fixed left-4 right-4 top-20 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-2 sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-3.5 z-[60] text-xs space-y-2.5"
                              style="display: none;">
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                                 <span class="text-[11px] font-bold text-slate-900">Informasi Rombel &amp; Alur Nilai</span>
@@ -208,10 +208,12 @@
                      :class="{ 'z-[60]': open, 'z-auto': !open }"
                      x-data="{
                          open: false,
+                         alignRight: true,
                          id: 'dropdown_alat_bantu',
                          toggle() {
                              this.open = !this.open;
                              if (this.open) {
+                                 this.alignRight = this.$el.getBoundingClientRect().right >= 304;
                                  window.dispatchEvent(new CustomEvent('close-dropdowns', { detail: { except: this.id } }));
                              }
                          }
@@ -246,6 +248,7 @@
                          x-transition:leave="transition ease-in duration-150"
                          x-transition:leave-start="translate-y-0 sm:opacity-100 sm:scale-100"
                          x-transition:leave-end="translate-y-full sm:translate-y-0 sm:opacity-0 sm:scale-95"
+                         :class="alignRight ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'"
                          class="dropdown-menu absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-[60] divide-y divide-slate-100 max-h-[70vh] sm:max-h-[80vh] overflow-y-auto scrollbar-thin"
                          style="display: none;">
 
@@ -518,7 +521,7 @@
                         <thead class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                             <tr>
                                 <th class="py-2.5 px-3 w-12 text-center border-r border-slate-200/80">No</th>
-                                <th class="py-2.5 px-4 min-w-[220px] border-r border-slate-200/80">Nama Peserta Didik</th>
+                                <th class="py-2.5 px-3 sm:px-4 min-w-[140px] max-w-[175px] sm:min-w-[220px] sm:max-w-none sticky left-0 z-20 bg-slate-50 border-r border-slate-200/80 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
                                 <th class="py-2.5 px-3 w-32 text-center border-r border-slate-200/80 whitespace-nowrap" title="Nilai Formatif otomatis dari rata-rata penilaian harian &amp; bulanan">
                                     Formatif ({{ $bobotFormatif }}%)
                                 </th>
@@ -561,9 +564,9 @@
                                     </td>
 
                                     <!-- Nama Siswa & Badge Kelengkapan yang Bisa Diklik -->
-                                    <td class="py-3 px-4 border-r border-slate-200">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <div class="font-bold text-slate-900 text-sm">{{ $ks->siswa->nama }}</div>
+                                    <td class="py-3 px-3 sm:px-4 border-r border-slate-200 sticky left-0 z-10 bg-white max-w-[175px] sm:max-w-none shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                        <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+                                            <div class="font-bold text-slate-900 text-xs sm:text-sm truncate sm:whitespace-normal" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</div>
                                             <div id="badge_status_{{ $ks->id }}" class="shrink-0">
                                                 @if($isComplete)
                                                     <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Semua komponen nilai sudah lengkap">
@@ -804,16 +807,16 @@
                             <thead class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur border-b border-slate-200 shadow-xs text-xs font-bold text-slate-700 uppercase tracking-wider">
                                 <tr>
                                     <th class="py-3.5 px-3 w-12 text-center border-r border-slate-200">No</th>
-                                    <th class="py-3.5 px-4 min-w-[200px] border-r border-slate-200">Nama Peserta Didik</th>
-                                    <th class="py-2 px-2 w-18 text-center border-r border-slate-200 bg-amber-50/50">
+                                    <th class="py-3.5 px-3 sm:px-4 min-w-[135px] max-w-[165px] sm:min-w-[200px] sm:max-w-none sticky left-0 z-20 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
+                                    <th class="py-2 px-2 w-[72px] text-center border-r border-slate-200 bg-amber-50/50">
                                         <div>Sakit (S)</div>
                                         <div class="text-[9px] text-slate-400 lowercase font-medium">hari</div>
                                     </th>
-                                    <th class="py-2 px-2 w-18 text-center border-r border-slate-200 bg-blue-50/50">
+                                    <th class="py-2 px-2 w-[72px] text-center border-r border-slate-200 bg-blue-50/50">
                                         <div>Izin (I)</div>
                                         <div class="text-[9px] text-slate-400 lowercase font-medium">hari</div>
                                     </th>
-                                    <th class="py-2 px-2 w-18 text-center border-r border-slate-200 bg-rose-50/50">
+                                    <th class="py-2 px-2 w-[72px] text-center border-r border-slate-200 bg-rose-50/50">
                                         <div>Alpa (A)</div>
                                         <div class="text-[9px] text-slate-400 lowercase font-medium">hari</div>
                                     </th>
@@ -842,9 +845,9 @@
                                         <td class="py-3 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                             {{ $idx + 1 }}
                                         </td>
-                                        <td class="py-3 px-4 border-r border-slate-200">
-                                            <div class="font-bold text-slate-900 text-sm">{{ $ks->siswa->nama }}</div>
-                                            <div class="text-[11px] text-slate-400 font-mono mt-0.5">
+                                        <td class="py-3 px-3 sm:px-4 border-r border-slate-200 sticky left-0 z-10 bg-white max-w-[165px] sm:max-w-none shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                            <div class="font-bold text-slate-900 text-xs sm:text-sm truncate sm:whitespace-normal" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</div>
+                                            <div class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5 truncate">
                                                 NIS: {{ $ks->siswa->nis ?? '-' }}
                                             </div>
                                         </td>
@@ -1418,7 +1421,7 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs divide-y divide-slate-100 text-xs">
                 <!-- Baris 1: Tab Bulan & Aksi -->
                 <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 max-w-full" data-formatif-bulan-toolbar>
+                    <div class="flex items-center gap-1.5 w-full sm:w-auto max-w-full min-w-0" data-formatif-bulan-toolbar>
                         <button type="button"
                                 @click="goPrevBulan(true)"
                                 :disabled="prevBulanNum() === null"
@@ -1430,7 +1433,7 @@
                             <i class="fa-solid fa-chevron-left text-[10px]"></i>
                         </button>
 
-                        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl font-bold overflow-x-auto max-w-full">
+                        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl font-bold overflow-x-auto min-w-0 flex-1 sm:flex-initial max-w-full scrollbar-none">
                             @foreach($bulanSemester as $bNum => $bNama)
                                 @php $cntHarian = $harianCountPerBulan[$bNum] ?? 0; @endphp
                                 <button type="button"
@@ -1585,7 +1588,7 @@
                             <thead class="sticky top-0 z-20">
                                 <tr class="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
                                     <th class="py-2.5 px-3 w-10 text-center border-r border-slate-200">No</th>
-                                    <th class="py-2.5 px-4 min-w-[200px] border-r border-slate-200 sticky left-0 bg-slate-50 z-30 shadow-[1px_0_0_0_#e2e8f0]">
+                                    <th class="py-2.5 px-3 sm:px-4 min-w-[135px] max-w-[160px] sm:min-w-[200px] sm:max-w-none border-r border-slate-200 sticky left-0 bg-slate-50 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                                         Nama Peserta Didik
                                     </th>
 
@@ -1635,9 +1638,9 @@
                                         <td class="py-2.5 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                             {{ $idx + 1 }}
                                         </td>
-                                        <td class="py-2.5 px-4 border-r border-slate-200 whitespace-nowrap sticky left-0 bg-white z-10 shadow-[1px_0_0_0_#e2e8f0]">
-                                            <div class="font-bold text-slate-900">{{ $namaSeragam }}</div>
-                                            <div class="text-[10px] text-slate-400 font-mono">
+                                        <td class="py-2.5 px-3 sm:px-4 border-r border-slate-200 sticky left-0 bg-white z-10 max-w-[160px] sm:max-w-none sm:whitespace-nowrap shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                            <div class="font-bold text-slate-900 truncate sm:whitespace-nowrap" title="{{ $namaSeragam }}">{{ $namaSeragam }}</div>
+                                            <div class="text-[10px] text-slate-400 font-mono truncate">
                                                 NIS: {{ $ks->siswa->nis ?: '-' }} &bull; NISN: {{ $ks->siswa->nisn ?: '-' }}
                                             </div>
                                         </td>
@@ -2150,7 +2153,7 @@
 
             <!-- Modal Kosongkan Nilai Formatif Bulanan -->
             <div id="modalKosongkanFormatifBulanan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-                <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+                <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 text-xs">
                     <div class="p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-base">
@@ -2214,7 +2217,7 @@
 
 <!-- Indikator Status Autosave Real-Time -->
 <div id="autosaveStatusPill"
-     class="fixed bottom-5 right-5 z-30 hidden transition-all duration-300 pointer-events-none no-print">
+     class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 hidden transition-all duration-300 pointer-events-none no-print">
     <div id="autosaveStatusInner"
          class="px-4 py-2 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 backdrop-blur-md bg-white/95 text-slate-700 border-slate-200">
     </div>

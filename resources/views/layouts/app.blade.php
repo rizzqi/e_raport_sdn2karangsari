@@ -88,6 +88,25 @@
             background-color: #cbd5e1;
             border-radius: 9999px;
         }
+        .scrollbar-none {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .scrollbar-none::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Kompatibilitas utilitas Tailwind v4 pada Tailwind v3 CDN */
+        .shadow-2xs {
+            box-shadow: 0 1px 0 0 rgb(0 0 0 / 0.05);
+        }
+        .shadow-xs {
+            box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        }
+        .backdrop-blur-xs {
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+        }
 
         /* Unified Dropdown & Mobile Bottom Sheet */
         .dropdown {
@@ -96,7 +115,7 @@
         .dropdown-menu {
             z-index: 50;
         }
-        @media (max-width: 640px) {
+        @media (max-width: 639.98px) {
             .dropdown-menu {
                 position: fixed !important;
                 left: 0 !important;
@@ -105,10 +124,10 @@
                 top: auto !important;
                 width: 100% !important;
                 max-width: 100vw !important;
-                max-height: 70vh !important;
+                max-height: 75vh !important;
                 overflow-y: auto !important;
                 -webkit-overflow-scrolling: touch;
-                padding-bottom: 72px !important;
+                padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
                 z-index: 60 !important;
                 border-radius: 1.25rem 1.25rem 0 0 !important;
                 margin: 0 !important;
@@ -124,13 +143,13 @@
 <body class="bg-[#f8fafc] text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
     <!-- Top Navigation Bar (Elegan & Modern) -->
-    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg shadow-slate-950/25 sticky top-0 z-40 no-print border-b border-indigo-500/20 backdrop-blur-md" x-data="{ mobileMenuOpen: false }">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg shadow-slate-950/25 sticky top-0 z-40 no-print border-b border-indigo-500/20 backdrop-blur-md" x-data="{ mobileMenuOpen: false }" @toggle-mobile-menu.window="mobileMenuOpen = !mobileMenuOpen" @keydown.escape.window="mobileMenuOpen = false">
+        <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-2">
                 <!-- Brand & Logo -->
-                <div class="flex items-center space-x-3">
-                    <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 group">
-                        <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-emerald-500/20 ring-2 ring-emerald-400/30 group-hover:scale-105 transition-all duration-200">
+                <div class="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
+                    <a href="{{ route('dashboard') }}" class="flex items-center space-x-2.5 sm:space-x-3 group">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-emerald-500/20 ring-2 ring-emerald-400/30 group-hover:scale-105 transition-all duration-200 shrink-0">
                             @if($navLogo)
                                 <img src="{{ $navLogo }}" alt="Logo SDN 2 Karangsari" class="w-full h-full object-contain">
                             @else
@@ -138,28 +157,28 @@
                             @endif
                         </div>
                         <div>
-                            <span class="font-black text-base tracking-tight block leading-tight text-white group-hover:text-emerald-300 transition-colors">E-RAPORT</span>
-                            <span class="text-[10px] text-emerald-400 font-bold block leading-none tracking-widest mt-0.5 uppercase">SDN 2 KARANGSARI</span>
+                            <span class="font-black text-sm lg:text-base tracking-tight block leading-tight text-white group-hover:text-emerald-300 transition-colors">E-RAPORT</span>
+                            <span class="text-[9.5px] lg:text-[10px] text-emerald-400 font-bold block leading-none tracking-widest mt-0.5 uppercase">SDN 2 KARANGSARI</span>
                         </div>
                     </a>
                 </div>
 
                 <!-- Desktop Navigation Links -->
-                <nav class="hidden md:flex items-center space-x-1.5 text-xs font-semibold">
+                <nav class="hidden md:flex items-center space-x-1 lg:space-x-1.5 text-[11px] lg:text-xs font-semibold">
                     <!-- 1. Dashboard -->
-                    <a href="{{ route('dashboard') }}" class="px-3.5 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 {{ request()->routeIs('dashboard') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                    <a href="{{ route('dashboard') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ request()->routeIs('dashboard') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
                         <i class="fa-solid fa-house w-4 text-center {{ request()->routeIs('dashboard') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                         <span>Dashboard</span>
                     </a>
 
                     <!-- 2. Tombol Cepat: Input Nilai Langsung Sesuai Kelas Wali yang Login -->
-                    <a href="{{ route('input-nilai') }}" class="px-3.5 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-600 text-white font-black shadow-md border border-emerald-400/40 ring-1 ring-emerald-300/30' : 'text-emerald-300 hover:text-white hover:bg-white/10 font-bold' }}" title="Langsung Buka Lembar Nilai Rapor Kelas Saya">
+                    <a href="{{ route('input-nilai') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-600 text-white font-black shadow-md border border-emerald-400/40 ring-1 ring-emerald-300/30' : 'text-emerald-300 hover:text-white hover:bg-white/10 font-bold' }}" title="Langsung Buka Lembar Nilai Rapor Kelas Saya">
                         <i class="fa-solid fa-pen-to-square w-4 text-center {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-white' : 'text-emerald-400' }}"></i>
                         <span>Input Nilai</span>
                     </a>
 
                     <!-- 3. Absensi Harian -->
-                    <a href="{{ route('absensi-harian.index') }}" class="px-3.5 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                    <a href="{{ route('absensi-harian.index') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
                         <i class="fa-solid fa-calendar-check w-4 text-center {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                         <span>Absensi Harian</span>
                     </a>
@@ -167,7 +186,7 @@
                     <!-- 4. Dropdown Data Sekolah (Gabungan Kelas & Data Siswa) -->
                     <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                         <button @click="open = !open" type="button"
-                            class="px-3.5 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 focus:outline-none select-none {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                            class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 focus:outline-none select-none {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
                             <i class="fa-solid fa-school w-4 text-center {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                             <span>Data Sekolah</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-75 transition-transform duration-200" :class="{ 'rotate-180': open }"></i>
@@ -209,7 +228,7 @@
                     <!-- 5. Dropdown Menu Lainnya (Riwayat Cetak & Ringkasan Administrator) -->
                     <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                         <button @click="open = !open" type="button"
-                            class="px-3.5 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 focus:outline-none select-none {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                            class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 focus:outline-none select-none {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
                             <i class="fa-solid fa-ellipsis w-4 text-center {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                             <span>Lainnya</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-75 transition-transform duration-200" :class="{ 'rotate-180': open }"></i>
@@ -274,13 +293,13 @@
                 </nav>
 
                 <!-- User Profile & Action Buttons -->
-                <div class="flex items-center space-x-2.5">
+                <div class="flex items-center space-x-2 shrink-0">
                     <!-- User Pill Badge -->
-                    <a href="{{ route('profil.edit') }}" title="Pengaturan Profil & Sandi" class="flex items-center gap-2 py-1 px-2 sm:px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 transition group">
+                    <a href="{{ route('profil.edit') }}" title="Pengaturan Profil & Sandi" class="flex items-center gap-2 py-1 px-2 lg:px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 transition group">
                         <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 group-hover:from-emerald-400 group-hover:to-teal-300 text-white font-black text-xs flex items-center justify-center shadow-xs transition shrink-0">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
-                        <div class="hidden sm:block text-left">
+                        <div class="hidden lg:block text-left">
                             <span class="block text-xs font-bold leading-none text-white truncate max-w-[130px] group-hover:text-emerald-200 transition">{{ auth()->user()->name }}</span>
                             <span class="inline-block text-[10px] uppercase font-extrabold tracking-wider text-emerald-300 mt-0.5">
                                 {{ match (auth()->user()->role) {
@@ -423,7 +442,7 @@
     </header>
 
     <!-- Global Floating Toast Notification System (Modern, Auto-dismiss, Context-aware) -->
-    <div class="fixed top-20 right-4 sm:right-6 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none no-print">
+    <div class="fixed top-20 left-4 right-4 sm:left-auto sm:right-6 z-50 flex flex-col gap-3 sm:max-w-sm sm:w-full pointer-events-none no-print">
         @if(session('success'))
             @php
                 $msg = session('success');
@@ -613,7 +632,7 @@
 
     <!-- Mobile Bottom Navigation Bar (Khusus Tampilan HP / Smartphone) -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 text-slate-300 no-print pb-safe shadow-[0_-4px_25px_rgba(0,0,0,0.35)]">
-        <div class="grid grid-cols-5 h-15 max-w-md mx-auto items-center">
+        <div class="grid grid-cols-5 h-16 max-w-md mx-auto items-center">
             <!-- 1. Beranda / Dashboard -->
             <a href="{{ route('dashboard') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ request()->routeIs('dashboard') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
                 <i class="fa-solid fa-house text-base {{ request()->routeIs('dashboard') ? 'scale-110' : '' }}"></i>
@@ -640,11 +659,11 @@
                 <span class="text-[9.5px] mt-1 tracking-tight">Data Sekolah</span>
             </a>
 
-            <!-- 5. Lainnya (Riwayat Cetak & Pengaturan) -->
-            <a href="{{ route('raport.riwayat') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
-                <i class="fa-solid fa-ellipsis text-base {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') ? 'scale-110 text-emerald-400' : '' }}"></i>
-                <span class="text-[9.5px] mt-1 tracking-tight">Lainnya</span>
-            </a>
+            <!-- 5. Menu Lainnya (Buka Drawer Navigasi Lengkap: Siswa, Riwayat Cetak, Profil & Admin) -->
+            <button type="button" x-data @click="$dispatch('toggle-mobile-menu')" class="flex flex-col items-center justify-center py-1 transition duration-150 focus:outline-none {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') || request()->routeIs('profil.*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
+                <i class="fa-solid fa-bars text-base {{ request()->routeIs('raport.riwayat') || request()->routeIs('sekolah.*') || request()->routeIs('tahun-ajaran.*') || request()->routeIs('mapel.*') || request()->routeIs('users.*') || request()->routeIs('profil.*') ? 'scale-110 text-emerald-400' : '' }}"></i>
+                <span class="text-[9.5px] mt-1 tracking-tight">Menu</span>
+            </button>
         </div>
     </nav>
 

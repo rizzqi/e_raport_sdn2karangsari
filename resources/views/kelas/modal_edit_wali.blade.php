@@ -1,6 +1,6 @@
 <!-- Modal Edit Nama dan NIP Wali Kelas -->
 <div id="modalEditWaliKelas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 border border-slate-100">
         <div class="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
                 <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center">
@@ -8,7 +8,7 @@
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">{{ $kelas->nama }} &bull; TP {{ $kelas->tahunAjaran->nama_lengkap ?? '-' }}</p>
             </div>
-            <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+            <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.add('hidden')" class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center text-2xl leading-none shrink-0">&times;</button>
         </div>
 
         <form action="{{ route('kelas.update.wali', $kelas->id) }}" method="POST" class="space-y-4 mt-4">

@@ -47,14 +47,14 @@
     </div>
 
     <!-- Navigasi Tab Segmented Control -->
-    <div class="flex items-center border-b border-slate-200 bg-white px-3 pt-2 rounded-2xl shadow-xs">
+    <div class="flex items-center border-b border-slate-200 bg-white px-2 sm:px-3 pt-2 rounded-2xl shadow-xs overflow-x-auto scrollbar-none">
         <a href="{{ route('kelas.mutasi.index', ['tab' => 'kenaikan', 'kelas_asal_id' => $kelasAsalId]) }}"
-           class="flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition {{ $activeTab === 'kenaikan' ? 'border-indigo-600 text-indigo-700 bg-indigo-50/40 rounded-t-xl' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+           class="flex items-center gap-2 px-3.5 sm:px-5 py-3 text-xs font-bold border-b-2 whitespace-nowrap shrink-0 transition {{ $activeTab === 'kenaikan' ? 'border-indigo-600 text-indigo-700 bg-indigo-50/40 rounded-t-xl' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
             <i class="fa-solid fa-arrows-up-down text-sm"></i>
             <span>1. Kenaikan & Pindah Kelas</span>
         </a>
         <a href="{{ route('kelas.mutasi.index', ['tab' => 'kelulusan', 'kelas_lulus_id' => $kelasLulusId]) }}"
-           class="flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition {{ $activeTab === 'kelulusan' ? 'border-emerald-600 text-emerald-700 bg-emerald-50/40 rounded-t-xl' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+           class="flex items-center gap-2 px-3.5 sm:px-5 py-3 text-xs font-bold border-b-2 whitespace-nowrap shrink-0 transition {{ $activeTab === 'kelulusan' ? 'border-emerald-600 text-emerald-700 bg-emerald-50/40 rounded-t-xl' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
             <i class="fa-solid fa-user-graduate text-sm"></i>
             <span>2. Proses Kelulusan Siswa</span>
         </a>
@@ -74,7 +74,7 @@
                         <i class="fa-solid fa-filter text-indigo-600"></i> Pilih Kelas Asal:
                     </label>
                     <select name="kelas_asal_id" onchange="this.form.submit()"
-                            class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:bg-white transition min-w-[220px]">
+                            class="w-full sm:w-auto max-w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:bg-white transition sm:min-w-[220px]">
                         @foreach($kelasList as $k)
                             <option value="{{ $k->id }}" {{ (string)$kelasAsalId === (string)$k->id ? 'selected' : '' }}>
                                 {{ $k->nama }} ({{ $k->tahunAjaran->nama_lengkap ?? 'TP -' }}) - {{ $k->kelas_siswa_count }} Siswa
@@ -256,7 +256,7 @@
                         <i class="fa-solid fa-filter text-emerald-600"></i> Pilih Rombel Tingkat Akhir / Kelas:
                     </label>
                     <select name="kelas_lulus_id" onchange="this.form.submit()"
-                            class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition min-w-[220px]">
+                            class="w-full sm:w-auto max-w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition sm:min-w-[220px]">
                         @foreach($kelasList as $k)
                             <option value="{{ $k->id }}" {{ (string)$kelasLulusId === (string)$k->id ? 'selected' : '' }}>
                                 {{ $k->nama }} ({{ $k->tahunAjaran->nama_lengkap ?? 'TP -' }}) - {{ $k->kelas_siswa_count }} Siswa
@@ -317,7 +317,7 @@
                                 </span>
                             </label>
 
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <!-- Tombol Tetapkan LULUS -->
                                 <button type="submit" name="status" value="lulus"
                                         onclick="return konfirmasiKelulusan('lulus')"

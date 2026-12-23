@@ -24,7 +24,7 @@
                         <th class="py-3.5 px-3 w-12 text-center border-r border-slate-200">No</th>
                         <th class="py-3.5 px-4 min-w-[200px] border-r border-slate-200">Nama Peserta Didik</th>
                         <th class="py-3.5 px-3 w-28 text-center border-r border-slate-200">Nilai / Pred</th>
-                        <th class="py-3.5 px-4">Catatan Capaian Kompetensi (Otomatis)</th>
+                        <th class="py-3.5 px-4 min-w-[240px]">Catatan Capaian Kompetensi (Otomatis)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-medium">

@@ -1,11 +1,11 @@
 <!-- Modal Kosongkan / Reset Nilai Kelas Saat Terjadi Salah Input -->
-<div id="modalKosongkanNilai" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
+<div id="modalKosongkanNilai" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in duration-200">
 
         <!-- Header Modal -->
-        <div class="p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
+        <div class="p-4 sm:p-5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between shrink-0">
             <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg font-bold shadow-xs">
+                <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg font-bold shadow-xs shrink-0">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <div>
@@ -18,12 +18,12 @@
                 </div>
             </div>
             <button type="button" onclick="document.getElementById('modalKosongkanNilai').classList.add('hidden')"
-                class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center transition shadow-2xs">
+                class="w-9 h-9 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center transition shadow-2xs shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <form action="{{ route('nilai.kosongkan.kelas', $kelas->id) }}" method="POST" class="p-6 space-y-4">
+        <form action="{{ route('nilai.kosongkan.kelas', $kelas->id) }}" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
             @csrf
 
             <!-- Informasi Penjelasan -->

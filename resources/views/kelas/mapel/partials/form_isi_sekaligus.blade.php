@@ -157,7 +157,7 @@
                 <thead class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                     <tr>
                         <th class="py-3 px-3 w-12 text-center border-r border-slate-200">No</th>
-                        <th class="py-3 px-4 min-w-[210px] border-r border-slate-200">Nama Peserta Didik</th>
+                        <th class="py-3 px-3 sm:px-4 min-w-[135px] max-w-[165px] sm:min-w-[210px] sm:max-w-none sticky left-0 z-20 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
                         <th class="py-3 px-3 w-24 text-center border-r border-slate-200 bg-slate-50">Formatif</th>
                         <th class="py-3 px-3 w-20 text-center border-r border-slate-200 bg-amber-50/40">STS</th>
                         <th class="py-3 px-3 w-20 text-center border-r border-slate-200 bg-blue-50/40">SAS</th>
@@ -182,9 +182,9 @@
                             <td class="py-2.5 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                 {{ $idx + 1 }}
                             </td>
-                            <td class="py-2.5 px-4 border-r border-slate-200">
-                                <div class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                                    <span>{{ $ks->siswa->nama }}</span>
+                            <td class="py-2.5 px-3 sm:px-4 border-r border-slate-200 sticky left-0 z-10 bg-white max-w-[165px] sm:max-w-none shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                <div class="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
+                                    <span class="truncate sm:whitespace-normal" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</span>
                                     @if($isLocked)
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold">
                                             <i class="fa-solid fa-lock"></i> Terkunci

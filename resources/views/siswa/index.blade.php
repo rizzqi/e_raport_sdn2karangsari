@@ -231,9 +231,17 @@
                                     {{ $s->kelasSiswa->last()->kelas->nama ?? '-' }}
                                 </span>
                             @else
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 italic">
-                                    Belum Ada Kelas
-                                </span>
+                                @if(auth()->user()->isAdmin())
+                                    <button type="button" onclick="editSiswa({{ json_encode($s) }})"
+                                        class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition shadow-2xs"
+                                        title="Klik untuk menempatkan siswa ke kelas">
+                                        <i class="fa-solid fa-plus mr-1 text-amber-600"></i> Masukkan Kelas
+                                    </button>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 italic">
+                                        Belum Ada Kelas
+                                    </span>
+                                @endif
                             @endif
                         </div>
 
@@ -390,11 +398,11 @@
     </div>
 
     <!-- Modal Tambah Siswa -->
-    <div id="modalTambahSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+    <div id="modalTambahSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Tambah Siswa Baru</h3>
-                <button onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+                <button onclick="document.getElementById('modalTambahSiswa').classList.add('hidden')" class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center text-xl">&times;</button>
             </div>
 
             <form action="{{ route('siswa.store') }}" method="POST" class="space-y-4 mt-4">
@@ -478,11 +486,11 @@
     </div>
 
     <!-- Modal Edit Siswa -->
-    <div id="modalEditSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+    <div id="modalEditSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Ubah Data Siswa</h3>
-                <button onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+                <button onclick="document.getElementById('modalEditSiswa').classList.add('hidden')" class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center text-xl">&times;</button>
             </div>
 
             <form id="formEditSiswa" method="POST" class="space-y-4 mt-4">
@@ -615,10 +623,10 @@
                             <p class="text-xs font-semibold text-slate-700">Pilih file Excel (.xlsx) atau CSV (.csv)</p>
                             <p class="text-[11px] text-slate-400 mt-0.5">Maksimal ukuran file 10 MB</p>
                             <input type="file" name="file_excel" id="file_excel_input" accept=".xlsx,.csv,.txt"
-                                class="mt-2 text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer">
+                                class="mt-2 w-full max-w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer">
                         </div>
 
-                        <div class="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                             <div class="text-slate-600 text-[11px]">
                                 <span class="font-bold">Format Kolom:</span> Nama Siswa, NIS, NISN, Kelas
                             </div>
@@ -643,7 +651,7 @@
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <p class="text-[11px] text-slate-400">
                         NIS yang sudah ada akan diperbarui.
                     </p>

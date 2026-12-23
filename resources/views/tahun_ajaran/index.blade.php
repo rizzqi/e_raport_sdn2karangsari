@@ -84,7 +84,70 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- Tampilan Kartu Khusus HP -->
+            <div class="block md:hidden divide-y divide-slate-100">
+                @forelse($tahunAjaranList as $ta)
+                    @php
+                        $sumberLain = $sumberRombelList->filter(fn ($s) => $s->id !== $ta->id)->values();
+                        $defaultSumber = $sumberLain->firstWhere('tahun', $ta->tahun) ?? $sumberLain->first();
+                    @endphp
+                    <div class="p-4 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="font-bold text-sm text-slate-900">{{ $ta->tahun }} &middot; <span class="capitalize">{{ $ta->semester }}</span></p>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    @if($ta->kelas_count > 0)
+                                        <a href="{{ route('kelas.index', ['tahun_ajaran_id' => $ta->id]) }}" class="text-emerald-700 font-semibold underline">{{ $ta->kelas_count }} Kelas</a>
+                                    @else
+                                        <span class="text-amber-700 font-semibold">0 Kelas</span>
+                                    @endif
+                                </p>
+                            </div>
+                            @if($ta->aktif)
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap shrink-0">
+                                    <i class="fa-solid fa-check-circle mr-1 text-emerald-600"></i> Aktif
+                                </span>
+                            @else
+                                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
+                                    Tidak Aktif
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                            @if($sumberLain->isNotEmpty())
+                                <button type="button"
+                                    onclick="openSalinRombelModal({{ $ta->id }}, @js($ta->nama_lengkap), {{ $defaultSumber?->id ?? 'null' }})"
+                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer inline-flex items-center gap-1 {{ $ta->kelas_count === 0 ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-xs' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200' }}">
+                                    <i class="fa-solid fa-copy text-[11px]"></i>
+                                    <span>Salin Rombel</span>
+                                </button>
+                            @endif
+
+                            @if(!$ta->aktif)
+                                <form action="{{ route('tahun-ajaran.set-aktif', $ta->id) }}" method="POST" class="inline">
+                                    @csrf
+                                    <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition cursor-pointer">
+                                        Aktifkan
+                                    </button>
+                                </form>
+
+                                <form action="{{ route('tahun-ajaran.destroy', $ta->id) }}" method="POST" class="inline ml-auto" onsubmit="return confirm('Hapus tahun ajaran ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="px-2.5 py-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer" title="Hapus">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @empty
+                    <div class="p-6 text-center text-slate-400 text-xs">Belum ada tahun ajaran.</div>
+                @endforelse
+            </div>
+
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
                         <tr>
@@ -119,7 +182,7 @@
                                             <i class="fa-solid fa-check-circle mr-1 text-emerald-600"></i> Aktif
                                         </span>
                                     @else
-                                        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">
+                                        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500 whitespace-nowrap">
                                             Tidak Aktif
                                         </span>
                                     @endif
@@ -171,8 +234,8 @@
 
 @if($sumberRombelList->isNotEmpty())
     <!-- Modal Salin Rombel Antar Semester -->
-    <div id="modalSalinRombel" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl p-6 border border-slate-100">
+    <div id="modalSalinRombel" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 border border-slate-100">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">

@@ -440,7 +440,7 @@
                     <thead class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
                         <tr>
                             <th class="py-3.5 px-3 w-12 text-center border-r border-slate-200">No</th>
-                            <th class="py-3.5 px-4 min-w-[240px] border-r border-slate-200">Nama Peserta Didik</th>
+                            <th class="py-3.5 px-3 sm:px-4 min-w-[140px] max-w-[170px] sm:min-w-[240px] sm:max-w-none sticky left-0 z-20 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">Nama Peserta Didik</th>
                             <th class="py-3.5 px-3 w-36 text-center border-r border-slate-200 bg-slate-50">
                                 <div>Rata Formatif</div>
                                 <div class="text-[9px] text-slate-400 font-medium lowercase">referensi</div>
@@ -469,9 +469,9 @@
                                 <td class="py-3 px-3 text-center font-bold text-slate-400 border-r border-slate-200">
                                     {{ $idx + 1 }}
                                 </td>
-                                <td class="py-3 px-4 border-r border-slate-200">
-                                    <div class="font-bold text-slate-900 text-sm">{{ $ks->siswa->nama }}</div>
-                                    <div class="text-[11px] text-slate-400 font-mono mt-0.5">
+                                <td class="py-3 px-3 sm:px-4 border-r border-slate-200 sticky left-0 z-10 bg-white max-w-[170px] sm:max-w-none shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                                    <div class="font-bold text-slate-900 text-xs sm:text-sm truncate sm:whitespace-normal" title="{{ $ks->siswa->nama }}">{{ $ks->siswa->nama }}</div>
+                                    <div class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5 truncate">
                                         NIS: {{ $ks->siswa->nis ?? '-' }} &bull; NISN: {{ $ks->siswa->nisn ?? '-' }}
                                     </div>
                                 </td>

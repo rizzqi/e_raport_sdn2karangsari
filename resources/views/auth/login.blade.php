@@ -77,17 +77,17 @@
     {{-- ========================================================================= --}}
     {{-- BAGIAN ATAS: LOGO & IDENTITAS INSTANSI (TANPA TAHUN AJARAN)                --}}
     {{-- ========================================================================= --}}
-    <header class="relative z-20 w-full px-6 pt-6 sm:px-12 sm:pt-8 flex items-center justify-between">
+    <header class="relative z-20 w-full px-4 pt-4 sm:px-12 sm:pt-8 flex items-center justify-between">
         {{-- Pill Brand Header (Putih dengan Logo & Nama Sekolah) --}}
-        <div class="inline-flex items-center gap-3.5 rounded-full bg-white px-5 py-2.5 shadow-xl shadow-black/15 ring-1 ring-slate-100/90">
-            <div class="size-11 sm:size-12 shrink-0 overflow-hidden rounded-full bg-slate-50 p-1 flex items-center justify-center">
+        <div class="inline-flex items-center gap-3 sm:gap-3.5 rounded-full bg-white px-4 py-2 sm:px-5 sm:py-2.5 shadow-xl shadow-black/15 ring-1 ring-slate-100/90 max-w-full">
+            <div class="size-10 sm:size-12 shrink-0 overflow-hidden rounded-full bg-slate-50 p-1 flex items-center justify-center">
                 <img src="{{ $logoUrl }}" alt="Logo SDN 2 Karangsari" class="h-full w-full object-contain">
             </div>
-            <div class="border-l border-slate-200 pl-3">
-                <h1 class="text-sm sm:text-base font-black uppercase tracking-wider text-[#0a2558]">
+            <div class="border-l border-slate-200 pl-3 min-w-0">
+                <h1 class="text-xs sm:text-base font-black uppercase tracking-wider text-[#0a2558] truncate">
                     SDN 2 KARANGSARI
                 </h1>
-                <p class="text-[11px] sm:text-xs font-medium text-slate-500">
+                <p class="text-[10px] sm:text-xs font-medium text-slate-500 truncate">
                     Kecamatan Sempu, Kabupaten Banyuwangi
                 </p>
             </div>
@@ -99,7 +99,7 @@
     {{-- ========================================================================= --}}
     {{-- KONTEN UTAMA: HERO SAMBUTAN DI KIRI & FLOATING KARTU LOGIN DI KANAN        --}}
     {{-- ========================================================================= --}}
-    <main class="relative z-10 w-full max-w-7xl mx-auto px-6 py-8 sm:px-12 lg:py-12 flex flex-col lg:flex-row items-center justify-between gap-10 lg:gap-14 flex-1 my-auto">
+    <main class="relative z-10 w-full max-w-7xl mx-auto px-4 py-6 sm:px-12 lg:py-12 flex flex-col-reverse lg:flex-row items-center justify-between gap-8 lg:gap-14 flex-1 my-auto">
         
         {{-- SISI KIRI: Headline Selamat Datang & Informasi Sistem --}}
         <div class="w-full lg:max-w-xl text-white">
@@ -254,7 +254,11 @@
                             <input type="checkbox" name="remember" class="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mr-2">
                             <span class="font-medium text-slate-600">Ingat Saya</span>
                         </label>
-                        <span class="font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">Lupa Kata Sandi?</span>
+                        <button type="button" onclick="document.getElementById('info-lupa-sandi').classList.toggle('hidden')" class="font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">Lupa Kata Sandi?</button>
+                    </div>
+                    <div id="info-lupa-sandi" class="hidden rounded-xl border border-blue-200 bg-blue-50 p-2.5 text-[11px] text-blue-900 leading-relaxed">
+                        <i class="fa-solid fa-circle-info text-blue-600 mr-1"></i>
+                        Silakan hubungi <strong>Administrator Sekolah</strong> untuk mereset kata sandi akun Anda melalui menu <em>Kelola Pengguna</em>.
                     </div>
 
                     <button type="submit"

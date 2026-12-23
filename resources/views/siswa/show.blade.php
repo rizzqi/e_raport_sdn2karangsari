@@ -6,19 +6,19 @@
 <div class="space-y-6">
 
     <!-- Top Navigation / Breadcrumbs -->
-    <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500">
-            <a href="{{ route('siswa.index') }}" class="hover:text-emerald-700 transition flex items-center gap-1.5 font-medium">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 min-w-0">
+            <a href="{{ route('siswa.index') }}" class="hover:text-emerald-700 transition flex items-center gap-1.5 font-medium shrink-0">
                 <i class="fa-solid fa-arrow-left text-xs"></i>
-                <span>Kembali ke Daftar Siswa</span>
+                <span>Daftar Siswa</span>
             </a>
-            <span class="text-slate-300">/</span>
-            <span class="text-slate-800 font-semibold truncate max-w-[200px] sm:max-w-xs">{{ $siswa->nama }}</span>
+            <span class="text-slate-300 shrink-0">/</span>
+            <span class="text-slate-800 font-semibold truncate max-w-[160px] sm:max-w-xs">{{ $siswa->nama }}</span>
         </div>
 
         @if(auth()->user()->isAdmin())
             <button type="button" onclick="document.getElementById('modalEditSiswa').classList.remove('hidden')"
-                class="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition">
+                class="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition shrink-0">
                 <i class="fa-solid fa-pen-to-square"></i>
                 <span>Edit Siswa</span>
             </button>
@@ -206,8 +206,8 @@
 
 @if(auth()->user()->isAdmin())
     <!-- Modal Edit Siswa Sederhana -->
-    <div id="modalEditSiswa" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+    <div id="modalEditSiswa" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-base text-slate-900">Edit Data Siswa</h3>
                 <button type="button" onclick="document.getElementById('modalEditSiswa').classList.add('hidden')"
