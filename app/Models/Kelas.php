@@ -131,6 +131,38 @@ class Kelas extends Model
         return $this->belongsTo(TahunAjaran::class);
     }
 
+    /**
+     * Semester default berdasarkan tahun ajaran kelas.
+     */
+    public function semesterDefault(): string
+    {
+        return $this->tahunAjaran?->semesterDefault() ?? 'ganjil';
+    }
+
+    /**
+     * Tahun kalender default berdasarkan tahun ajaran kelas dan semester.
+     */
+    public function tahunKalenderDefault(?string $semester = null): int
+    {
+        $resolvedSemester = $semester !== null && trim($semester) !== ''
+            ? strtolower(trim($semester))
+            : $this->semesterDefault();
+
+        return $this->tahunAjaran?->tahunKalenderDefault($resolvedSemester) ?? now()->year;
+    }
+
+    /**
+     * Bulan default berdasarkan tahun ajaran kelas dan semester.
+     */
+    public function bulanDefault(?string $semester = null): int
+    {
+        $resolvedSemester = $semester !== null && trim($semester) !== ''
+            ? strtolower(trim($semester))
+            : $this->semesterDefault();
+
+        return TahunAjaran::bulanDefaultUntukSemester($resolvedSemester);
+    }
+
     public function wali(): BelongsTo
     {
         return $this->belongsTo(User::class, 'wali_id');

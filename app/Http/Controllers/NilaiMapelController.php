@@ -127,8 +127,10 @@ class NilaiMapelController extends Controller
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $tahunAjaran = $kelas->tahunAjaran;
 
-        $semester = strtolower($tahunAjaran->semester ?? 'ganjil');
-        $tahun = (int) $request->input('tahun', now()->year);
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         // Tentukan daftar bulan sesuai semester aktif
         $bulanSemester = $this->getBulanSemester($semester);
@@ -629,8 +631,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $stsData = $request->input('sts', []);
         $sasData = $request->input('sas', []);
         $catatanData = $request->input('catatan', []);
@@ -802,8 +809,11 @@ class NilaiMapelController extends Controller
         $ksId = (int) $validated['kelas_siswa_id'];
         abort_unless($kelas->kelasSiswa()->where('id', $ksId)->exists(), 404);
 
-        $tahun = (int) ($validated['tahun'] ?? now()->year);
-        $semester = strtolower((string) ($validated['semester'] ?? ($kelas->tahunAjaran->semester ?? 'ganjil')));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = isset($validated['semester']) && $validated['semester'] !== ''
+            ? strtolower((string) $validated['semester'])
+            : $kelas->semesterDefault();
+        $tahun = (int) ($validated['tahun'] ?? $kelas->tahunKalenderDefault($semester));
         $resetOtomatis = $request->boolean('reset_otomatis');
 
         $rapor = NilaiRaporMapel::firstOrNew([
@@ -875,9 +885,12 @@ class NilaiMapelController extends Controller
         $ksId = (int) $validated['kelas_siswa_id'];
         abort_unless($kelas->kelasSiswa()->where('id', $ksId)->exists(), 404);
 
+        $kelas->loadMissing('tahunAjaran');
         $mode = $validated['mode'];
-        $tahun = (int) ($validated['tahun'] ?? now()->year);
-        $semester = strtolower((string) ($validated['semester'] ?? ($kelas->tahunAjaran->semester ?? 'ganjil')));
+        $semester = isset($validated['semester']) && $validated['semester'] !== ''
+            ? strtolower((string) $validated['semester'])
+            : $kelas->semesterDefault();
+        $tahun = (int) ($validated['tahun'] ?? $kelas->tahunKalenderDefault($semester));
         $val = isset($validated['nilai']) && $validated['nilai'] !== null ? round((float) $validated['nilai'], 1) : null;
 
         $raporCek = NilaiRaporMapel::where('kelas_siswa_id', $ksId)
@@ -1111,7 +1124,9 @@ class NilaiMapelController extends Controller
             'ekskul.*.*.keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $tahun = (int) ($validated['tahun'] ?? now()->year);
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $kelas->semesterDefault();
+        $tahun = (int) ($validated['tahun'] ?? $kelas->tahunKalenderDefault($semester));
         $validKsIds = KelasSiswa::where('kelas_id', $kelas->id)->pluck('id')->all();
         $validEkskulIds = Ekstrakurikuler::pluck('id')->all();
         $ekskulInput = $request->input('ekskul', []);
@@ -1210,8 +1225,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $formatifData = $request->input('formatif', []);
         $praktikData = $request->input('praktik', []); // Khusus PJOK (formatif & praktikum setiap bulan)
         $praktik1Data = $request->input('praktik_1', []); // Khusus Agama (Pra-UTS)
@@ -2806,8 +2826,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $utsData = $request->input('sts', $request->input('uts', []));
         $submitMode = $request->input('submit_mode', 'stay');
 
@@ -2830,8 +2855,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $uasData = $request->input('sas', $request->input('uas', []));
         $submitMode = $request->input('submit_mode', 'stay');
 
@@ -2957,8 +2987,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $catatanData = $request->input('catatan', []);
 
         $sekolah = $kelas->sekolah ?? Sekolah::first();
@@ -3019,8 +3054,13 @@ class NilaiMapelController extends Controller
         $this->authorizeAkses($kelas, false);
         $this->ensureKelasSiswaInKelas($kelas, $kelasSiswa);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $catatanMapel = $request->input('catatan', []);
         $action = $request->input('action', 'simpan');
 
@@ -3212,8 +3252,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         $ksIds = $kelas->kelasSiswa()->pluck('id');
 
@@ -3244,8 +3289,13 @@ class NilaiMapelController extends Controller
             abort(403, 'Hanya Administrator yang berhak membuka kunci nilai.');
         }
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', 'ganjil'));
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         $ksIds = $kelas->kelasSiswa()->pluck('id');
 
@@ -3280,8 +3330,10 @@ class NilaiMapelController extends Controller
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $siswa = $kelasSiswa->siswa;
         $tahunAjaran = $kelas->tahunAjaran;
-        $semester = strtolower($tahunAjaran->semester ?? 'ganjil');
-        $tahun = (int) $request->input('tahun', now()->year);
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         $bulanSemester = $this->getBulanSemester($semester);
         $guruPengampu = $kelas->guruPengampu->firstWhere('mapel_id', $mapel->id);
@@ -3450,15 +3502,21 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas);
 
-        $mode = strtolower((string) $request->input('mode', 'bulan'));
-        $bulan = (int) $request->input('bulan', now()->month);
-        $tahun = (int) $request->input('tahun', now()->year);
-
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $guruPengampu = $kelas->guruPengampu->firstWhere('mapel_id', $mapel->id);
         $kkm = $kelas->getKkmForMapel($mapel);
-        $semester = strtolower($request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil'));
+
+        $mode = strtolower((string) $request->input('mode', 'bulan'));
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
+        $bulan = $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $kelas->bulanDefault($semester);
 
         $kelasSiswaList = $kelas->kelasSiswa()
             ->with(['siswa'])
@@ -3660,10 +3718,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil'));
-
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $guruPengampu = $kelas->guruPengampu->firstWhere('mapel_id', $mapel->id);
         $kkm = $kelas->getKkmForMapel($mapel);
@@ -3763,10 +3824,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil'));
-
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $guruPengampu = $kelas->guruPengampu->firstWhere('mapel_id', $mapel->id);
         $kkm = $kelas->getKkmForMapel($mapel);
@@ -3866,10 +3930,13 @@ class NilaiMapelController extends Controller
     {
         $this->authorizeAkses($kelas);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $semester = strtolower($request->input('semester', $kelas->tahunAjaran->semester ?? 'ganjil'));
-
         $kelas->load(['tahunAjaran', 'wali', 'sekolah', 'mapelKkm']);
+        $semester = $request->filled('semester')
+            ? strtolower((string) $request->input('semester'))
+            : $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $guruPengampu = $kelas->guruPengampu->firstWhere('mapel_id', $mapel->id);
         $kkm = $kelas->getKkmForMapel($mapel);

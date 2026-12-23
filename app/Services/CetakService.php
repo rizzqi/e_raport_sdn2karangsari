@@ -80,12 +80,15 @@ class CetakService
      */
     public function cekKelengkapanCetak(Kelas $kelas, string $jenis, array $options = [], ?User $user = null): array
     {
+        $kelas->loadMissing('tahunAjaran');
         $cakupan = $options['cakupan'] ?? 'kelas';
         $kelasSiswaId = ! empty($options['kelas_siswa_id']) ? (int) $options['kelas_siswa_id'] : null;
         $filterMapelId = ! empty($options['mapel_id']) ? (int) $options['mapel_id'] : null;
-        $tahun = (int) ($options['tahun'] ?? now()->year);
-        $bulan = (int) ($options['bulan'] ?? now()->month);
-        $semester = strtolower((string) ($options['semester'] ?? ($kelas->tahunAjaran->semester ?? 'ganjil')));
+        $semester = isset($options['semester']) && trim((string) $options['semester']) !== ''
+            ? strtolower((string) $options['semester'])
+            : $kelas->semesterDefault();
+        $tahun = (int) ($options['tahun'] ?? $kelas->tahunKalenderDefault($semester));
+        $bulan = (int) ($options['bulan'] ?? $kelas->bulanDefault($semester));
 
         $kelasList = $this->resolveTargetKelasList($kelas, $cakupan, $user);
 
@@ -279,7 +282,7 @@ class CetakService
         $result = [];
 
         foreach ($kelasList as $kelas) {
-            $semester = strtolower((string) ($kelas->tahunAjaran->semester ?? 'ganjil'));
+            $semester = $kelas->semesterDefault();
             $bulanSemester = NilaiFormatifBulananController::getBulanSemester($semester);
             $bulanKeys = array_keys($bulanSemester);
 
@@ -365,7 +368,7 @@ class CetakService
         $result = [];
 
         foreach ($kelasList as $kelas) {
-            $semester = strtolower((string) ($kelas->tahunAjaran->semester ?? 'ganjil'));
+            $semester = $kelas->semesterDefault();
             $mapels = $kelas->mataPelajaran();
             if ($filterMapelId !== null) {
                 $mapels = $mapels->where('id', $filterMapelId)->values();

@@ -43,8 +43,8 @@ class NilaiController extends Controller
 
         $periode = $request->input('periode', 'sts');
         $kelas->loadMissing('tahunAjaran');
-        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
-        $tahunAktif = now()->year;
+        $semesterAktif = $kelas->semesterDefault();
+        $tahunAktif = $kelas->tahunKalenderDefault($semesterAktif);
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->get();
 
@@ -108,8 +108,8 @@ class NilaiController extends Controller
         $sumatifData = $request->input('sumatif', []);
         $predikatData = $request->input('predikat', []);
         $kelas->loadMissing('tahunAjaran');
-        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
-        $tahunAktif = now()->year;
+        $semesterAktif = $kelas->semesterDefault();
+        $tahunAktif = $kelas->tahunKalenderDefault($semesterAktif);
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->get();
         $ekskulInput = $request->input('ekskul', []);
@@ -289,8 +289,8 @@ class NilaiController extends Controller
 
         $mapelId = $request->input('mapel_id');
         $kelas->loadMissing('tahunAjaran');
-        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
-        $tahunAktif = now()->year;
+        $semesterAktif = $kelas->semesterDefault();
+        $tahunAktif = $kelas->tahunKalenderDefault($semesterAktif);
         $mapels = $kelas->mataPelajaran();
         $activeMapel = $mapelId ? $mapels->firstWhere('id', (int) $mapelId) : $mapels->first();
 
@@ -361,8 +361,8 @@ class NilaiController extends Controller
             ->values();
 
         $kelas->loadMissing('tahunAjaran');
-        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
-        $tahunAktif = now()->year;
+        $semesterAktif = $kelas->semesterDefault();
+        $tahunAktif = $kelas->tahunKalenderDefault($semesterAktif);
         $mapels = $kelas->mataPelajaran();
         $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));
 
@@ -557,8 +557,8 @@ class NilaiController extends Controller
         }
 
         $kelas->loadMissing('tahunAjaran');
-        $semesterAktif = strtolower($kelas->tahunAjaran?->semester ?? 'ganjil');
-        $tahunAktif = now()->year;
+        $semesterAktif = $kelas->semesterDefault();
+        $tahunAktif = $kelas->tahunKalenderDefault($semesterAktif);
         $mapels = $kelas->mataPelajaran();
         $pembiasaans = Pembiasaan::aktif()->orderBy('urutan')->get();
 
@@ -938,7 +938,7 @@ class NilaiController extends Controller
         $this->authorizeAksesKelas($kelas);
 
         $kelas->load(['tahunAjaran', 'wali', 'sekolah']);
-        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $semester = $kelas->semesterDefault();
         $periode = $semester === 'genap' ? 'sas' : 'sts';
 
         $kelasSiswaList = $kelas->kelasSiswa()
@@ -1022,8 +1022,11 @@ class NilaiController extends Controller
     {
         $this->authorizeAksesKelas($kelas);
 
-        $tahun = (int) ($request->input('tahun', now()->year));
-        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         $bulanList = $semester === 'genap'
             ? [1, 2, 3, 4, 5, 6]

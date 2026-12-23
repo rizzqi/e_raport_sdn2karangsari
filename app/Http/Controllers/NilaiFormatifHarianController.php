@@ -62,20 +62,19 @@ class NilaiFormatifHarianController extends Controller
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $tahunAjaran = $kelas->tahunAjaran;
 
-        $semester = strtolower($tahunAjaran->semester ?? 'ganjil');
-        $tahun = (int) $request->input('tahun', now()->year);
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
 
         $daftarBulanSemester = $semester === 'genap'
             ? [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni']
             : [7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
 
-        $defaultBulan = $semester === 'genap' ? 1 : 7;
-        $currMonth = now()->month;
-        if (isset($daftarBulanSemester[$currMonth])) {
-            $defaultBulan = $currMonth;
-        }
-
-        $bulan = (int) $request->input('bulan', $defaultBulan);
+        $defaultBulan = $kelas->bulanDefault($semester);
+        $bulan = $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $defaultBulan;
         if (! isset($daftarBulanSemester[$bulan])) {
             $bulan = $defaultBulan;
         }
@@ -480,8 +479,14 @@ class NilaiFormatifHarianController extends Controller
     {
         $this->authorizeAkses($kelas, false);
 
-        $tahun = (int) $request->input('tahun', now()->year);
-        $bulan = (int) $request->input('bulan', now()->month);
+        $kelas->loadMissing('tahunAjaran');
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
+        $bulan = $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $kelas->bulanDefault($semester);
         $nilaiData = $request->input('nilai', []); // [penilaian_id => [kelas_siswa_id => score]]
 
         $penilaianList = PenilaianFormatifHarian::where('kelas_id', $kelas->id)
@@ -626,11 +631,12 @@ class NilaiFormatifHarianController extends Controller
             'nilai.max' => 'Nilai maksimal adalah 100.',
         ]);
 
+        $kelas->loadMissing('tahunAjaran');
         $ksId = (int) $validated['kelas_siswa_id'];
         $penilaianId = (int) $validated['penilaian_id'];
-        $tahun = (int) ($validated['tahun'] ?? now()->year);
+        $semester = $kelas->semesterDefault();
+        $tahun = (int) ($validated['tahun'] ?? $kelas->tahunKalenderDefault($semester));
         $bulan = (int) $validated['bulan'];
-        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
 
         abort_unless($kelas->kelasSiswa()->where('id', $ksId)->exists(), 404);
         $penilaian = PenilaianFormatifHarian::where('id', $penilaianId)
@@ -738,8 +744,9 @@ class NilaiFormatifHarianController extends Controller
      */
     protected function sinkronisasiRataRataBulanan(Kelas $kelas, MataPelajaran $mapel, int $tahun, int $bulan): void
     {
+        $kelas->loadMissing('tahunAjaran');
         $kelasSiswaList = $kelas->kelasSiswa;
-        $semester = strtolower($kelas->tahunAjaran->semester ?? 'ganjil');
+        $semester = $kelas->semesterDefault();
 
         foreach ($kelasSiswaList as $ks) {
             HitungNilaiService::syncFormatifToRaporMapel($ks, $mapel, $tahun, $semester);
@@ -757,9 +764,13 @@ class NilaiFormatifHarianController extends Controller
         $sekolah = $kelas->sekolah ?? Sekolah::first();
         $tahunAjaran = $kelas->tahunAjaran;
 
-        $semester = strtolower($tahunAjaran->semester ?? 'ganjil');
-        $tahun = (int) $request->input('tahun', now()->year);
-        $bulan = (int) $request->input('bulan', now()->month);
+        $semester = $kelas->semesterDefault();
+        $tahun = $request->filled('tahun')
+            ? (int) $request->input('tahun')
+            : $kelas->tahunKalenderDefault($semester);
+        $bulan = $request->filled('bulan')
+            ? (int) $request->input('bulan')
+            : $kelas->bulanDefault($semester);
         $namaBulan = NilaiFormatifBulanan::NAMA_BULAN[$bulan] ?? "Bulan {$bulan}";
 
         $kelasSiswaList = $kelas->kelasSiswa()
