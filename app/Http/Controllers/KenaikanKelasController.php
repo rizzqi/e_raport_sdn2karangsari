@@ -6,6 +6,7 @@ use App\Models\Kelas;
 use App\Models\KelasSiswa;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\DataTerkaitService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,7 +92,7 @@ class KenaikanKelasController extends Controller
     /**
      * Proses kenaikan kelas atau pemindahan rombel siswa secara massal.
      */
-    public function prosesKenaikan(Request $request): RedirectResponse
+    public function prosesKenaikan(Request $request, DataTerkaitService $dataTerkait): RedirectResponse
     {
         $request->validate([
             'kelas_asal_id' => 'required|exists:kelas,id',
@@ -105,7 +106,8 @@ class KenaikanKelasController extends Controller
         ]);
 
         $count = 0;
-        DB::transaction(function () use ($request, &$count) {
+        $retainedCount = 0;
+        DB::transaction(function () use ($request, $dataTerkait, &$count, &$retainedCount) {
             $targetKelasId = (int) $request->input('kelas_tujuan_id');
             $asalKelasId = (int) $request->input('kelas_asal_id');
             $mode = $request->input('mode', 'naik');
@@ -120,11 +122,19 @@ class KenaikanKelasController extends Controller
                     'siswa_id' => $siswaId,
                 ]);
 
-                // Jika mode pindah rombel, keluarkan siswa dari kelas asal
+                // Jika mode pindah rombel, keluarkan siswa dari kelas asal kecuali sudah memiliki data akademik
                 if ($mode === 'pindah') {
-                    KelasSiswa::where('kelas_id', $asalKelasId)
+                    $enrolmentAsal = KelasSiswa::where('kelas_id', $asalKelasId)
                         ->where('siswa_id', $siswaId)
-                        ->delete();
+                        ->first();
+
+                    if ($enrolmentAsal) {
+                        if ($dataTerkait->hasDataForKelasSiswa([$enrolmentAsal->id])) {
+                            $retainedCount++;
+                        } else {
+                            $enrolmentAsal->delete();
+                        }
+                    }
                 }
 
                 $count++;
@@ -135,10 +145,16 @@ class KenaikanKelasController extends Controller
         $kelasTujuan = Kelas::findOrFail($request->input('kelas_tujuan_id'));
         $aksiText = $request->input('mode') === 'pindah' ? 'dipindahkan' : 'dinaikkan';
 
-        return redirect()->route('kelas.mutasi.index', [
+        $redirect = redirect()->route('kelas.mutasi.index', [
             'tab' => 'kenaikan',
             'kelas_asal_id' => $request->input('kelas_tujuan_id'),
         ])->with('success', "Sebanyak {$count} siswa berhasil {$aksiText} dari {$kelasAsal->nama} ke {$kelasTujuan->nama}.");
+
+        if ($retainedCount > 0) {
+            $redirect->with('warning', "{$retainedCount} siswa tetap dipertahankan di {$kelasAsal->nama} karena sudah memiliki data akademik pada kelas tersebut.");
+        }
+
+        return $redirect;
     }
 
     /**

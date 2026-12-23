@@ -7,6 +7,7 @@ use App\Models\KelasGuru;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\DataTerkaitService;
 use App\Services\SalinRombelSemesterService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -298,8 +299,16 @@ class KelasController extends Controller
         return redirect()->back()->with('success', "KKM mata pelajaran untuk rombel {$kelas->nama} berhasil disimpan.");
     }
 
-    public function destroy(Kelas $kelas): RedirectResponse
+    public function destroy(Kelas $kelas, DataTerkaitService $dataTerkait): RedirectResponse
     {
+        $kelasSiswaIds = $kelas->kelasSiswa()->pluck('id');
+        $blocking = $dataTerkait->getBlockingLabelsForKelasSiswa($kelasSiswaIds);
+        if ($blocking !== []) {
+            $detail = implode(', ', $blocking);
+
+            return back()->with('error', "Kelas {$kelas->nama} tidak dapat dihapus karena masih memiliki data akademik siswa ({$detail}).");
+        }
+
         $kelas->delete();
 
         return redirect()->route('kelas.index')->with('success', 'Kelas berhasil dihapus.');
@@ -310,6 +319,8 @@ class KelasController extends Controller
      */
     public function daftarHadir(Request $request, Kelas $kelas): View
     {
+        $this->authorize('view', $kelas);
+
         $data = $this->prepareDaftarHadirData($request, $kelas);
         $data['mapelList'] = $kelas->mataPelajaran();
         $data['semuaGuru'] = $this->getDaftarSemuaGuru($kelas);
@@ -327,6 +338,8 @@ class KelasController extends Controller
      */
     public function kartuPeserta(Request $request, Kelas $kelas): View
     {
+        $this->authorize('view', $kelas);
+
         $periode = strtolower($request->query('periode', 'sts'));
         if (! in_array($periode, ['sts', 'sas'], true)) {
             $periode = 'sts';
@@ -387,6 +400,8 @@ class KelasController extends Controller
      */
     public function downloadDaftarHadirExcel(Request $request, Kelas $kelas): Response
     {
+        $this->authorize('view', $kelas);
+
         $data = $this->prepareDaftarHadirData($request, $kelas);
 
         $namaFileLabel = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $kelas->nama));

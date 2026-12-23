@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KelasSiswa;
 use App\Models\TahunAjaran;
+use App\Services\DataTerkaitService;
 use App\Services\SalinRombelSemesterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -134,10 +136,18 @@ class TahunAjaranController extends Controller
         );
     }
 
-    public function destroy(TahunAjaran $tahunAjaran): RedirectResponse
+    public function destroy(TahunAjaran $tahunAjaran, DataTerkaitService $dataTerkait): RedirectResponse
     {
         if ($tahunAjaran->aktif) {
             return back()->with('error', 'Tidak dapat menghapus tahun ajaran yang sedang aktif.');
+        }
+
+        $kelasSiswaIds = KelasSiswa::whereIn('kelas_id', $tahunAjaran->kelas()->select('id'))->pluck('id');
+        $blocking = $dataTerkait->getBlockingLabelsForKelasSiswa($kelasSiswaIds);
+        if ($blocking !== []) {
+            $detail = implode(', ', $blocking);
+
+            return back()->with('error', "Tahun ajaran {$tahunAjaran->nama_lengkap} tidak dapat dihapus karena masih memiliki data akademik siswa ({$detail}).");
         }
 
         $tahunAjaran->delete();
