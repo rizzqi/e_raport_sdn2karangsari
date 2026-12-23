@@ -11,9 +11,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([
-            MasterDataSeeder::class,
-            DemoDataSeeder::class,
-        ]);
+        $this->call(MasterDataSeeder::class);
+
+        if (! app()->isProduction()) {
+            $this->call(DemoDataSeeder::class);
+        }
     }
 }

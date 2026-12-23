@@ -7,33 +7,19 @@ use App\Models\KelasGuru;
 use App\Models\MataPelajaran;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class PenugasanGuruSeeder extends Seeder
 {
+    use SeedsDefaultUsers;
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
         // 1. Akun Guru Mata Pelajaran Khusus (Non-Wali)
-        $guruAgama = User::firstOrCreate(
-            ['email' => 'agama@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Asrofi, S.Pd.I',
-                'password' => Hash::make('password'),
-                'role' => 'guru',
-            ]
-        );
-
-        $guruPjok = User::firstOrCreate(
-            ['email' => 'pjok@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Wanto, S.Pd',
-                'password' => Hash::make('password'),
-                'role' => 'guru',
-            ]
-        );
+        $guruAgama = $this->firstOrCreateSeededUser('agama@sdn2karangsari.sch.id', 'Asrofi, S.Pd.I', 'guru');
+        $guruPjok = $this->firstOrCreateSeededUser('pjok@sdn2karangsari.sch.id', 'Wanto, S.Pd', 'guru');
 
         // Cari mata pelajaran Agama & PJOK
         $mapelAgama = MataPelajaran::where('nama', 'like', '%Agama%')->first();

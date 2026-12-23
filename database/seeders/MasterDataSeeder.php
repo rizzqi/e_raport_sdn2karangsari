@@ -9,53 +9,22 @@ use App\Models\MataPelajaran;
 use App\Models\Pembiasaan;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class MasterDataSeeder extends Seeder
 {
+    use SeedsDefaultUsers;
+
     /**
      * Run the database seeds for production master data.
      */
     public function run(): void
     {
         // 1. Users Awal (Admin & Kepsek)
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Administrator Sekolah',
-                'password' => Hash::make('password'),
-                'role' => 'admin',
-            ]
-        );
-
-        $kepsek = User::firstOrCreate(
-            ['email' => 'kepsek@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Hj. Siti Aminah, S.Pd., M.Pd.',
-                'password' => Hash::make('password'),
-                'role' => 'kepsek',
-            ]
-        );
-
-        $wali1 = User::firstOrCreate(
-            ['email' => 'wali1@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Dewi Lestari, S.Pd.',
-                'password' => Hash::make('password'),
-                'role' => 'wali',
-            ]
-        );
-
-        $wali4 = User::firstOrCreate(
-            ['email' => 'wali4@sdn2karangsari.sch.id'],
-            [
-                'name' => 'Budi Santoso, S.Pd.',
-                'password' => Hash::make('password'),
-                'role' => 'wali',
-            ]
-        );
+        $this->firstOrCreateSeededUser('admin@sdn2karangsari.sch.id', 'Administrator Sekolah', 'admin');
+        $this->firstOrCreateSeededUser('kepsek@sdn2karangsari.sch.id', 'Hj. Siti Aminah, S.Pd., M.Pd.', 'kepsek');
+        $wali1 = $this->firstOrCreateSeededUser('wali1@sdn2karangsari.sch.id', 'Dewi Lestari, S.Pd.', 'wali');
+        $wali4 = $this->firstOrCreateSeededUser('wali4@sdn2karangsari.sch.id', 'Budi Santoso, S.Pd.', 'wali');
 
         // 2. Profil Sekolah
         $sekolah = Sekolah::firstOrCreate(
