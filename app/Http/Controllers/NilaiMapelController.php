@@ -29,43 +29,57 @@ use Illuminate\View\View;
 class NilaiMapelController extends Controller
 {
     /**
-     * Entry Point Cepat: Tombol "Input Nilai" langsung membuka Nilai Rapor sesuai kelas wali kelas yang login.
+     * Entry Point Cepat: Tombol "Input Nilai" langsung membuka Nilai Rapor sesuai kelas wali/guru yang login.
      */
     public function redirectInputNilaiUser(Request $request): RedirectResponse
     {
         $user = auth()->user();
         $tahunAktif = TahunAjaran::aktif()->first();
-
-        // 1. Jika user adalah Wali Kelas, prioritaskan kelas binaan di tahun ajaran aktif
         $kelas = null;
-        if ($tahunAktif) {
-            $kelas = $user->kelasWali()
-                ->where('tahun_ajaran_id', $tahunAktif->id)
-                ->first();
-        }
-        if (! $kelas) {
-            $kelas = $user->kelasWali()->latest('id')->first();
+
+        // 1. Jika user adalah Wali Kelas, hanya arahkan ke kelas binaannya (prioritas tahun ajaran aktif)
+        if ($user->isWali()) {
+            if ($tahunAktif) {
+                $kelas = $user->kelasWali()
+                    ->where('tahun_ajaran_id', $tahunAktif->id)
+                    ->first();
+            }
+            if (! $kelas) {
+                $kelas = $user->kelasWali()->latest('id')->first();
+            }
+
+            if (! $kelas) {
+                return redirect()->route('kelas.index')->with('warning', 'Anda belum ditugaskan sebagai wali kelas pada rombel mana pun.');
+            }
+
+            return redirect()->route('kelas.input-nilai', $kelas->id);
         }
 
-        // 2. Jika bukan wali kelas atau belum memiliki kelas binaan, cari dari penugasan guru di tahun ajaran aktif
-        if (! $kelas && $tahunAktif) {
-            $penugasanAktif = $user->penugasanGuru()
-                ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
-                ->with('kelas')
-                ->first();
-            if ($penugasanAktif && $penugasanAktif->kelas) {
-                $kelas = $penugasanAktif->kelas;
+        // 2. Jika user adalah Guru Mapel, hanya arahkan ke kelas yang memiliki penugasan (via user_id atau nama)
+        if ($user->isGuru()) {
+            if ($tahunAktif) {
+                $kelas = Kelas::with('guruPengampu')
+                    ->where('tahun_ajaran_id', $tahunAktif->id)
+                    ->orderBy('nama')
+                    ->get()
+                    ->first(fn (Kelas $k): bool => $user->hasAnyPenugasanInKelas($k));
             }
-        }
-        if (! $kelas) {
-            $penugasan = $user->penugasanGuru()->with('kelas')->latest('id')->first();
-            if ($penugasan && $penugasan->kelas) {
-                $kelas = $penugasan->kelas;
+            if (! $kelas) {
+                $kelas = Kelas::with('guruPengampu')
+                    ->latest('id')
+                    ->get()
+                    ->first(fn (Kelas $k): bool => $user->hasAnyPenugasanInKelas($k));
             }
+
+            if (! $kelas) {
+                return redirect()->route('kelas.index')->with('warning', 'Anda belum memiliki penugasan kelas untuk menginput nilai.');
+            }
+
+            return redirect()->route('kelas.input-nilai', $kelas->id);
         }
 
-        // 3. Jika admin atau belum memiliki relasi kelas khusus, ambil kelas aktif pertama
-        if (! $kelas) {
+        // 3. Jika Admin atau Kepala Sekolah, ambil kelas aktif pertama
+        if ($user->isAdmin() || $user->isKepsek()) {
             $query = Kelas::query();
             if ($tahunAktif) {
                 $query->where('tahun_ajaran_id', $tahunAktif->id);
@@ -498,13 +512,19 @@ class NilaiMapelController extends Controller
             ->groupBy('mapel_id')
             ->pluck('total', 'mapel_id');
 
-        // Daftar kelas untuk pemilih ganti kelas cepat (Admin / Guru Mapel)
+        // Daftar kelas untuk pemilih ganti kelas cepat (Admin / Kepala Sekolah / Guru Mapel)
         $user = auth()->user();
         $queryKelas = Kelas::where('tahun_ajaran_id', $kelas->tahun_ajaran_id);
         if ($user && $user->isWali()) {
             $queryKelas->where('wali_id', $user->id);
+        } elseif ($user && $user->isGuru()) {
+            $queryKelas->with('guruPengampu');
         }
-        $kelasList = $queryKelas->get()->sortBy(function (Kelas $k): int {
+        $kelasList = $queryKelas->get();
+        if ($user && $user->isGuru()) {
+            $kelasList = $kelasList->filter(fn (Kelas $k): bool => $user->hasAnyPenugasanInKelas($k));
+        }
+        $kelasList = $kelasList->sortBy(function (Kelas $k): int {
             return $k->tingkat ?? 999;
         })->values();
 
@@ -4026,8 +4046,16 @@ class NilaiMapelController extends Controller
             abort(403, 'Akun Kepala Sekolah hanya memiliki akses pantau (Read-Only).');
         }
 
-        // Admin, Wali Kelas dari kelas ini, atau Guru di sekolah ini
-        if ($user->isAdmin() || ($user->isWali() && $kelas->wali_id === $user->id) || $user->isGuru()) {
+        // Admin, Wali Kelas dari kelas ini, atau Guru yang ditugaskan di kelas ini
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        if ($user->isWali() && (int) $kelas->wali_id === (int) $user->id) {
+            return;
+        }
+
+        if ($user->isGuru() && $user->hasAnyPenugasanInKelas($kelas)) {
             return;
         }
 

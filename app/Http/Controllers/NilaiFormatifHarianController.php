@@ -36,7 +36,15 @@ class NilaiFormatifHarianController extends Controller
             abort(403, 'Akun Kepala Sekolah hanya memiliki akses pantau (Read-Only).');
         }
 
-        if ($user->isAdmin() || ($user->isWali() && $kelas->wali_id === $user->id) || $user->isGuru()) {
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        if ($user->isWali() && (int) $kelas->wali_id === (int) $user->id) {
+            return;
+        }
+
+        if ($user->isGuru() && $user->hasAnyPenugasanInKelas($kelas)) {
             return;
         }
 
