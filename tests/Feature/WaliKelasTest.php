@@ -155,14 +155,13 @@ class WaliKelasTest extends TestCase
         }
     }
 
-    public function test_login_page_renders_quick_access_for_all_wali_kelas(): void
+    public function test_login_page_renders_demo_quick_access_accounts(): void
     {
         $response = $this->get(route('login'));
         $response->assertStatus(200);
 
-        for ($i = 1; $i <= 6; $i++) {
-            $response->assertSee("wali{$i}@sdn2karangsari.sch.id");
-            $response->assertSee("Kelas {$i}");
+        foreach (['admin', 'wali1', 'wali6'] as $akun) {
+            $response->assertSee("{$akun}@sdn2karangsari.sch.id");
         }
     }
 

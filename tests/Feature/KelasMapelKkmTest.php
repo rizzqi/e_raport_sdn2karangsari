@@ -233,7 +233,7 @@ class KelasMapelKkmTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('modalEditKkmKelas');
-        $response->assertSee('Ubah KKM');
+        $response->assertSee('Atur KKM Mandiri Rombel');
         $response->assertSee(route('kelas.kkm.update', $kelas->id));
     }
 

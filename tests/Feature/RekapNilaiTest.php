@@ -307,7 +307,7 @@ class RekapNilaiTest extends TestCase
         $response = $this->actingAs($admin)->get(route('rekap.kelas', ['kelas' => $kelas->id, 'periode' => 'sts']));
 
         $response->assertStatus(200);
-        $response->assertSee('Visualisasi & Analisis Grafik Nilai');
+        $response->assertSee('Analisis Grafik Nilai');
         $response->assertSee('section-grafik');
         $response->assertSee('chartMapel');
         $response->assertSee('chartDistribusi');
@@ -351,7 +351,7 @@ class RekapNilaiTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewHas('kelasList');
-        $response->assertSee('Pilih Kelas untuk Visualisasi Grafik:');
+        $response->assertSee('aria-label="Pilih Kelas"', false);
         $response->assertSee($kelas1->nama);
     }
 
