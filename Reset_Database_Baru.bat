@@ -8,6 +8,7 @@ cd /d "%~dp0"
 
 echo Pilih mode database yang ingin disiapkan:
 echo [1] Impor data lengkap riil dari backup_database_e_raport_lengkap.sql (Disarankan)
+echo     Catatan: File backup tidak disimpan di git, salin secara manual terlebih dahulu.
 echo [2] Migrasi bersih dengan data seeder demo bawaan
 echo.
 set /p pilihan="Masukkan pilihan (1/2): "
