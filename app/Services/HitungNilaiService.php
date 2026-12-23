@@ -290,8 +290,10 @@ class HitungNilaiService
 
             $effectiveCatatanGuru = $nilaiMapelAkhir !== null ? $catatan : $rawCatatanGuru;
 
-            $totalFormatif += $kkm;
-            $countFormatif++;
+            if ($valFormatif !== null) {
+                $totalFormatif += $valFormatif;
+                $countFormatif++;
+            }
 
             // Nilai Akhir STS untuk laporan tengah semester
             $nilaiStsAkhir = $valUts !== null ? (float) $valUts : ($valFormatif !== null ? (float) $valFormatif : $nilaiMapelAkhir);
@@ -303,7 +305,7 @@ class HitungNilaiService
                 'mapel_id' => $mapel->id,
                 'mapel_nama' => $mapel->nama,
                 'kkm' => $kkm,
-                'formatif' => $valFormatif ?? $kkm,
+                'formatif' => $valFormatif,
                 'formatif_murni' => $valFormatif,
                 'formatif_murni_format' => $valFormatif !== null ? self::formatAngka($valFormatif) : '-',
                 'nilai_uts' => $valUts,
@@ -327,13 +329,13 @@ class HitungNilaiService
                 'auto_cp' => $autoCp,
                 'keterangan' => $keterangan,
                 'is_kosong' => $isKosong,
-                'formatif_format' => $valFormatif !== null ? self::formatAngka($valFormatif) : (string) $kkm,
+                'formatif_format' => $valFormatif !== null ? self::formatAngka($valFormatif) : '-',
                 'sumatif_format' => $nilaiMapelAkhir !== null ? self::formatAngka($nilaiMapelAkhir) : '-',
                 'akhir_format' => $nilaiMapelAkhir !== null ? self::formatAngka($nilaiMapelAkhir) : '-',
             ];
         }
 
-        $rataFormatif = $countFormatif > 0 ? round($totalFormatif / $countFormatif, 2) : 70;
+        $rataFormatif = $countFormatif > 0 ? round($totalFormatif / $countFormatif, 2) : null;
         $rataSumatif = $countSumatif > 0 ? round($totalSumatif / $countSumatif, 2) : 0;
         $rataAkhir = $countAkhir > 0 ? round($totalAkhir / $countAkhir, 2) : 0;
         $predikatRata = $countAkhir > 0 ? NilaiRaporMapel::hitungPredikat($rataAkhir) : '-';
@@ -420,7 +422,7 @@ class HitungNilaiService
             'total_formatif' => $totalFormatif,
             'count_formatif' => $countFormatif,
             'rata_formatif' => $rataFormatif,
-            'rata_formatif_format' => self::formatAngka($rataFormatif),
+            'rata_formatif_format' => $rataFormatif !== null ? self::formatAngka($rataFormatif) : '-',
             'total_sumatif' => $totalSumatif,
             'count_sumatif' => $countSumatif,
             'rata_sumatif' => $rataSumatif,
