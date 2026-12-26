@@ -8,8 +8,10 @@
     @php
         try {
             $sekolah = $sekolah ?? (\Illuminate\Support\Facades\Schema::hasTable('sekolah') ? \App\Models\Sekolah::first() : null);
+            $tahunAktif = $tahunAktif ?? (\Illuminate\Support\Facades\Schema::hasTable('tahun_ajaran') ? \App\Models\TahunAjaran::aktif()->first() : null);
         } catch (\Throwable $e) {
             $sekolah = null;
+            $tahunAktif = null;
         }
         $logoUrl = null;
         if (file_exists(public_path('images/logo-sdn2.png'))) {
@@ -30,154 +32,157 @@
     @vite(['resources/css/app.css'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
-<body class="relative min-h-screen w-full overflow-x-hidden bg-[#091c3a] font-sans text-slate-800 antialiased selection:bg-amber-400 selection:text-[#091c3a] flex flex-col">
+<body class="min-h-screen w-full overflow-x-hidden bg-white font-sans text-slate-900 antialiased selection:bg-amber-300 selection:text-[#0b2247]">
 
-    {{-- Garis Aksen Kuning Tipis di Paling Atas --}}
-    <div class="relative z-20 h-1 w-full bg-amber-400 shrink-0"></div>
+    <div class="min-h-screen w-full flex flex-col lg:flex-row">
 
-    {{-- Background Biru Navy Bersih dengan Ornamen Geometris Minimalis --}}
-    <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div class="absolute inset-0 bg-linear-to-br from-[#0e2c5c] via-[#091e42] to-[#061329]"></div>
+        {{-- PANEL KIRI (DESKTOP) / HEADER ATAS (HP): NAVY SOLID + IDENTITAS RESMI SEKOLAH --}}
+        <aside class="w-full lg:w-[46%] xl:w-[44%] bg-[#0b2247] text-white border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-amber-400 flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 lg:px-12 lg:py-12 xl:px-16 xl:py-14 shrink-0">
 
-        {{-- Aksen Garis Lengkung Halus (Minimalis, Tidak Ramai) --}}
-        <svg class="absolute -top-24 -right-24 h-[460px] w-[460px] opacity-100" viewBox="0 0 460 460" fill="none">
-            <circle cx="340" cy="120" r="240" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1.5" />
-            <circle cx="340" cy="120" r="170" stroke="rgba(251, 191, 36, 0.12)" stroke-width="1" />
-        </svg>
+            {{-- Label Instansi Atas (Desktop) --}}
+            <div class="hidden lg:block">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300/90">
+                    Sistem Pelaporan Hasil Belajar
+                </p>
+            </div>
 
-        <svg class="hidden sm:block absolute -bottom-32 -left-24 h-[420px] w-[420px] opacity-100" viewBox="0 0 420 420" fill="none">
-            <circle cx="110" cy="310" r="220" stroke="rgba(255, 255, 255, 0.04)" stroke-width="1.5" />
-        </svg>
-    </div>
-
-    {{-- Konten Utama: 1 Kolom Nyaman di HP/Tablet, 2 Kolom Proporsional di Laptop/Desktop --}}
-    <main class="relative z-10 flex flex-1 items-center justify-center w-full px-4 py-8 sm:px-8 sm:py-12 lg:px-12">
-        <div class="w-full max-w-[420px] lg:max-w-5xl mx-auto flex flex-col lg:flex-row items-center lg:justify-between gap-7 lg:gap-16">
-
-            {{-- Identitas Sekolah & Sambutan --}}
-            <section class="w-full lg:max-w-lg text-center lg:text-left text-white min-w-0">
-                {{-- Logo Sekolah sebagai Identitas Utama --}}
-                <div class="flex flex-col lg:flex-row items-center lg:items-center gap-3.5 lg:gap-4">
-                    <div class="size-16 sm:size-[4.5rem] lg:size-16 shrink-0 rounded-2xl bg-white p-1.5 shadow-lg shadow-slate-950/30 ring-2 ring-amber-400/40 flex items-center justify-center">
-                        @if($logoUrl)
-                            <img src="{{ $logoUrl }}" alt="Logo SDN 2 Karangsari" class="h-full w-full object-contain">
-                        @else
-                            <i class="fa-solid fa-graduation-cap text-2xl text-[#0b234a]"></i>
-                        @endif
+            {{-- Identitas Utama: Logo Langsung Tanpa Kotak Pembungkus --}}
+            <div class="flex flex-row lg:flex-col items-center lg:items-start gap-4 lg:gap-0 max-w-md lg:my-auto">
+                @if($logoUrl)
+                    <img src="{{ $logoUrl }}"
+                         alt="Logo SD Negeri 2 Karangsari"
+                         class="h-14 w-14 sm:h-16 sm:w-16 lg:h-24 lg:w-24 object-contain shrink-0">
+                @else
+                    <div class="h-14 w-14 lg:h-20 lg:w-20 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-school text-2xl lg:text-3xl text-amber-400"></i>
                     </div>
+                @endif
 
-                    <div class="min-w-0">
-                        <p class="text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                            SD Negeri 2 Karangsari
-                        </p>
-                        <p class="text-xs sm:text-[13px] font-normal text-slate-300 mt-0.5">
-                            Kecamatan Sempu, Kabupaten Banyuwangi
-                        </p>
-                    </div>
-                </div>
-
-                {{-- Tipografi Judul E-Rapor Digital --}}
-                <div class="mt-5 lg:mt-8">
-                    <p class="text-xs sm:text-sm lg:text-base font-medium text-slate-300">
-                        Selamat Datang di
-                    </p>
-                    <h1 class="mt-1 text-2xl sm:text-3xl lg:text-[2.5rem] font-bold tracking-tight leading-tight text-white">
-                        E-Rapor <span class="text-amber-400">Digital</span>
+                <div class="min-w-0 lg:mt-6">
+                    <h1 class="text-xl sm:text-2xl lg:text-[2.15rem] font-bold tracking-tight text-white leading-tight">
+                        E-Rapor Digital
                     </h1>
-
-                    <div class="mx-auto lg:mx-0 mt-4 h-1 w-12 rounded-full bg-amber-400"></div>
-
-                    <p class="hidden sm:block mt-4 text-sm lg:text-[15px] text-slate-300/90 leading-relaxed max-w-md mx-auto lg:mx-0">
-                        Aplikasi pengelolaan dan pelaporan hasil belajar siswa secara digital, tertib, dan akurat.
+                    <p class="mt-0.5 lg:mt-1.5 text-sm sm:text-base lg:text-lg font-medium text-slate-200">
+                        SD Negeri 2 Karangsari
                     </p>
-                </div>
-            </section>
+                    <p class="text-xs text-slate-300/80 mt-0.5 lg:hidden">
+                        Kec. Sempu, Kab. Banyuwangi
+                    </p>
 
-            {{-- Kartu Login Minimalis & Proporsional --}}
-            <section class="w-full max-w-[420px] lg:shrink-0 min-w-0">
-                <div class="w-full rounded-2xl bg-white p-6 sm:p-8 shadow-xl shadow-slate-950/35 border border-slate-200/90 border-t-[3px] border-t-amber-400">
-                    {{-- Header Kartu --}}
-                    <div class="mb-6">
-                        <h2 class="text-lg sm:text-xl font-bold tracking-tight text-[#0b234a]">
+                    {{-- Garis Pembatas & Informasi Sistem Nyata (Desktop) --}}
+                    <div class="hidden lg:block mt-7 pt-6 border-t border-white/15 space-y-2.5 text-xs text-slate-300">
+                        @if($tahunAktif)
+                            <div class="flex items-center gap-2 text-slate-100 font-medium">
+                                <span class="size-2 rounded-full bg-amber-400 shrink-0"></span>
+                                <span>Tahun Ajaran {{ $tahunAktif->tahun }} &middot; Semester {{ ucfirst($tahunAktif->semester) }}</span>
+                            </div>
+                        @endif
+                        <p class="text-slate-300/85 leading-relaxed">
+                            Kurikulum Merdeka &middot; Kecamatan Sempu, Kabupaten Banyuwangi
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Footer Alamat Resmi (Desktop) --}}
+            <div class="hidden lg:block pt-8 border-t border-white/10 text-xs text-slate-400 space-y-1">
+                <p>Jl. Panjatan No. 45 Karangsari, Kec. Sempu, Kab. Banyuwangi, Jawa Timur</p>
+                <p class="text-slate-400/80">&copy; {{ date('Y') }} SD Negeri 2 Karangsari</p>
+            </div>
+        </aside>
+
+        {{-- PANEL KANAN (DESKTOP) / AREA UTAMA (HP): PUTIH BERSIH + FORM LOGIN --}}
+        <main class="flex-1 bg-white flex flex-col justify-between min-w-0">
+            <div class="flex-1 flex items-center justify-center px-5 py-8 sm:px-10 sm:py-12 lg:px-16">
+                <div class="w-full max-w-[380px]">
+
+                    {{-- Info Tahun Ajaran Ringkas di HP/Tablet --}}
+                    @if($tahunAktif)
+                        <div class="lg:hidden mb-5 inline-flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-md">
+                            <span class="size-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                            <span>TA {{ $tahunAktif->tahun }} &middot; Semester {{ ucfirst($tahunAktif->semester) }}</span>
+                        </div>
+                    @endif
+
+                    {{-- Header Form --}}
+                    <div class="mb-7">
+                        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                            Selamat Datang
+                        </p>
+                        <h2 class="mt-1.5 text-2xl font-bold tracking-tight text-[#0b2247]">
                             Masuk ke Akun
                         </h2>
-                        <p class="mt-1 text-xs sm:text-sm text-slate-500">
-                            Gunakan email dan kata sandi yang terdaftar untuk mengakses aplikasi.
+                        <p class="mt-1.5 text-sm text-slate-500 leading-relaxed">
+                            Gunakan email dan kata sandi yang terdaftar di sekolah untuk mengakses aplikasi.
                         </p>
                     </div>
 
                     {{-- Notifikasi & Alert --}}
                     @if(session('success'))
-                        <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                            <i class="fa-solid fa-circle-check mt-0.5 text-emerald-600 shrink-0"></i>
+                        <div class="mb-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
                             <div class="flex-1 font-medium leading-relaxed">{{ session('success') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700 shrink-0" aria-label="Tutup notifikasi">
+                            <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 hover:text-emerald-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     @endif
 
                     @if(session('info'))
-                        <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-                            <i class="fa-solid fa-circle-info mt-0.5 text-blue-600 shrink-0"></i>
+                        <div class="mb-5 flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
                             <div class="flex-1 font-medium leading-relaxed">{{ session('info') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-blue-500 hover:text-blue-700 shrink-0" aria-label="Tutup notifikasi">
+                            <button type="button" onclick="this.parentElement.remove()" class="text-blue-600 hover:text-blue-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     @endif
 
                     @if(session('warning'))
-                        <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                            <i class="fa-solid fa-triangle-exclamation mt-0.5 text-amber-600 shrink-0"></i>
+                        <div class="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                             <div class="flex-1 font-medium leading-relaxed">{{ session('warning') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-amber-500 hover:text-amber-700 shrink-0" aria-label="Tutup notifikasi">
+                            <button type="button" onclick="this.parentElement.remove()" class="text-amber-600 hover:text-amber-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     @endif
 
                     @if(isset($errors) && $errors->any())
-                        <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-                            <i class="fa-solid fa-circle-exclamation mt-0.5 text-rose-600 shrink-0"></i>
+                        <div class="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
                             <div class="flex-1 font-medium leading-relaxed">{{ $errors->first() }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 shrink-0" aria-label="Tutup notifikasi">
+                            <button type="button" onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     @endif
 
-                    {{-- Form Login --}}
+                    {{-- Form Login Bersih (Tanpa Ikon Dekoratif Berlebih) --}}
                     <form action="{{ route('login.post') }}" method="POST" class="flex flex-col gap-4">
                         @csrf
 
                         <div>
-                            <label for="email" class="mb-1.5 block text-xs sm:text-[13px] font-semibold text-[#0b234a]">
+                            <label for="email" class="mb-1.5 block text-sm font-medium text-slate-700">
                                 Email Pengguna
                             </label>
-                            <div class="relative">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                    <i class="fa-regular fa-envelope text-sm"></i>
-                                </div>
-                                <input type="email" name="email" id="email" required autocomplete="email" value="{{ old('email') }}"
-                                    class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-base sm:text-sm font-medium text-slate-900 transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0c2856] focus:outline-none focus:ring-2 focus:ring-[#0c2856]/15"
-                                    placeholder="nama@sdn2karangsari.sch.id">
-                            </div>
+                            <input type="email" name="email" id="email" required autocomplete="email" value="{{ old('email') }}"
+                                class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#0b2247] focus:outline-none focus:ring-2 focus:ring-[#0b2247]/15"
+                                placeholder="nama@sdn2karangsari.sch.id">
                         </div>
 
                         <div>
-                            <label for="password" class="mb-1.5 block text-xs sm:text-[13px] font-semibold text-[#0b234a]">
-                                Kata Sandi
-                            </label>
+                            <div class="mb-1.5 flex items-center justify-between gap-2">
+                                <label for="password" class="block text-sm font-medium text-slate-700">
+                                    Kata Sandi
+                                </label>
+                                <button type="button" onclick="document.getElementById('info-lupa-sandi').classList.toggle('hidden')"
+                                    class="text-xs font-medium text-[#0b2247] hover:text-amber-600 transition cursor-pointer">
+                                    Lupa kata sandi?
+                                </button>
+                            </div>
                             <div class="relative">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                    <i class="fa-solid fa-lock text-sm"></i>
-                                </div>
                                 <input type="password" name="password" id="password" required autocomplete="current-password"
-                                    class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-11 text-base sm:text-sm font-medium text-slate-900 transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0c2856] focus:outline-none focus:ring-2 focus:ring-[#0c2856]/15"
+                                    class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-11 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#0b2247] focus:outline-none focus:ring-2 focus:ring-[#0b2247]/15"
                                     placeholder="Masukkan kata sandi">
                                 <button type="button" onclick="togglePassword()"
-                                    class="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition hover:text-[#0b234a]"
+                                    class="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition hover:text-[#0b2247] cursor-pointer"
                                     aria-label="Tampilkan atau sembunyikan kata sandi"
                                     title="Tampilkan / Sembunyikan sandi">
                                     <i id="eye-icon" class="fa-regular fa-eye text-sm"></i>
@@ -185,70 +190,55 @@
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs sm:text-[13px]">
-                            <label class="inline-flex cursor-pointer select-none items-center gap-2">
-                                <input type="checkbox" name="remember" class="size-4 rounded border-slate-300 accent-[#0c2856] focus:ring-[#0c2856]">
-                                <span class="font-medium text-slate-600">Ingat Saya</span>
-                            </label>
-                            <button type="button" onclick="document.getElementById('info-lupa-sandi').classList.toggle('hidden')"
-                                class="font-semibold text-[#0c2856] hover:text-amber-600 transition cursor-pointer">
-                                Lupa Kata Sandi?
-                            </button>
-                        </div>
-
-                        <div id="info-lupa-sandi" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 leading-relaxed">
-                            <i class="fa-solid fa-circle-info text-[#0c2856] mr-1"></i>
+                        <div id="info-lupa-sandi" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-relaxed">
                             Silakan hubungi <strong>Administrator Sekolah</strong> untuk mereset kata sandi akun Anda melalui menu <em>Kelola Pengguna</em>.
                         </div>
 
+                        <label class="inline-flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600 pt-0.5">
+                            <input type="checkbox" name="remember" class="size-4 rounded border-slate-300 accent-[#0b2247] focus:ring-[#0b2247]">
+                            <span>Ingat saya di perangkat ini</span>
+                        </label>
+
                         <button type="submit"
-                            class="mt-1 inline-flex w-full min-h-[46px] items-center justify-center gap-2 rounded-lg bg-[#0c2856] hover:bg-[#133875] active:bg-[#081c3d] px-4 py-3 text-sm font-semibold text-white shadow-sm transition cursor-pointer">
-                            <i class="fa-solid fa-arrow-right-to-bracket text-sm text-amber-400"></i>
-                            <span>Masuk</span>
+                            class="mt-1 w-full min-h-[46px] rounded-lg bg-[#0b2247] hover:bg-[#13356b] active:bg-[#081935] px-4 py-2.5 text-sm font-semibold text-white transition cursor-pointer">
+                            Masuk
                         </button>
                     </form>
 
-                    {{-- Akses Cepat Demo (Jika Demo Diaktifkan) --}}
+                    {{-- Akses Cepat Demo (Hanya Tampil Jika Demo Diaktifkan) --}}
                     @if(config('app.demo_accounts'))
-                        <div class="mt-6 pt-4 border-t border-slate-100">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Akses Cepat Demo</span>
-                                <span id="quick-status" class="text-[11px] font-semibold text-[#0c2856]"></span>
+                        <div class="mt-7 pt-5 border-t border-slate-100">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Akun Demo</span>
+                                <span id="quick-status" class="text-[11px] font-medium text-[#0b2247]"></span>
                             </div>
                             <div class="grid grid-cols-3 gap-2">
                                 <button type="button" onclick="setDemo('admin@sdn2karangsari.sch.id', 'password', 'Admin')"
-                                    class="rounded-lg border border-slate-200 bg-slate-50 hover:border-[#0c2856]/40 hover:bg-slate-100 px-2 py-2 text-center transition cursor-pointer">
-                                    <span class="block text-xs font-semibold text-[#0b234a]">Admin</span>
+                                    class="rounded-md border border-slate-200 bg-white hover:border-[#0b2247]/40 hover:bg-slate-50 px-2 py-2 text-center text-xs font-medium text-slate-700 transition cursor-pointer">
+                                    Admin
                                 </button>
                                 <button type="button" onclick="setDemo('wali1@sdn2karangsari.sch.id', 'password', 'Wali 1')"
-                                    class="rounded-lg border border-slate-200 bg-slate-50 hover:border-[#0c2856]/40 hover:bg-slate-100 px-2 py-2 text-center transition cursor-pointer">
-                                    <span class="block text-xs font-semibold text-slate-700">Wali 1</span>
+                                    class="rounded-md border border-slate-200 bg-white hover:border-[#0b2247]/40 hover:bg-slate-50 px-2 py-2 text-center text-xs font-medium text-slate-700 transition cursor-pointer">
+                                    Wali 1
                                 </button>
                                 <button type="button" onclick="setDemo('wali6@sdn2karangsari.sch.id', 'password', 'Wali 6')"
-                                    class="rounded-lg border border-slate-200 bg-slate-50 hover:border-[#0c2856]/40 hover:bg-slate-100 px-2 py-2 text-center transition cursor-pointer">
-                                    <span class="block text-xs font-semibold text-slate-700">Wali 6</span>
+                                    class="rounded-md border border-slate-200 bg-white hover:border-[#0b2247]/40 hover:bg-slate-50 px-2 py-2 text-center text-xs font-medium text-slate-700 transition cursor-pointer">
+                                    Wali 6
                                 </button>
                             </div>
                         </div>
                     @endif
                 </div>
-            </section>
-
-        </div>
-    </main>
-
-    {{-- Footer Minimalis --}}
-    <footer class="relative z-10 w-full border-t border-white/10 bg-[#061329]/70 px-4 py-3.5 sm:px-8 lg:px-12">
-        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-xs text-slate-300/80">
-            <div class="flex items-center justify-center sm:justify-start gap-1.5">
-                <i class="fa-solid fa-location-dot text-amber-400 shrink-0"></i>
-                <span>Jl. Panjatan No. 45 Karangsari, Kec. Sempu, Kab. Banyuwangi, Jawa Timur</span>
             </div>
-            <div class="text-slate-400 shrink-0">
-                &copy; {{ date('Y') }} SDN 2 Karangsari &bull; Kurikulum Merdeka
-            </div>
-        </div>
-    </footer>
+
+            {{-- Footer Khusus HP/Tablet (Desktop sudah ada di Panel Kiri) --}}
+            <footer class="lg:hidden border-t border-slate-100 bg-slate-50/70 px-5 py-4 text-center text-xs text-slate-500 space-y-1">
+                <p>Jl. Panjatan No. 45 Karangsari, Kec. Sempu, Kab. Banyuwangi</p>
+                <p class="text-slate-400">&copy; {{ date('Y') }} SD Negeri 2 Karangsari &bull; Kurikulum Merdeka</p>
+            </footer>
+        </main>
+
+    </div>
 
     <script>
         @if(config('app.demo_accounts'))
@@ -267,7 +257,7 @@
 
             const statusEl = document.getElementById('quick-status');
             if (statusEl) {
-                statusEl.innerHTML = '<i class="fa-solid fa-check mr-1 text-amber-500"></i>' + (label || 'Akun') + ' siap';
+                statusEl.textContent = (label || 'Akun') + ' terisi';
                 setTimeout(() => { statusEl.textContent = ''; }, 2500);
             }
         }

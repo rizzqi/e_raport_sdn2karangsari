@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sekolah;
+use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -19,11 +20,13 @@ class AuthController extends Controller
 
         try {
             $sekolah = Schema::hasTable('sekolah') ? Sekolah::first() : null;
+            $tahunAktif = Schema::hasTable('tahun_ajaran') ? TahunAjaran::aktif()->first() : null;
         } catch (\Throwable) {
             $sekolah = null;
+            $tahunAktif = null;
         }
 
-        return view('auth.login', compact('sekolah'));
+        return view('auth.login', compact('sekolah', 'tahunAktif'));
     }
 
     public function login(Request $request)
