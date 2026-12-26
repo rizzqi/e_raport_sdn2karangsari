@@ -173,11 +173,9 @@
                     @endif
                 </div>
             </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-                @include('kelas.mapel.partials.input_nilai_dropdown', ['activeMode' => 'harian'])
-            </div>
         </div>
+
+        @include('kelas.mapel.partials.nilai_step_tabs', ['activeMode' => 'harian'])
 
         <!-- Baris 2: Toolbar Terpadu (Konteks Kiri | Statistik Tengah | Aksi Kanan) -->
         <div class="px-4 py-2.5 bg-slate-50/60 rounded-b-2xl flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 text-xs">

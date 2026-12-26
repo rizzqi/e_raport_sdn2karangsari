@@ -116,7 +116,7 @@
 
                             @if($tab === 'mapel')
                                 <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
-                                    Tampilan ini bersifat <strong class="text-slate-700">rekap otomatis</strong> (tidak diketik langsung di tabel). Nilai Formatif ({{ $bobotFormatif }}%) menggabungkan rata-rata <strong class="text-slate-700">Tugas Harian</strong> &amp; <strong class="text-slate-700">Ulangan Bulanan</strong> + STS ({{ $bobotUts }}%) + SAS ({{ $bobotUas }}%). Pilih tab langkah di atas atau tombol <strong class="text-slate-700">Input Nilai &#9662;</strong> untuk mengisi nilai.
+                                    Tampilan ini bersifat <strong class="text-slate-700">rekap otomatis</strong> (tidak diketik langsung di tabel). Nilai Formatif ({{ $bobotFormatif }}%) menggabungkan rata-rata <strong class="text-slate-700">Tugas Harian</strong> &amp; <strong class="text-slate-700">Ulangan Bulanan</strong> + STS ({{ $bobotUts }}%) + SAS ({{ $bobotUas }}%). Pilih tab langkah di atas untuk mengisi atau mengubah nilai.
                                 </div>
                             @elseif($tab === 'pembiasaan')
                                 <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
@@ -196,11 +196,11 @@
                 </div>
             </div>
 
-            <!-- Tombol Aksi Kanan: Cetak (Netral), Lainnya (Netral), Input Nilai (Utama - Hijau) -->
+            <!-- Tombol Aksi Kanan: Cetak & Lainnya (Navigasi Mode Input Cukup di Bar Tab) -->
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 @include('partials.dropdown_cetak_menu', [
                     'label' => 'Cetak',
-                    'buttonClass' => 'px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 transition flex items-center gap-1.5 cursor-pointer',
+                    'buttonClass' => 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer',
                 ])
 
                 <!-- DROPDOWN "⋯ LAINNYA" -->
@@ -346,87 +346,10 @@
                     </div>
                 </div>
 
-                <!-- SATU-SATUNYA TOMBOL AKSI UTAMA (HIJAU) -->
-                @include('kelas.mapel.partials.input_nilai_dropdown', ['activeMode' => $tab])
             </div>
         </div>
 
-        <!-- BAR TAB LANGKAH PENGISIAN NILAI (TERLIHAT LANGSUNG TANPA HARUS BUKA DROPDOWN) -->
-        <nav aria-label="Langkah Pengisian Nilai" data-nilai-step-tabs class="px-4 py-2 bg-white overflow-x-auto scrollbar-thin">
-            <div class="flex items-center gap-1.5 min-w-max text-xs">
-                @if($mapel)
-                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-bold transition inline-flex items-center gap-1.5 border {{ $tab === 'mapel' ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80' }}">
-                        <i class="fa-solid fa-table-list text-[11px] {{ $tab === 'mapel' ? 'text-emerald-400' : 'text-slate-400' }}"></i>
-                        <span>Rekap Rapor</span>
-                    </a>
-
-                    @if(! auth()->user()->isKepsek() && ! $isAnyLocked)
-                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sekaligus', 'tahun' => $tahun]) }}"
-                           class="px-3 py-1.5 rounded-xl font-bold transition inline-flex items-center gap-1.5 border {{ $tab === 'sekaligus' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 border-emerald-200' }}"
-                           title="Isi 1 nilai per siswa agar otomatis mengisi Formatif, STS, dan SAS sekaligus">
-                            <i class="fa-solid fa-bolt text-[10px]"></i>
-                            <span>Isi Cepat</span>
-                        </a>
-                    @endif
-
-                    <span class="h-4 w-px bg-slate-200 mx-0.5" aria-hidden="true"></span>
-
-                    <a href="{{ route('kelas.mapel.formatif-harian', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80"
-                       title="Input nilai tugas / penilaian harian (TP)">
-                        <span class="w-4 h-4 rounded bg-emerald-100 text-emerald-700 text-[10px] font-black inline-flex items-center justify-center">1</span>
-                        <span>Harian</span>
-                    </a>
-
-                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'formatif', 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'formatif' ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}"
-                       title="Input nilai formatif per bulan">
-                        <span class="w-4 h-4 rounded text-[10px] font-black inline-flex items-center justify-center {{ $tab === 'formatif' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700' }}">2</span>
-                        <span>Bulanan</span>
-                    </a>
-
-                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sts', 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'sts' ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}"
-                       title="Input nilai Sumatif Tengah Semester (STS)">
-                        <span class="w-4 h-4 rounded text-[10px] font-black inline-flex items-center justify-center {{ $tab === 'sts' ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-100 text-amber-800' }}">3</span>
-                        <span>STS</span>
-                    </a>
-
-                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sas', 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'sas' ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}"
-                       title="Input nilai Sumatif Akhir Semester (SAS)">
-                        <span class="w-4 h-4 rounded text-[10px] font-black inline-flex items-center justify-center {{ $tab === 'sas' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700' }}">4</span>
-                        <span>SAS</span>
-                    </a>
-
-                    <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'rapor', 'tahun' => $tahun]) }}"
-                       class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'rapor' ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}"
-                       title="Lihat atau sunting catatan capaian guru">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[10px] {{ $tab === 'rapor' ? 'text-white' : 'text-indigo-500' }}"></i>
-                        <span>Catatan Guru</span>
-                    </a>
-
-                    <span class="h-4 w-px bg-slate-200 mx-0.5" aria-hidden="true"></span>
-                @endif
-
-                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id ?? null, 'tab' => 'pembiasaan', 'tahun' => $tahun]) }}"
-                   class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'pembiasaan' ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}">
-                    <i class="fa-solid fa-star-half-stroke text-[10px] {{ $tab === 'pembiasaan' ? 'text-amber-400' : 'text-amber-500' }}"></i>
-                    <span>Pembiasaan &amp; Kehadiran</span>
-                    <span class="font-mono text-[10px] tabular-nums {{ $tab === 'pembiasaan' ? 'text-slate-300' : 'text-slate-400' }}">{{ $countPembiasaan }}/{{ $totalSiswa }}</span>
-                </a>
-
-                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id ?? null, 'tab' => 'ekstrakurikuler', 'tahun' => $tahun]) }}"
-                   class="px-3 py-1.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 border {{ $tab === 'ekstrakurikuler' ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80' }}">
-                    <i class="fa-solid fa-campground text-[10px] {{ $tab === 'ekstrakurikuler' ? 'text-emerald-400' : 'text-teal-600' }}"></i>
-                    <span>Ekstrakurikuler</span>
-                    @if(isset($countEkskulSiswa) && $kelasSiswaList->count() > 0)
-                        <span class="font-mono text-[10px] tabular-nums {{ $tab === 'ekstrakurikuler' ? 'text-slate-300' : 'text-slate-400' }}">{{ $countEkskulSiswa }}/{{ $kelasSiswaList->count() }}</span>
-                    @endif
-                </a>
-            </div>
-        </nav>
+        @include('kelas.mapel.partials.nilai_step_tabs', ['activeMode' => $tab])
 
         <!-- LAPISAN 2: TOOLBAR 1 BARIS (Mapel + KKM + Bobot Jelas) -->
         <div class="px-4 py-2.5 bg-slate-50/60 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs {{ $tab !== 'mapel' ? 'rounded-b-2xl' : '' }}">
@@ -523,15 +446,6 @@
                        title="Buka input Nilai SAS">
                         SAS <strong class="font-bold text-slate-700 font-mono" id="statSasFilled">{{ $countSasFilled ?? 0 }}/{{ $totalSiswa }}</strong>
                     </a>
-                    @if(! auth()->user()->isKepsek() && ! $isAnyLocked)
-                        <span class="text-slate-300">&middot;</span>
-                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'sekaligus', 'tahun' => $tahun]) }}"
-                           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition"
-                           title="Isi 1 nilai per siswa agar otomatis terisi ke Formatif Harian, Bulanan, STS, dan SAS sekaligus">
-                            <i class="fa-solid fa-bolt text-[9px]"></i>
-                            <span>Isi Sekaligus</span>
-                        </a>
-                    @endif
                 </div>
             </div>
         @endif

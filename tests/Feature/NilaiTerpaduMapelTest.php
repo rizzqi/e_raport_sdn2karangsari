@@ -204,7 +204,7 @@ class NilaiTerpaduMapelTest extends TestCase
         $response->assertSee('data-nilai-step-tabs', false);
         $response->assertSee('data-rekap-guide-banner', false);
         $response->assertSee('Tampilan Rekap Otomatis');
-        $response->assertSee('Input Nilai');
+        $response->assertDontSee('btnDropdownInputNilai', false);
         $response->assertSee('Formatif Harian');
         $response->assertSee('Formatif Bulanan');
         $response->assertSee('STS (Sumatif Tengah Semester)');
