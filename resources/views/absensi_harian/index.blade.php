@@ -153,15 +153,15 @@
             <div class="flex items-center gap-2">
                 @if($tipe === 'wali')
                     <form action="{{ route('kelas.absensi-harian.sync-bulanan', $kelas->id) }}" method="POST"
-                          onsubmit="return confirm('Sinkronkan akumulasi presensi harian bulan {{ $tanggalObj->translatedFormat('F Y') }} ke Rekap SIA Rapor?')">
+                          onsubmit="return confirm('Perbarui ulang akumulasi presensi harian bulan {{ $tanggalObj->translatedFormat('F Y') }} ke Rekap SIA Rapor?')">
                         @csrf
                         <input type="hidden" name="tahun" value="{{ $tahun }}">
                         <input type="hidden" name="bulan" value="{{ $bulan }}">
                         <button type="submit"
                                 class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
-                                title="Akumulasikan S, I, A dari absensi harian bulan ini ke Rekap SIA Rapor">
-                            <i class="fa-solid fa-rotate text-slate-500"></i>
-                            <span class="hidden sm:inline">Sinkron SIA Rapor</span>
+                                title="Absensi harian Wali Kelas otomatis masuk ke SIA Rapor saat disimpan; klik tombol ini jika ingin menyegarkan ulang rekap bulan ini">
+                            <i class="fa-solid fa-rotate text-emerald-600"></i>
+                            <span class="hidden sm:inline">Masukkan ke Rapor (SIA)</span>
                         </button>
                     </form>
                 @endif

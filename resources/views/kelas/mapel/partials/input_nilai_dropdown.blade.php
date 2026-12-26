@@ -88,7 +88,7 @@
 
         <div class="py-1">
             <div class="px-3.5 py-1 text-[10px] font-black uppercase text-slate-400 bg-slate-50 tracking-wider">
-                4 Form Input Terpisah (1 Arah)
+                Isi Per Tahap Penilaian
             </div>
 
             @if($mapel)
@@ -138,7 +138,7 @@
                 <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'mapel', 'tahun' => $tahun]) }}"
                    class="flex items-center gap-2.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 sm:px-3.5 text-xs font-semibold transition {{ $activeMode === 'mapel' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50' }}">
                     <i class="fa-solid fa-eye text-emerald-600 w-4 text-center"></i>
-                    <span>Lembar Nilai Rapor (Read-Only)</span>
+                    <span>Rekap Nilai Rapor (Otomatis)</span>
                 </a>
                 <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $mapel->id, 'tab' => 'rapor', 'tahun' => $tahun]) }}"
                    class="flex items-center gap-2.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 sm:px-3.5 text-xs font-semibold transition {{ $activeMode === 'rapor' ? 'bg-indigo-50 text-indigo-800 font-bold' : 'text-slate-700 hover:bg-slate-50' }}">

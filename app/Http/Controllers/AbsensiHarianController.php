@@ -8,6 +8,7 @@ use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
+use App\Services\HitungNilaiService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -336,8 +337,9 @@ class AbsensiHarianController extends Controller
         $userId = auth()->id();
         $validKsIds = $kelas->kelasSiswa()->pluck('id')->flip()->toArray();
         $updatedCount = 0;
+        $tanggalObj = Carbon::parse($tanggal);
 
-        DB::transaction(function () use ($statusData, $validKsIds, $keteranganData, $mapelId, $tanggal, $userId, &$updatedCount) {
+        DB::transaction(function () use ($kelas, $tipe, $tanggalObj, $statusData, $validKsIds, $keteranganData, $mapelId, $tanggal, $userId, &$updatedCount) {
             foreach ($statusData as $ksId => $st) {
                 // Cegah parameter tampering (pastikan siswa benar anggota kelas ini)
                 if (! isset($validKsIds[$ksId])) {
@@ -379,6 +381,11 @@ class AbsensiHarianController extends Controller
 
                 $updatedCount++;
             }
+
+            // Otomatis perbarui rekap bulanan & SIA Rapor untuk absensi umum Wali Kelas
+            if ($tipe === 'wali' && $updatedCount > 0) {
+                $this->sinkronkanAbsensiHarianKeSiaRapor($kelas, (int) $tanggalObj->year, (int) $tanggalObj->month);
+            }
         });
 
         if ($updatedCount === 0) {
@@ -389,18 +396,19 @@ class AbsensiHarianController extends Controller
             ])->with('warning', 'Belum ada status kehadiran siswa yang dipilih. Klik tombol H/S/I/A atau "Semua Hadir (H)" sebelum menyimpan.');
         }
 
-        $tanggalFormat = Carbon::parse($tanggal)->locale('id')->translatedFormat('d F Y');
+        $tanggalFormat = $tanggalObj->locale('id')->translatedFormat('d F Y');
         $namaTipe = match ($tipe) {
             'agama' => 'Pendidikan Agama & Budi Pekerti',
             'pjok' => 'PJOK',
             default => 'Wali Kelas (Umum)',
         };
+        $suffixSinkron = $tipe === 'wali' ? ' dan otomatis diperbarui ke SIA Rapor' : '';
 
         return redirect()->route('kelas.absensi-harian.index', [
             'kelas' => $kelas->id,
             'tanggal' => $tanggal,
             'tipe' => $tipe,
-        ])->with('success', "Absensi harian {$namaTipe} untuk {$updatedCount} siswa tanggal {$tanggalFormat} berhasil disimpan.");
+        ])->with('success', "Absensi harian {$namaTipe} untuk {$updatedCount} siswa tanggal {$tanggalFormat} berhasil disimpan{$suffixSinkron}.");
     }
 
     /**
@@ -436,7 +444,7 @@ class AbsensiHarianController extends Controller
         $ksIds = $kelas->kelasSiswa()->pluck('id');
         $deletedCount = 0;
 
-        DB::transaction(function () use ($ksIds, $tanggal, $mapelId, $tipe, $tanggalObj, &$deletedCount) {
+        DB::transaction(function () use ($kelas, $ksIds, $tanggal, $mapelId, $tipe, $tanggalObj, &$deletedCount) {
             $query = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
                 ->whereDate('tanggal', $tanggal);
 
@@ -448,36 +456,9 @@ class AbsensiHarianController extends Controller
 
             $deletedCount = $query->delete();
 
-            // Jika tipe 'wali', otomatis sesuaikan sinkronisasi ke KehadiranBulanan jika bulan tersebut sudah memiliki rekap
+            // Jika tipe 'wali', otomatis sesuaikan sinkronisasi ke KehadiranBulanan & SIA Rapor
             if ($tipe === 'wali' && $deletedCount > 0) {
-                $tahun = (int) $tanggalObj->year;
-                $bulan = (int) $tanggalObj->month;
-
-                $hasBulanan = KehadiranBulanan::whereIn('kelas_siswa_id', $ksIds)
-                    ->where('tahun', $tahun)
-                    ->where('bulan', $bulan)
-                    ->exists();
-
-                if ($hasBulanan) {
-                    $allAbsenBulan = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
-                        ->whereNull('mapel_id')
-                        ->whereYear('tanggal', $tahun)
-                        ->whereMonth('tanggal', $bulan)
-                        ->get();
-
-                    foreach ($ksIds as $ksId) {
-                        $siswaAbsen = $allAbsenBulan->where('kelas_siswa_id', $ksId);
-                        KehadiranBulanan::updateOrCreate([
-                            'kelas_siswa_id' => $ksId,
-                            'tahun' => $tahun,
-                            'bulan' => $bulan,
-                        ], [
-                            'sakit' => $siswaAbsen->where('status', 'S')->count(),
-                            'izin' => $siswaAbsen->where('status', 'I')->count(),
-                            'alpa' => $siswaAbsen->where('status', 'A')->count(),
-                        ]);
-                    }
-                }
+                $this->sinkronkanAbsensiHarianKeSiaRapor($kelas, (int) $tanggalObj->year, (int) $tanggalObj->month);
             }
         });
 
@@ -508,37 +489,74 @@ class AbsensiHarianController extends Controller
         $tahun = (int) $request->input('tahun', now()->year);
         $bulan = (int) $request->input('bulan', now()->month);
 
-        $kelasSiswaList = $kelas->kelasSiswa;
-
-        // Ambil seluruh absensi harian umum (mapel_id IS NULL) pada bulan & tahun tersebut
-        $allAbsen = AbsensiHarian::whereIn('kelas_siswa_id', $kelasSiswaList->pluck('id'))
-            ->whereNull('mapel_id')
-            ->whereYear('tanggal', $tahun)
-            ->whereMonth('tanggal', $bulan)
-            ->get();
-
-        DB::transaction(function () use ($kelasSiswaList, $allAbsen, $tahun, $bulan) {
-            foreach ($kelasSiswaList as $ks) {
-                $siswaAbsen = $allAbsen->where('kelas_siswa_id', $ks->id);
-                $s = $siswaAbsen->where('status', 'S')->count();
-                $i = $siswaAbsen->where('status', 'I')->count();
-                $a = $siswaAbsen->where('status', 'A')->count();
-
-                KehadiranBulanan::updateOrCreate([
-                    'kelas_siswa_id' => $ks->id,
-                    'tahun' => $tahun,
-                    'bulan' => $bulan,
-                ], [
-                    'sakit' => $s,
-                    'izin' => $i,
-                    'alpa' => $a,
-                ]);
-            }
+        DB::transaction(function () use ($kelas, $tahun, $bulan) {
+            $this->sinkronkanAbsensiHarianKeSiaRapor($kelas, $tahun, $bulan);
         });
 
         $namaBulan = KehadiranBulanan::NAMA_BULAN[$bulan] ?? "Bulan {$bulan}";
 
-        return redirect()->back()->with('success', "Akumulasi absensi harian umum bulan {$namaBulan} {$tahun} berhasil disinkronkan ke Modul Absensi Bulanan & SIA Rapor.");
+        return redirect()->back()->with('success', "Akumulasi absensi harian umum bulan {$namaBulan} {$tahun} berhasil diperbarui ke Rekap Bulanan & SIA Rapor.");
+    }
+
+    /**
+     * Sinkronkan akumulasi absensi harian umum (mapel_id NULL) ke KehadiranBulanan dan tabel Kehadiran (SIA Rapor).
+     */
+    private function sinkronkanAbsensiHarianKeSiaRapor(Kelas $kelas, int $tahun, int $bulan): void
+    {
+        $kelas->loadMissing(['tahunAjaran', 'kelasSiswa']);
+        $ksIds = $kelas->kelasSiswa->pluck('id');
+
+        if ($ksIds->isEmpty()) {
+            return;
+        }
+
+        $allAbsenBulan = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
+            ->whereNull('mapel_id')
+            ->whereYear('tanggal', $tahun)
+            ->whereMonth('tanggal', $bulan)
+            ->get()
+            ->groupBy('kelas_siswa_id');
+
+        foreach ($ksIds as $ksId) {
+            $siswaAbsen = $allAbsenBulan->get($ksId, collect());
+
+            KehadiranBulanan::updateOrCreate([
+                'kelas_siswa_id' => $ksId,
+                'tahun' => $tahun,
+                'bulan' => $bulan,
+            ], [
+                'sakit' => $siswaAbsen->where('status', 'S')->count(),
+                'izin' => $siswaAbsen->where('status', 'I')->count(),
+                'alpa' => $siswaAbsen->where('status', 'A')->count(),
+            ]);
+        }
+
+        $semester = $kelas->semesterDefault();
+        $bulanSemester = $semester === 'genap'
+            ? [1, 2, 3, 4, 5, 6]
+            : [7, 8, 9, 10, 11, 12];
+
+        if (! in_array($bulan, $bulanSemester, true)) {
+            return;
+        }
+
+        $rekapSemester = KehadiranBulanan::whereIn('kelas_siswa_id', $ksIds)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanSemester)
+            ->get()
+            ->groupBy('kelas_siswa_id');
+
+        foreach ($ksIds as $ksId) {
+            $records = $rekapSemester->get($ksId, collect());
+            if ($records->isNotEmpty()) {
+                HitungNilaiService::simpanKehadiranTerpadu(
+                    (int) $ksId,
+                    (int) $records->sum('sakit'),
+                    (int) $records->sum('izin'),
+                    (int) $records->sum('alpa')
+                );
+            }
+        }
     }
 
     /**

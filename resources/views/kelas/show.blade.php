@@ -230,139 +230,140 @@
         </div>
     </div>
 
-    <!-- Baris Informasi Wali Kelas & 3 Guru Mapel Pengampu (Non-Wali) -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        <!-- Card Wali Kelas -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-base shadow-xs">
-                        <i class="fa-solid fa-user-tie"></i>
-                    </div>
-                    <div>
-                        <span class="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">Wali Kelas</span>
-                        <h4 class="text-sm font-bold text-slate-900 leading-tight">{{ $kelas->nama_wali }}</h4>
-                        <p class="text-xs text-slate-500 font-mono mt-0.5">NIP: {{ $kelas->nip_wali }}</p>
-                    </div>
-                </div>
-                @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                    <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
-                        class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 transition" title="Ubah Wali Kelas & NIP">
-                        <i class="fa-solid fa-pen text-xs"></i>
-                    </button>
-                @endif
-            </div>
-            <div class="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-                <span>Penandatangan Rapor</span>
-                <span class="font-bold text-slate-700">Guru Kelas</span>
-            </div>
-        </div>
-
-        <!-- 3 Guru Pengampu Mapel (Non-Wali) -->
-        <div class="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div class="flex items-center space-x-2">
-                    <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
-                        <i class="fa-solid fa-chalkboard-user"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">3 Guru Mata Pelajaran (Bukan Wali Kelas)</h3>
-                        <p class="text-[11px] text-slate-400">Guru pengampu untuk absensi, pengawas ujian STS/SAS, dan administrasi</p>
-                    </div>
-                </div>
-                @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                    <button type="button" onclick="document.getElementById('modalEditGuruPengampu').classList.remove('hidden')"
-                        class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition shadow-xs">
-                        <i class="fa-solid fa-user-pen mr-1 text-emerald-600"></i> Atur 3 Guru Mapel
-                    </button>
-                @endif
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                @php $gurus = $kelas->guruPengampu; @endphp
-                @for($i = 0; $i < 3; $i++)
-                    @php $g = $gurus->get($i); @endphp
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/60 flex items-start space-x-2.5">
-                        <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-xs">
-                            {{ $i + 1 }}
-                        </span>
-                        <div class="overflow-hidden min-w-0 flex-1">
-                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wider truncate max-w-full">
-                                {{ $g && $g->mapel ? $g->mapel->nama : ($i === 0 ? 'Pendidikan Agama' : ($i === 1 ? 'PJOK' : 'Bahasa Inggris / Mulok')) }}
-                            </span>
-                            <p class="text-xs font-bold text-slate-900 truncate mt-0.5" title="{{ $g ? $g->nama : 'Belum diatur' }}">
-                                {{ $g ? $g->nama : '(Belum Diatur)' }}
-                            </p>
-                            <p class="text-[10px] text-slate-500 font-mono truncate">
-                                NIP: {{ $g && $g->nip ? $g->nip : '-' }}
-                            </p>
-                        </div>
-                    </div>
-                @endfor
-            </div>
-        </div>
-    </div>
-
-    <!-- Baris Informasi KKM / KKTP Rombel (Collapsible agar hemat ruang) -->
-    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs" x-data="{ kkmExpanded: false }">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center space-x-2.5">
-                <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xs shadow-2xs shrink-0">
-                    <i class="fa-solid fa-sliders"></i>
+    <!-- Checklist Kesiapan Cetak Rapor (Panduan 4 Langkah Jelas untuk Wali Kelas) -->
+    @php
+        $firstMapel = $mapelList->first();
+        $canEditKelasSettings = auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id);
+        $pembiasaanUrl = $firstMapel
+            ? route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $firstMapel->id, 'tab' => 'pembiasaan', 'tahun' => $kesiapanRapor['tahun']])
+            : route('kelas.sia-pembiasaan.index', $kelas->id);
+        $ekskulUrl = $firstMapel
+            ? route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $firstMapel->id, 'tab' => 'ekstrakurikuler', 'tahun' => $kesiapanRapor['tahun']])
+            : route('kelas.ekstrakurikuler.index', $kelas->id);
+        $semuaLangkahSiap = $kesiapanRapor['langkah_siap'] >= $kesiapanRapor['total_langkah'];
+    @endphp
+    <div data-checklist-rapor class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl {{ $semuaLangkahSiap ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }} flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-solid {{ $semuaLangkahSiap ? 'fa-circle-check' : 'fa-list-check' }}"></i>
                 </span>
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Kriteria Ketuntasan Minimal (KKM / KKTP)</h3>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                            {{ $mapelList->count() }} Mapel
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-black text-slate-900">Checklist Kesiapan Cetak Rapor</h2>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $semuaLangkahSiap ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200' }}">
+                            {{ $kesiapanRapor['langkah_siap'] }}/{{ $kesiapanRapor['total_langkah'] }} langkah siap
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-400">Standar ketuntasan nilai mata pelajaran rombel kelas {{ $kelas->nama }}</p>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Ikuti 4 langkah singkat berikut sebelum mencetak rapor kelas {{ $kelas->nama }}.
+                    </p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                @if(auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id))
-                    <button type="button" onclick="document.getElementById('modalEditKkmKelas').classList.remove('hidden')"
-                        class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition shadow-2xs">
-                        <i class="fa-solid fa-pen-to-square mr-1 text-purple-600"></i> Atur KKM
-                    </button>
-                @endif
-                <button type="button" @click="kkmExpanded = !kkmExpanded"
-                    class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                    <span x-text="kkmExpanded ? 'Sembunyikan' : 'Lihat KKM Mapel'">Lihat KKM Mapel</span>
-                    <i class="fa-solid fa-chevron-down ml-1.5 text-[10px] transition-transform duration-200" :class="{ 'rotate-180': kkmExpanded }"></i>
-                </button>
-            </div>
+
+            <button type="button"
+                    onclick="window.openModalCetakUniversal({ jenis: 'rapor_kelas', cakupan: 'kelas' })"
+                    class="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-bold {{ $semuaLangkahSiap ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200' }} transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                <i class="fa-solid fa-print text-[11px]"></i>
+                <span>Cetak Rapor Kelas</span>
+            </button>
         </div>
 
-        <div x-show="kkmExpanded" x-cloak class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-            @foreach($mapelList as $m)
-                @php
-                    $kkmVal = $kelas->getKkmForMapel($m);
-                    $hasCustom = $kelas->mapelKkm->firstWhere('mapel_id', $m->id) !== null;
-                @endphp
-                <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $m->id]) }}"
-                   class="p-3 rounded-xl {{ $hasCustom ? 'bg-purple-50/70 border-purple-200' : 'bg-slate-50 border-slate-200/70' }} hover:border-indigo-400 hover:shadow-xs transition group border flex flex-col justify-between"
-                   title="Buka 4 Lembar Nilai untuk {{ $m->nama }}">
-                    <div>
-                        <div class="truncate text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition" title="{{ $m->nama }}">
-                            {{ $m->nama }}
-                        </div>
-                        <div class="mt-1.5 flex items-baseline justify-between">
-                            <span class="text-[10px] {{ $hasCustom ? 'text-purple-600 font-bold' : 'text-slate-400 font-medium' }}">
-                                {{ $hasCustom ? 'Khusus Kelas' : 'Master' }}
-                            </span>
-                            <span class="text-sm font-black {{ $hasCustom ? 'text-purple-700' : 'text-slate-800' }}">
-                                {{ $kkmVal }}
-                            </span>
-                        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <!-- Langkah 1: Nilai Semua Mapel -->
+            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+               class="p-3 rounded-xl border transition flex items-start gap-2.5 {{ $kesiapanRapor['nilai_siap'] ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300 hover:bg-white' }}">
+                <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['nilai_siap'] ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 font-black' }}">
+                    @if($kesiapanRapor['nilai_siap'])
+                        <i class="fa-solid fa-check text-[10px]"></i>
+                    @else
+                        <span class="text-[11px]">1</span>
+                    @endif
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="font-bold text-slate-900 leading-tight">Nilai Semua Mapel</p>
+                    <p class="text-[11px] mt-0.5 {{ $kesiapanRapor['nilai_siap'] ? 'text-emerald-700 font-semibold' : 'text-slate-500' }}">
+                        {{ $kesiapanRapor['nilai_siswa_lengkap'] }}/{{ $kesiapanRapor['total_siswa'] }} siswa lengkap
+                    </p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 mt-1 shrink-0"></i>
+            </a>
+
+            <!-- Langkah 2: Pembiasaan & Kehadiran (SIA) -->
+            <a href="{{ $pembiasaanUrl }}"
+               class="p-3 rounded-xl border transition flex items-start gap-2.5 {{ $kesiapanRapor['pembiasaan_siap'] ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300 hover:bg-white' }}">
+                <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['pembiasaan_siap'] ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 font-black' }}">
+                    @if($kesiapanRapor['pembiasaan_siap'])
+                        <i class="fa-solid fa-check text-[10px]"></i>
+                    @else
+                        <span class="text-[11px]">2</span>
+                    @endif
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="font-bold text-slate-900 leading-tight">Pembiasaan &amp; SIA</p>
+                    <p class="text-[11px] mt-0.5 {{ $kesiapanRapor['pembiasaan_siap'] ? 'text-emerald-700 font-semibold' : 'text-slate-500' }}">
+                        {{ $kesiapanRapor['pembiasaan_siswa'] }}/{{ $kesiapanRapor['total_siswa'] }} siswa terisi
+                    </p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 mt-1 shrink-0"></i>
+            </a>
+
+            <!-- Langkah 3: Ekstrakurikuler -->
+            <a href="{{ $ekskulUrl }}"
+               class="p-3 rounded-xl border transition flex items-start gap-2.5 {{ $kesiapanRapor['ekskul_siap'] ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300 hover:bg-white' }}">
+                <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['ekskul_siap'] ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 font-black' }}">
+                    @if($kesiapanRapor['ekskul_siap'])
+                        <i class="fa-solid fa-check text-[10px]"></i>
+                    @else
+                        <span class="text-[11px]">3</span>
+                    @endif
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="font-bold text-slate-900 leading-tight">Ekstrakurikuler</p>
+                    <p class="text-[11px] mt-0.5 {{ $kesiapanRapor['ekskul_siap'] ? 'text-emerald-700 font-semibold' : 'text-slate-500' }}">
+                        {{ $kesiapanRapor['ekskul_siswa'] }}/{{ $kesiapanRapor['total_siswa'] }} siswa terisi
+                    </p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 mt-1 shrink-0"></i>
+            </a>
+
+            <!-- Langkah 4: Tanggal Cetak Rapor -->
+            @if($canEditKelasSettings)
+                <button type="button"
+                        onclick="document.getElementById('modalEditTanggalRaport').classList.remove('hidden')"
+                        class="w-full text-left p-3 rounded-xl border transition flex items-start gap-2.5 cursor-pointer {{ $kesiapanRapor['tanggal_siap'] ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300 hover:bg-white' }}">
+                    <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['tanggal_siap'] ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 font-black' }}">
+                        @if($kesiapanRapor['tanggal_siap'])
+                            <i class="fa-solid fa-check text-[10px]"></i>
+                        @else
+                            <span class="text-[11px]">4</span>
+                        @endif
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold text-slate-900 leading-tight">Tanggal Cetak Rapor</p>
+                        <p class="text-[11px] mt-0.5 {{ $kesiapanRapor['tanggal_siap'] ? 'text-emerald-700 font-semibold' : 'text-slate-500' }}">
+                            {{ $kesiapanRapor['tanggal_siap'] ? 'Sudah diatur' : 'Belum diatur (Default)' }}
+                        </p>
                     </div>
-                    <div class="mt-2 pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] font-bold text-indigo-600 group-hover:text-indigo-800">
-                        <span>4 Lembar Nilai</span>
-                        <i class="fa-solid fa-arrow-right text-[9px] group-hover:translate-x-0.5 transition-transform"></i>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 mt-1 shrink-0"></i>
+                </button>
+            @else
+                <div class="p-3 rounded-xl border flex items-start gap-2.5 {{ $kesiapanRapor['tanggal_siap'] ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50/80 border-slate-200/80' }}">
+                    <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['tanggal_siap'] ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600 font-black' }}">
+                        @if($kesiapanRapor['tanggal_siap'])
+                            <i class="fa-solid fa-check text-[10px]"></i>
+                        @else
+                            <span class="text-[11px]">4</span>
+                        @endif
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold text-slate-900 leading-tight">Tanggal Cetak Rapor</p>
+                        <p class="text-[11px] mt-0.5 {{ $kesiapanRapor['tanggal_siap'] ? 'text-emerald-700 font-semibold' : 'text-slate-500' }}">
+                            {{ $kesiapanRapor['tanggal_siap'] ? 'Sudah diatur' : 'Menggunakan default' }}
+                        </p>
                     </div>
-                </a>
-            @endforeach
+                </div>
+            @endif
         </div>
     </div>
 
@@ -629,6 +630,156 @@
                     </tr>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Panel Lipat Pengaturan Guru & KKM Rombel (Diatur 1x per Semester agar Tidak Memenuhi Layar Utama) -->
+    @php $gurus = $kelas->guruPengampu; @endphp
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs" x-data="{ pengaturanExpanded: false }">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-solid fa-sliders"></i>
+                </span>
+                <div class="min-w-0">
+                    <h3 class="text-xs sm:text-sm font-bold text-slate-900">Pengaturan Guru Pengampu &amp; KKM Rombel</h3>
+                    <p class="text-xs text-slate-500 mt-0.5 truncate">
+                        Wali: <strong class="text-slate-700">{{ $kelas->nama_wali }}</strong> &middot;
+                        {{ $gurus->count() }} Guru Mapel &middot;
+                        {{ $mapelList->count() }} Mapel KKM
+                    </p>
+                </div>
+            </div>
+
+            <button type="button"
+                    @click="pengaturanExpanded = !pengaturanExpanded"
+                    data-pengaturan-rombel-toggle
+                    class="self-start sm:self-auto inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer shrink-0">
+                <span x-text="pengaturanExpanded ? 'Tutup Pengaturan' : 'Lihat / Atur Guru & KKM'">Lihat / Atur Guru &amp; KKM</span>
+                <i class="fa-solid fa-chevron-down ml-1.5 text-[10px] transition-transform duration-200" :class="{ 'rotate-180': pengaturanExpanded }"></i>
+            </button>
+        </div>
+
+        <div x-show="pengaturanExpanded" x-cloak class="mt-4 pt-4 border-t border-slate-100 space-y-5">
+            <!-- Baris Informasi Wali Kelas & 3 Guru Mapel Pengampu (Non-Wali) -->
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                <!-- Card Wali Kelas -->
+                <div class="bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-sm shadow-2xs shrink-0">
+                                <i class="fa-solid fa-user-tie"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">Wali Kelas</span>
+                                <h4 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">{{ $kelas->nama_wali }}</h4>
+                                <p class="text-[11px] text-slate-500 font-mono mt-0.5">NIP: {{ $kelas->nip_wali }}</p>
+                            </div>
+                        </div>
+                        @if($canEditKelasSettings)
+                            <button type="button" onclick="document.getElementById('modalEditWaliKelas').classList.remove('hidden')"
+                                class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 transition cursor-pointer" title="Ubah Wali Kelas & NIP">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                        @endif
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-200/70 text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>Penandatangan Rapor</span>
+                        <span class="font-bold text-slate-700">Guru Kelas</span>
+                    </div>
+                </div>
+
+                <!-- 3 Guru Pengampu Mapel (Non-Wali) -->
+                <div class="lg:col-span-3 bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-chalkboard-user"></i>
+                            </span>
+                            <div>
+                                <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">3 Guru Mata Pelajaran (Bukan Wali Kelas)</h4>
+                                <p class="text-[11px] text-slate-500">Guru pengampu untuk absensi, pengawas ujian STS/SAS, dan administrasi</p>
+                            </div>
+                        </div>
+                        @if($canEditKelasSettings)
+                            <button type="button" onclick="document.getElementById('modalEditGuruPengampu').classList.remove('hidden')"
+                                class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer">
+                                <i class="fa-solid fa-user-pen mr-1 text-emerald-600"></i> Atur 3 Guru Mapel
+                            </button>
+                        @endif
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        @for($i = 0; $i < 3; $i++)
+                            @php $g = $gurus->get($i); @endphp
+                            <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex items-start space-x-2.5">
+                                <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                                    {{ $i + 1 }}
+                                </span>
+                                <div class="overflow-hidden min-w-0 flex-1">
+                                    <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wider truncate max-w-full">
+                                        {{ $g && $g->mapel ? $g->mapel->nama : ($i === 0 ? 'Pendidikan Agama' : ($i === 1 ? 'PJOK' : 'Bahasa Inggris / Mulok')) }}
+                                    </span>
+                                    <p class="text-xs font-bold text-slate-900 truncate mt-0.5" title="{{ $g ? $g->nama : 'Belum diatur' }}">
+                                        {{ $g ? $g->nama : '(Belum Diatur)' }}
+                                    </p>
+                                    <p class="text-[10px] text-slate-500 font-mono truncate">
+                                        NIP: {{ $g && $g->nip ? $g->nip : '-' }}
+                                    </p>
+                                </div>
+                            </div>
+                        @endfor
+                    </div>
+                </div>
+            </div>
+
+            <!-- KKM / KKTP Rombel -->
+            <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Kriteria Ketuntasan Minimal (KKM / KKTP)</h4>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                            {{ $mapelList->count() }} Mapel
+                        </span>
+                    </div>
+                    @if($canEditKelasSettings)
+                        <button type="button" onclick="document.getElementById('modalEditKkmKelas').classList.remove('hidden')"
+                            class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square mr-1 text-purple-600"></i> Atur KKM
+                        </button>
+                    @endif
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                    @foreach($mapelList as $m)
+                        @php
+                            $kkmVal = $kelas->getKkmForMapel($m);
+                            $hasCustom = $kelas->mapelKkm->firstWhere('mapel_id', $m->id) !== null;
+                        @endphp
+                        <a href="{{ route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $m->id]) }}"
+                           class="p-3 rounded-xl {{ $hasCustom ? 'bg-purple-50/70 border-purple-200' : 'bg-slate-50 border-slate-200/70' }} hover:border-indigo-400 hover:shadow-xs transition group border flex flex-col justify-between"
+                           title="Buka halaman nilai {{ $m->nama }}">
+                            <div>
+                                <div class="truncate text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition" title="{{ $m->nama }}">
+                                    {{ $m->nama }}
+                                </div>
+                                <div class="mt-1.5 flex items-baseline justify-between">
+                                    <span class="text-[10px] {{ $hasCustom ? 'text-purple-600 font-bold' : 'text-slate-400 font-medium' }}">
+                                        {{ $hasCustom ? 'Khusus Kelas' : 'Master' }}
+                                    </span>
+                                    <span class="text-sm font-black {{ $hasCustom ? 'text-purple-700' : 'text-slate-800' }}">
+                                        {{ $kkmVal }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] font-bold text-indigo-600 group-hover:text-indigo-800">
+                                <span>Buka Nilai</span>
+                                <i class="fa-solid fa-arrow-right text-[9px] group-hover:translate-x-0.5 transition-transform"></i>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
         </div>
     </div>
 

@@ -200,7 +200,10 @@ class NilaiTerpaduMapelTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('Lembar Nilai Rapor (Read-Only)');
+        $response->assertSee('Rekap Nilai Rapor (Otomatis)');
+        $response->assertSee('data-nilai-step-tabs', false);
+        $response->assertSee('data-rekap-guide-banner', false);
+        $response->assertSee('Tampilan Rekap Otomatis');
         $response->assertSee('Input Nilai');
         $response->assertSee('Formatif Harian');
         $response->assertSee('Formatif Bulanan');

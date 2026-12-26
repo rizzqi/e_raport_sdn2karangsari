@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AbsensiHarian;
 use App\Models\Ekstrakurikuler;
 use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
@@ -1016,13 +1017,13 @@ class NilaiController extends Controller
     }
 
     /**
-     * Tarik akumulasi data absensi bulanan semester aktif ke nilai kehadiran (SIA) rapor secara terpadu.
+     * Tarik akumulasi data absensi harian/bulanan semester aktif ke nilai kehadiran (SIA) rapor secara terpadu.
      */
     public function tarikDariAbsensiBulanan(Request $request, Kelas $kelas)
     {
         $this->authorizeAksesKelas($kelas);
 
-        $kelas->loadMissing('tahunAjaran');
+        $kelas->loadMissing(['tahunAjaran', 'kelasSiswa']);
         $semester = $kelas->semesterDefault();
         $tahun = $request->filled('tahun')
             ? (int) $request->input('tahun')
@@ -1032,16 +1033,49 @@ class NilaiController extends Controller
             ? [1, 2, 3, 4, 5, 6]
             : [7, 8, 9, 10, 11, 12];
 
-        $syncCount = 0;
-        foreach ($kelas->kelasSiswa as $ks) {
-            $records = KehadiranBulanan::where('kelas_siswa_id', $ks->id)
-                ->where('tahun', $tahun)
-                ->whereIn('bulan', $bulanList)
-                ->get();
+        $ksIds = $kelas->kelasSiswa->pluck('id');
+        if ($ksIds->isEmpty()) {
+            return redirect()->back()->with('warning', 'Belum ada peserta didik pada rombel ini.');
+        }
 
+        // Jika ada catatan Absensi Harian umum di semester ini, pastikan bulan-bulan tersebut tersinkron ke KehadiranBulanan
+        $absenHarianSemester = AbsensiHarian::whereIn('kelas_siswa_id', $ksIds)
+            ->whereNull('mapel_id')
+            ->whereYear('tanggal', $tahun)
+            ->get()
+            ->filter(fn (AbsensiHarian $row): bool => in_array((int) $row->tanggal->month, $bulanList, true));
+
+        if ($absenHarianSemester->isNotEmpty()) {
+            $bulanTercatat = $absenHarianSemester->map(fn (AbsensiHarian $row): int => (int) $row->tanggal->month)->unique();
+            foreach ($bulanTercatat as $bNum) {
+                $absenBulan = $absenHarianSemester->filter(fn (AbsensiHarian $row): bool => (int) $row->tanggal->month === $bNum);
+                foreach ($ksIds as $ksId) {
+                    $siswaAbsen = $absenBulan->where('kelas_siswa_id', $ksId);
+                    KehadiranBulanan::updateOrCreate([
+                        'kelas_siswa_id' => $ksId,
+                        'tahun' => $tahun,
+                        'bulan' => $bNum,
+                    ], [
+                        'sakit' => $siswaAbsen->where('status', 'S')->count(),
+                        'izin' => $siswaAbsen->where('status', 'I')->count(),
+                        'alpa' => $siswaAbsen->where('status', 'A')->count(),
+                    ]);
+                }
+            }
+        }
+
+        $rekapBulanan = KehadiranBulanan::whereIn('kelas_siswa_id', $ksIds)
+            ->where('tahun', $tahun)
+            ->whereIn('bulan', $bulanList)
+            ->get()
+            ->groupBy('kelas_siswa_id');
+
+        $syncCount = 0;
+        foreach ($ksIds as $ksId) {
+            $records = $rekapBulanan->get($ksId, collect());
             if ($records->isNotEmpty()) {
                 HitungNilaiService::simpanKehadiranTerpadu(
-                    $ks->id,
+                    (int) $ksId,
                     (int) $records->sum('sakit'),
                     (int) $records->sum('izin'),
                     (int) $records->sum('alpa')
@@ -1051,10 +1085,10 @@ class NilaiController extends Controller
         }
 
         if ($syncCount === 0) {
-            return redirect()->back()->with('warning', "Belum ada catatan absensi bulanan pada tahun {$tahun} untuk semester ini.");
+            return redirect()->back()->with('warning', "Belum ada catatan absensi harian maupun bulanan pada tahun {$tahun} untuk semester ini.");
         }
 
-        return redirect()->back()->with('success', "Berhasil menarik data akumulasi kehadiran bulanan untuk {$syncCount} siswa.");
+        return redirect()->back()->with('success', "Berhasil menarik data akumulasi kehadiran untuk {$syncCount} siswa ke SIA Rapor.");
     }
 
     /**

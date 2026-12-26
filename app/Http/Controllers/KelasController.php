@@ -4,6 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Kelas;
 use App\Models\KelasGuru;
+use App\Models\MataPelajaran;
+use App\Models\Nilai;
+use App\Models\NilaiEkstrakurikuler;
+use App\Models\NilaiFormatifBulanan;
+use App\Models\NilaiPembiasaan;
+use App\Models\NilaiRaporMapel;
 use App\Models\Sekolah;
 use App\Models\TahunAjaran;
 use App\Models\User;
@@ -14,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class KelasController extends Controller
@@ -116,8 +123,139 @@ class KelasController extends Controller
         $tahunAjaranList = TahunAjaran::orderBy('tahun', 'desc')->get();
         $mapelList = $kelas->mataPelajaran();
         $guruUsers = User::whereIn('role', ['wali', 'guru', 'admin'])->orderBy('name')->get();
+        $kesiapanRapor = $this->hitungKesiapanRapor($kelas, $mapelList);
 
-        return view('kelas.show', compact('kelas', 'tahunAjaranList', 'mapelList', 'guruUsers'));
+        return view('kelas.show', compact('kelas', 'tahunAjaranList', 'mapelList', 'guruUsers', 'kesiapanRapor'));
+    }
+
+    /**
+     * Hitung ringkasan 4 langkah kesiapan cetak rapor untuk wali kelas.
+     *
+     * @param  Collection<int, MataPelajaran>  $mapelList
+     * @return array{
+     *     total_siswa: int,
+     *     total_mapel: int,
+     *     nilai_siswa_lengkap: int,
+     *     nilai_siap: bool,
+     *     pembiasaan_siswa: int,
+     *     pembiasaan_siap: bool,
+     *     ekskul_siswa: int,
+     *     ekskul_siap: bool,
+     *     tanggal_siap: bool,
+     *     langkah_siap: int,
+     *     total_langkah: int,
+     *     tahun: int
+     * }
+     */
+    private function hitungKesiapanRapor(Kelas $kelas, Collection $mapelList): array
+    {
+        $ksIds = $kelas->kelasSiswa->pluck('id');
+        $mapelIds = $mapelList->pluck('id');
+        $totalSiswa = $ksIds->count();
+        $totalMapel = $mapelIds->count();
+
+        $semester = $kelas->semesterDefault();
+        $tahun = $kelas->tahunKalenderDefault($semester);
+        $bulanSemester = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+
+        $nilaiSiswaLengkap = 0;
+        if ($totalSiswa > 0 && $totalMapel > 0) {
+            $fmtPairs = [];
+            $stsPairs = [];
+            $sasPairs = [];
+
+            $raporRows = NilaiRaporMapel::whereIn('kelas_siswa_id', $ksIds)
+                ->whereIn('mapel_id', $mapelIds)
+                ->where('tahun', $tahun)
+                ->where('semester', $semester)
+                ->get(['kelas_siswa_id', 'mapel_id', 'rata_formatif', 'nilai_uts', 'nilai_uas']);
+
+            foreach ($raporRows as $r) {
+                $pairKey = $r->kelas_siswa_id.'_'.$r->mapel_id;
+                if ($r->rata_formatif !== null) {
+                    $fmtPairs[$pairKey] = true;
+                }
+                if ($r->nilai_uts !== null) {
+                    $stsPairs[$pairKey] = true;
+                }
+                if ($r->nilai_uas !== null) {
+                    $sasPairs[$pairKey] = true;
+                }
+            }
+
+            $nilaiLegacyRows = Nilai::whereIn('kelas_siswa_id', $ksIds)
+                ->whereIn('mapel_id', $mapelIds)
+                ->whereIn('periode', ['sts', 'sas'])
+                ->whereNotNull('sumatif')
+                ->get(['kelas_siswa_id', 'mapel_id', 'periode']);
+
+            foreach ($nilaiLegacyRows as $nl) {
+                $pairKey = $nl->kelas_siswa_id.'_'.$nl->mapel_id;
+                if ($nl->periode === 'sts') {
+                    $stsPairs[$pairKey] = true;
+                } elseif ($nl->periode === 'sas') {
+                    $sasPairs[$pairKey] = true;
+                }
+            }
+
+            $fmtBulananRows = NilaiFormatifBulanan::whereIn('kelas_siswa_id', $ksIds)
+                ->whereIn('mapel_id', $mapelIds)
+                ->where('tahun', $tahun)
+                ->whereIn('bulan', $bulanSemester)
+                ->where(function ($q) {
+                    $q->whereNotNull('nilai')->orWhereNotNull('nilai_praktik');
+                })
+                ->get(['kelas_siswa_id', 'mapel_id']);
+
+            foreach ($fmtBulananRows as $fb) {
+                $fmtPairs[$fb->kelas_siswa_id.'_'.$fb->mapel_id] = true;
+            }
+
+            foreach ($ksIds as $ksId) {
+                $completeMapelCount = 0;
+                foreach ($mapelIds as $mId) {
+                    $pk = $ksId.'_'.$mId;
+                    if (isset($fmtPairs[$pk], $stsPairs[$pk], $sasPairs[$pk])) {
+                        $completeMapelCount++;
+                    }
+                }
+                if ($completeMapelCount >= $totalMapel) {
+                    $nilaiSiswaLengkap++;
+                }
+            }
+        }
+
+        $pembiasaanSiswa = $totalSiswa > 0
+            ? NilaiPembiasaan::whereIn('kelas_siswa_id', $ksIds)->distinct('kelas_siswa_id')->count('kelas_siswa_id')
+            : 0;
+        $ekskulSiswa = $totalSiswa > 0
+            ? NilaiEkstrakurikuler::whereIn('kelas_siswa_id', $ksIds)->distinct('kelas_siswa_id')->count('kelas_siswa_id')
+            : 0;
+
+        $nilaiSiap = $totalSiswa > 0 && $totalMapel > 0 && $nilaiSiswaLengkap >= $totalSiswa;
+        $pembiasaanSiap = $totalSiswa > 0 && $pembiasaanSiswa >= $totalSiswa;
+        $ekskulSiap = $totalSiswa > 0 && $ekskulSiswa > 0;
+        $tanggalSiap = $kelas->tanggal_raport_sts !== null || $kelas->tanggal_raport_sas !== null;
+
+        $langkahSiap = ($nilaiSiap ? 1 : 0)
+            + ($pembiasaanSiap ? 1 : 0)
+            + ($ekskulSiap ? 1 : 0)
+            + ($tanggalSiap ? 1 : 0);
+
+        return [
+            'total_siswa' => $totalSiswa,
+            'total_mapel' => $totalMapel,
+            'nilai_siswa_lengkap' => $nilaiSiswaLengkap,
+            'nilai_siap' => $nilaiSiap,
+            'pembiasaan_siswa' => $pembiasaanSiswa,
+            'pembiasaan_siap' => $pembiasaanSiap,
+            'ekskul_siswa' => $ekskulSiswa,
+            'ekskul_siap' => $ekskulSiap,
+            'tanggal_siap' => $tanggalSiap,
+            'langkah_siap' => $langkahSiap,
+            'total_langkah' => 4,
+            'tahun' => $tahun,
+        ];
     }
 
     public function update(Request $request, Kelas $kelas): RedirectResponse

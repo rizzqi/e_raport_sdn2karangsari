@@ -374,7 +374,7 @@
 
                         <div class="text-right shrink-0">
                             <span class="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-mono font-bold text-xs border border-slate-200">
-                                Avg {{ $item['rata_rata'] }}
+                                Rata-rata {{ $item['rata_rata'] }}
                             </span>
                             <div class="text-xs text-slate-600 mt-0.5">{{ $item['total_siswa'] }} Siswa</div>
                         </div>
@@ -409,7 +409,7 @@
                                     <div class="h-2 rounded-full {{ $pFmt >= 100 ? 'bg-emerald-600' : ($pFmt > 0 ? 'bg-amber-500' : 'bg-slate-200') }}" style="width: {{ $pFmt }}%"></div>
                                 </div>
                                 <div class="flex items-center justify-between mt-1 text-[11px] font-semibold tabular-nums">
-                                    <span class="text-slate-600">FMT</span>
+                                    <span class="text-slate-600">Formatif</span>
                                     <span class="{{ $pFmt >= 100 ? 'text-emerald-700' : ($pFmt > 0 ? 'text-amber-700' : 'text-slate-500') }}">{{ $pFmt }}%</span>
                                 </div>
                             </div>
@@ -513,7 +513,7 @@
                     <tr>
                         <th class="py-3 px-4 whitespace-nowrap">Rombel &amp; Siswa</th>
                         <th class="py-3 px-4">Wali Kelas</th>
-                        <th class="py-3 px-4 min-w-[260px]">Progres Penilaian (FMT &middot; STS &middot; SAS)</th>
+                        <th class="py-3 px-4 min-w-[260px]">Progres Penilaian (Formatif &middot; STS &middot; SAS)</th>
                         <th class="py-3 px-4 text-center whitespace-nowrap">Rata-rata</th>
                         <th class="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
                     </tr>
@@ -594,7 +594,7 @@
                                                  style="width: {{ $pFmt }}%"></div>
                                         </div>
                                         <div class="flex items-center justify-between mt-1 text-[11px] font-semibold tabular-nums">
-                                            <span class="text-slate-600">FMT</span>
+                                            <span class="text-slate-600">Formatif</span>
                                             <span class="{{ $pFmt >= 100 ? 'text-emerald-700' : ($pFmt > 0 ? 'text-amber-800' : 'text-slate-500') }}">{{ $pFmt }}%</span>
                                         </div>
                                     </div>

@@ -135,6 +135,9 @@ class KelasGuruTest extends TestCase
         $response = $this->actingAs($admin)->get(route('kelas.show', $kelas->id));
 
         $response->assertStatus(200);
+        $response->assertSee('data-checklist-rapor', false);
+        $response->assertSee('Checklist Kesiapan Cetak Rapor');
+        $response->assertSee('data-pengaturan-rombel-toggle', false);
         $response->assertSee('3 Guru Mata Pelajaran (Bukan Wali Kelas)');
         $response->assertSee('Ust. Muhammad Sholeh, S.Pd.I');
         $response->assertSee('Bagus Wicaksono, S.Pd.');

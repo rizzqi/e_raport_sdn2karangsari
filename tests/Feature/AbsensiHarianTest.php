@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AbsensiHarian;
+use App\Models\Kehadiran;
 use App\Models\KehadiranBulanan;
 use App\Models\Kelas;
 use App\Models\User;
@@ -298,5 +299,60 @@ class AbsensiHarianTest extends TestCase
         $this->assertFalse(
             AbsensiHarian::where('kelas_siswa_id', $ksList[1]->id)->whereDate('tanggal', $minggu)->exists()
         );
+    }
+
+    public function test_simpan_absensi_harian_wali_otomatis_memperbarui_sia_rapor(): void
+    {
+        $kelas = Kelas::with('tahunAjaran')->firstOrFail();
+        $wali = $kelas->wali ?? User::where('role', 'admin')->firstOrFail();
+        $ks = $kelas->kelasSiswa()->firstOrFail();
+
+        $semester = $kelas->semesterDefault();
+        $tahun = $kelas->tahunKalenderDefault($semester);
+        $bulan = $semester === 'genap' ? 2 : 8;
+        $tanggal1 = sprintf('%04d-%02d-10', $tahun, $bulan);
+        $tanggal2 = sprintf('%04d-%02d-11', $tahun, $bulan);
+
+        // Simpan absensi harian wali: 1 Sakit, lalu 1 Izin
+        $this->actingAs($wali)->post(route('kelas.absensi-harian.simpan', $kelas->id), [
+            'tanggal' => $tanggal1,
+            'tipe' => 'wali',
+            'status' => [$ks->id => 'S'],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($wali)->post(route('kelas.absensi-harian.simpan', $kelas->id), [
+            'tanggal' => $tanggal2,
+            'tipe' => 'wali',
+            'status' => [$ks->id => 'I'],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        // KehadiranBulanan dan Kehadiran (SIA Rapor STS & SAS) harus otomatis terisi
+        $this->assertDatabaseHas('kehadiran_bulanan', [
+            'kelas_siswa_id' => $ks->id,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'sakit' => 1,
+            'izin' => 1,
+            'alpa' => 0,
+        ]);
+
+        foreach (['sts', 'sas'] as $periode) {
+            $kh = Kehadiran::where('kelas_siswa_id', $ks->id)->where('periode', $periode)->first();
+            $this->assertNotNull($kh);
+            $this->assertSame(1, (int) $kh->sakit);
+            $this->assertSame(1, (int) $kh->izin);
+            $this->assertSame(0, (int) $kh->alpa);
+        }
+
+        // Hapus tanggal pertama -> SIA Rapor otomatis berkurang (Sakit jadi 0, Izin tetap 1)
+        $this->actingAs($wali)->delete(route('kelas.absensi-harian.hapus-tanggal', $kelas->id), [
+            'tanggal' => $tanggal1,
+            'tipe' => 'wali',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $khAfter = Kehadiran::where('kelas_siswa_id', $ks->id)->where('periode', 'sts')->first();
+        $this->assertNotNull($khAfter);
+        $this->assertSame(0, (int) $khAfter->sakit);
+        $this->assertSame(1, (int) $khAfter->izin);
     }
 }
