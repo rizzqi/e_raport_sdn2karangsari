@@ -339,6 +339,9 @@
                 const res = await fetch(urlCekKelengkapan + '?' + params.toString(), {
                     headers: { 'Accept': 'application/json' },
                 });
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
                 const data = await res.json();
 
                 if (data.is_complete) {
@@ -391,7 +394,11 @@
                 btnLengkapi.href = items.length > 0 ? items[0].url : '#';
                 document.getElementById('cu_warning_panel').classList.remove('hidden');
             } catch (err) {
-                window.proceedForceCetak();
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast('Gagal memeriksa kelengkapan nilai. Periksa koneksi internet atau muat ulang halaman, lalu coba lagi.', 'warning', 7000);
+                } else {
+                    window.proceedForceCetak();
+                }
             } finally {
                 btn.disabled = false;
                 btnText.textContent = 'Periksa & Cetak PDF';

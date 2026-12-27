@@ -85,7 +85,7 @@
             </div>
 
             @if(auth()->user()->isAdmin())
-                <form action="{{ route('penempatan.assign', $kelas->id) }}" method="POST">
+                <form action="{{ route('penempatan.assign', $kelas->id) }}" method="POST" onsubmit="return cekPilihanSiswaPenempatan()">
                     @csrf
 
                     <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50 text-xs">
@@ -142,6 +142,17 @@
         document.querySelectorAll('.siswa-checkbox').forEach(cb => {
             cb.checked = master.checked;
         });
+    }
+
+    function cekPilihanSiswaPenempatan() {
+        const checkedCount = document.querySelectorAll('.siswa-checkbox:checked').length;
+        if (checkedCount === 0) {
+            if (typeof window.showAppToast === 'function') {
+                window.showAppToast('Silakan centang minimal satu siswa terlebih dahulu sebelum menempatkan ke kelas.', 'warning', 5500);
+            }
+            return false;
+        }
+        return true;
     }
 </script>
 @endpush

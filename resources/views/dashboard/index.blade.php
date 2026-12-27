@@ -182,6 +182,35 @@
         </div>
     </div>
 
+    <!-- Peringatan Jika Belum Ada Tahun Ajaran Aktif -->
+    @if(!$tahunAktif)
+        <div data-no-tahun-aktif-alert
+             role="alert"
+             class="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-rose-950">
+            <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+                </span>
+                <p class="leading-snug">
+                    <strong class="font-bold">Belum ada Tahun Ajaran yang aktif.</strong>
+                    <span class="text-rose-900">
+                        @if(auth()->user()->isAdmin())
+                            Silakan aktifkan atau tambahkan Tahun Ajaran terlebih dahulu agar rombel, absensi, dan penilaian berjalan sesuai periode.
+                        @else
+                            Hubungi Administrator Sekolah untuk mengaktifkan Tahun Ajaran terlebih dahulu.
+                        @endif
+                    </span>
+                </p>
+            </div>
+            @if(auth()->user()->isAdmin())
+                <a href="{{ route('tahun-ajaran.index') }}"
+                   class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition shrink-0 self-end sm:self-auto">
+                    Atur Tahun Ajaran
+                </a>
+            @endif
+        </div>
+    @endif
+
     <!-- Notifikasi Ringkas: Kelas yang Belum Input Nilai -->
     @if(count($kelasBelumInput) > 0)
         <div x-show="showReminder"

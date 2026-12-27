@@ -29,10 +29,11 @@
                 class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition flex items-center shadow-sm">
                 <i class="fa-solid fa-print mr-1.5"></i> Cetak Lembar {{ $namaBulan }}
             </a>
-            <form action="{{ route('kelas.absensi.sync', $kelas->id) }}" method="POST" class="inline">
+            <form action="{{ route('kelas.absensi.sync', $kelas->id) }}" method="POST" class="inline"
+                  onsubmit="return confirm('Hitung ulang dan sinkronkan total kehadiran bulanan tahun {{ $tahun }} ke rekap kehadiran (SIA) rapor STS & SAS?')">
                 @csrf
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
-                <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center shadow-sm"
+                <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center shadow-sm cursor-pointer"
                     title="Hitung ulang dan sinkronkan total kehadiran ke rapor STS & SAS">
                     <i class="fa-solid fa-rotate mr-1.5"></i> Sinkronkan ke Rapor
                 </button>
@@ -43,13 +44,6 @@
             </a>
         </div>
     </div>
-
-    @if(session('success'))
-        <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center shadow-sm">
-            <i class="fa-solid fa-circle-check text-emerald-500 mr-2 text-base"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
 
     <!-- Pilih Bulan & Tahun Ajaran -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">

@@ -326,9 +326,9 @@
                         </div>
                     </a>
 
-                    <form action="{{ route('logout') }}" method="POST">
+                    <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Keluar dari aplikasi E-Raport sekarang?')">
                         @csrf
-                        <button type="submit" title="Keluar dari Aplikasi" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white transition-all duration-150 flex items-center justify-center border border-rose-500/20 shadow-2xs hover:scale-105">
+                        <button type="submit" title="Keluar dari Aplikasi" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white transition-all duration-150 flex items-center justify-center border border-rose-500/20 shadow-2xs hover:scale-105 cursor-pointer">
                             <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                         </button>
                     </form>
@@ -370,9 +370,9 @@
                         </span>
                     </div>
                 </a>
-                <form action="{{ route('logout') }}" method="POST" class="shrink-0">
+                <form action="{{ route('logout') }}" method="POST" class="shrink-0" onsubmit="return confirm('Keluar dari aplikasi E-Raport sekarang?')">
                     @csrf
-                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white transition text-[11px] font-bold border border-rose-500/30 flex items-center gap-1.5">
+                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white transition text-[11px] font-bold border border-rose-500/30 flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i>
                         <span>Keluar</span>
                     </button>
@@ -455,18 +455,20 @@
         </div>
     </header>
 
-    <!-- Global Floating Toast Notification System (Modern, Auto-dismiss, Context-aware) -->
-    <div class="fixed top-20 left-4 right-4 sm:left-auto sm:right-6 z-50 flex flex-col gap-3 sm:max-w-sm sm:w-full pointer-events-none no-print">
+    <!-- Global Floating Toast Notification System (Modern, Auto-dismiss, Pause-on-hover, Context-aware) -->
+    <div id="appToastContainer" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-6 z-50 flex flex-col gap-3 sm:max-w-sm sm:w-full pointer-events-none no-print">
         @if(session('success'))
             @php
                 $msg = session('success');
                 $isDelete = preg_match('/hapus|kosongkan/i', $msg);
                 $isLogin = preg_match('/selamat datang|masuk/i', $msg);
             @endphp
-            <div x-data="{ show: true, progress: 100 }"
+            <div x-data="{ show: true, progress: 100, paused: false }"
                  x-init="
-                    let timer = setInterval(() => { progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
+                    let timer = setInterval(() => { if (paused) return; progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
                  "
+                 @mouseenter="paused = true"
+                 @mouseleave="paused = false"
                  x-show="show"
                  x-transition:enter="transform ease-out duration-300 transition"
                  x-transition:enter-start="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-4"
@@ -474,6 +476,7 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0 scale-95"
+                 role="status"
                  class="pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border border-slate-200 overflow-hidden">
                 <div class="p-4 flex items-start gap-3">
                     <div class="w-9 h-9 rounded-xl {{ $isDelete ? 'bg-rose-100 text-rose-600' : ($isLogin ? 'bg-emerald-100 text-emerald-600' : 'bg-emerald-100 text-emerald-700') }} flex items-center justify-center shrink-0 text-sm shadow-xs">
@@ -497,7 +500,7 @@
                         </p>
                         <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">{{ $msg }}</p>
                     </div>
-                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg">
+                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer" aria-label="Tutup notifikasi">
                         <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
@@ -509,10 +512,12 @@
         @endif
 
         @if(session('error'))
-            <div x-data="{ show: true, progress: 100 }"
+            <div x-data="{ show: true, progress: 100, paused: false }"
                  x-init="
-                    let timer = setInterval(() => { progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
+                    let timer = setInterval(() => { if (paused) return; progress -= 1.25; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
                  "
+                 @mouseenter="paused = true"
+                 @mouseleave="paused = false"
                  x-show="show"
                  x-transition:enter="transform ease-out duration-300 transition"
                  x-transition:enter-start="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-4"
@@ -520,6 +525,7 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0 scale-95"
+                 role="alert"
                  class="pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border border-rose-200 overflow-hidden">
                 <div class="p-4 flex items-start gap-3">
                     <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-sm shadow-xs">
@@ -529,7 +535,7 @@
                         <p class="text-xs font-bold text-rose-900">Terjadi Kesalahan</p>
                         <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">{{ session('error') }}</p>
                     </div>
-                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg">
+                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer" aria-label="Tutup notifikasi">
                         <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
@@ -540,10 +546,12 @@
         @endif
 
         @if(session('info'))
-            <div x-data="{ show: true, progress: 100 }"
+            <div x-data="{ show: true, progress: 100, paused: false }"
                  x-init="
-                    let timer = setInterval(() => { progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
+                    let timer = setInterval(() => { if (paused) return; progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
                  "
+                 @mouseenter="paused = true"
+                 @mouseleave="paused = false"
                  x-show="show"
                  x-transition:enter="transform ease-out duration-300 transition"
                  x-transition:enter-start="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-4"
@@ -551,6 +559,7 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0 scale-95"
+                 role="status"
                  class="pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border border-blue-200 overflow-hidden">
                 <div class="p-4 flex items-start gap-3">
                     <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0 text-sm shadow-xs">
@@ -560,7 +569,7 @@
                         <p class="text-xs font-bold text-blue-900">Informasi</p>
                         <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">{{ session('info') }}</p>
                     </div>
-                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg">
+                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer" aria-label="Tutup notifikasi">
                         <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
@@ -571,10 +580,12 @@
         @endif
 
         @if(session('warning'))
-            <div x-data="{ show: true, progress: 100 }"
+            <div x-data="{ show: true, progress: 100, paused: false }"
                  x-init="
-                    let timer = setInterval(() => { progress -= 2; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
+                    let timer = setInterval(() => { if (paused) return; progress -= 1.25; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
                  "
+                 @mouseenter="paused = true"
+                 @mouseleave="paused = false"
                  x-show="show"
                  x-transition:enter="transform ease-out duration-300 transition"
                  x-transition:enter-start="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-4"
@@ -582,6 +593,7 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0 scale-95"
+                 role="alert"
                  class="pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border border-amber-200 overflow-hidden">
                 <div class="p-4 flex items-start gap-3">
                     <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-sm shadow-xs">
@@ -591,7 +603,7 @@
                         <p class="text-xs font-bold text-amber-900">Peringatan</p>
                         <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">{{ session('warning') }}</p>
                     </div>
-                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg">
+                    <button @click="show = false" class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer" aria-label="Tutup notifikasi">
                         <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
@@ -603,21 +615,40 @@
     </div>
 
     @if($errors->any())
-        <!-- Flash Notifications (Validation Errors Container) -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full no-print">
-            <div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl shadow-xs">
-                <div class="flex items-start">
-                    <div class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/20 text-rose-700 flex items-center justify-center mr-3 shrink-0 mt-0.5">
-                        <i class="fa-solid fa-circle-exclamation text-sm"></i>
+        <!-- Flash Notifications (Validation Errors Container — Auto-dismiss & Pause on Hover) -->
+        <div x-data="{ show: true, progress: 100, paused: false }"
+             x-init="
+                let timer = setInterval(() => { if (paused) return; progress -= 1.1; if (progress <= 0) { show = false; clearInterval(timer); } }, 100);
+             "
+             @mouseenter="paused = true"
+             @mouseleave="paused = false"
+             x-show="show"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             role="alert"
+             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full no-print">
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl shadow-xs overflow-hidden">
+                <div class="p-4 flex items-start justify-between gap-3">
+                    <div class="flex items-start">
+                        <div class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/20 text-rose-700 flex items-center justify-center mr-3 shrink-0 mt-0.5">
+                            <i class="fa-solid fa-circle-exclamation text-sm"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm font-bold text-rose-900">Mohon perbaiki kesalahan berikut:</p>
+                            <ul class="list-disc list-inside text-xs text-rose-700 mt-1 space-y-0.5">
+                                @foreach($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
                     </div>
-                    <div>
-                        <p class="text-xs sm:text-sm font-bold text-rose-900">Mohon perbaiki kesalahan berikut:</p>
-                        <ul class="list-disc list-inside text-xs text-rose-700 mt-1 space-y-0.5">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
+                    <button type="button" @click="show = false" class="text-rose-400 hover:text-rose-700 transition p-1 rounded-lg shrink-0 cursor-pointer" aria-label="Tutup peringatan">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+                <div class="h-1 bg-rose-100 w-full">
+                    <div class="h-full bg-rose-500 transition-all duration-100 ease-linear" :style="`width: ${progress}%`"></div>
                 </div>
             </div>
         </div>
@@ -681,6 +712,92 @@
         </div>
     </nav>
 
+    <script>
+        window.showAppToast = function (message, type = 'warning', durationMs = 6000) {
+            const container = document.getElementById('appToastContainer');
+            if (!container) {
+                return;
+            }
+
+            const presets = {
+                success: { title: 'Berhasil', border: 'border-emerald-200', iconBg: 'bg-emerald-100 text-emerald-700', icon: 'fa-circle-check', titleCls: 'text-slate-900', bar: 'bg-emerald-500' },
+                error: { title: 'Terjadi Kesalahan', border: 'border-rose-200', iconBg: 'bg-rose-100 text-rose-600', icon: 'fa-circle-xmark', titleCls: 'text-rose-900', bar: 'bg-rose-500' },
+                info: { title: 'Informasi', border: 'border-blue-200', iconBg: 'bg-blue-100 text-blue-600', icon: 'fa-circle-info', titleCls: 'text-blue-900', bar: 'bg-blue-500' },
+                warning: { title: 'Peringatan', border: 'border-amber-200', iconBg: 'bg-amber-100 text-amber-600', icon: 'fa-triangle-exclamation', titleCls: 'text-amber-900', bar: 'bg-amber-500' },
+            };
+            const cfg = presets[type] || presets.warning;
+
+            const card = document.createElement('div');
+            card.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+            card.className = `pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border ${cfg.border} overflow-hidden transition-all duration-200 opacity-0 translate-y-2`;
+
+            const body = document.createElement('div');
+            body.className = 'p-4 flex items-start gap-3';
+
+            const iconWrap = document.createElement('div');
+            iconWrap.className = `w-9 h-9 rounded-xl ${cfg.iconBg} flex items-center justify-center shrink-0 text-sm shadow-xs`;
+            iconWrap.innerHTML = `<i class="fa-solid ${cfg.icon}"></i>`;
+
+            const textWrap = document.createElement('div');
+            textWrap.className = 'flex-1 min-w-0 pt-0.5';
+            const titleEl = document.createElement('p');
+            titleEl.className = `text-xs font-bold ${cfg.titleCls}`;
+            titleEl.textContent = cfg.title;
+            const msgEl = document.createElement('p');
+            msgEl.className = 'text-xs text-slate-600 mt-0.5 leading-relaxed break-words';
+            msgEl.textContent = String(message || '');
+            textWrap.appendChild(titleEl);
+            textWrap.appendChild(msgEl);
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer';
+            closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+            closeBtn.innerHTML = '<i class="fa-solid fa-xmark text-xs"></i>';
+
+            const barTrack = document.createElement('div');
+            barTrack.className = 'h-1 bg-slate-100 w-full';
+            const barFill = document.createElement('div');
+            barFill.className = `h-full ${cfg.bar} transition-all duration-100 ease-linear`;
+            barFill.style.width = '100%';
+            barTrack.appendChild(barFill);
+
+            body.appendChild(iconWrap);
+            body.appendChild(textWrap);
+            body.appendChild(closeBtn);
+            card.appendChild(body);
+            card.appendChild(barTrack);
+            container.appendChild(card);
+
+            requestAnimationFrame(() => {
+                card.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            let progress = 100;
+            let paused = false;
+            const step = 100 / Math.max(10, Math.round(durationMs / 100));
+            const dismiss = () => {
+                clearInterval(timer);
+                card.classList.add('opacity-0', 'scale-95');
+                setTimeout(() => card.remove(), 220);
+            };
+
+            const timer = setInterval(() => {
+                if (paused) {
+                    return;
+                }
+                progress -= step;
+                barFill.style.width = Math.max(0, progress) + '%';
+                if (progress <= 0) {
+                    dismiss();
+                }
+            }, 100);
+
+            card.addEventListener('mouseenter', () => { paused = true; });
+            card.addEventListener('mouseleave', () => { paused = false; });
+            closeBtn.addEventListener('click', dismiss);
+        };
+    </script>
     @stack('scripts')
 </body>
 </html>

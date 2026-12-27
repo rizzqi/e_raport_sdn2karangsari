@@ -125,7 +125,8 @@
                             @endif
 
                             @if(!$ta->aktif)
-                                <form action="{{ route('tahun-ajaran.set-aktif', $ta->id) }}" method="POST" class="inline">
+                                <form action="{{ route('tahun-ajaran.set-aktif', $ta->id) }}" method="POST" class="inline"
+                                      onsubmit="return confirm('Aktifkan Tahun Ajaran {{ $ta->nama_lengkap }}? Perubahan ini langsung mengganti periode aktif di dashboard, absensi, dan input nilai seluruh guru.')">
                                     @csrf
                                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition cursor-pointer">
                                         Aktifkan
@@ -200,7 +201,8 @@
                                         @endif
 
                                         @if(!$ta->aktif)
-                                            <form action="{{ route('tahun-ajaran.set-aktif', $ta->id) }}" method="POST" class="inline">
+                                            <form action="{{ route('tahun-ajaran.set-aktif', $ta->id) }}" method="POST" class="inline"
+                                                  onsubmit="return confirm('Aktifkan Tahun Ajaran {{ $ta->nama_lengkap }}? Perubahan ini langsung mengganti periode aktif di dashboard, absensi, dan input nilai seluruh guru.')">
                                                 @csrf
                                                 <button type="submit" class="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition cursor-pointer">
                                                     Aktifkan

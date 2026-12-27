@@ -136,9 +136,9 @@
                         </p>
                     </div>
 
-                    {{-- Notifikasi & Alert dengan Ikon Status --}}
+                    {{-- Notifikasi & Alert dengan Ikon Status (Otomatis Hilang Sendiri & Berhenti Saat Hover) --}}
                     @if(session('success'))
-                        <div role="status" class="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+                        <div role="status" data-auto-dismiss="5500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 transition-opacity duration-300">
                             <i class="fa-solid fa-circle-check text-emerald-600 text-sm mt-0.5 shrink-0"></i>
                             <div class="flex-1 font-medium leading-relaxed">{{ session('success') }}</div>
                             <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 hover:text-emerald-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
@@ -148,7 +148,7 @@
                     @endif
 
                     @if(session('info'))
-                        <div role="status" class="mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900">
+                        <div role="status" data-auto-dismiss="5500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900 transition-opacity duration-300">
                             <i class="fa-solid fa-circle-info text-blue-600 text-sm mt-0.5 shrink-0"></i>
                             <div class="flex-1 font-medium leading-relaxed">{{ session('info') }}</div>
                             <button type="button" onclick="this.parentElement.remove()" class="text-blue-600 hover:text-blue-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
@@ -158,7 +158,7 @@
                     @endif
 
                     @if(session('warning'))
-                        <div role="alert" class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                        <div role="alert" data-auto-dismiss="7500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 transition-opacity duration-300">
                             <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0"></i>
                             <div class="flex-1 font-medium leading-relaxed">{{ session('warning') }}</div>
                             <button type="button" onclick="this.parentElement.remove()" class="text-amber-600 hover:text-amber-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
@@ -167,8 +167,18 @@
                         </div>
                     @endif
 
+                    @if(session('error'))
+                        <div role="alert" data-auto-dismiss="7500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 transition-opacity duration-300">
+                            <i class="fa-solid fa-circle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
+                            <div class="flex-1 font-medium leading-relaxed">{{ session('error') }}</div>
+                            <button type="button" onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    @endif
+
                     @if($hasLoginError)
-                        <div role="alert" class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+                        <div role="alert" data-auto-dismiss="8000" class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 transition-opacity duration-300">
                             <i class="fa-solid fa-circle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
                             <div class="flex-1 font-medium leading-relaxed">{{ $errors->first() }}</div>
                             <button type="button" onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
@@ -355,6 +365,28 @@
                     }
                 });
             }
+
+            document.querySelectorAll('[data-auto-dismiss]').forEach((el) => {
+                const duration = parseInt(el.getAttribute('data-auto-dismiss') || '6000', 10);
+                let remaining = duration;
+                let paused = false;
+                const timer = setInterval(() => {
+                    if (paused || !document.body.contains(el)) {
+                        if (!document.body.contains(el)) {
+                            clearInterval(timer);
+                        }
+                        return;
+                    }
+                    remaining -= 100;
+                    if (remaining <= 0) {
+                        clearInterval(timer);
+                        el.classList.add('opacity-0');
+                        setTimeout(() => el.remove(), 300);
+                    }
+                }, 100);
+                el.addEventListener('mouseenter', () => { paused = true; });
+                el.addEventListener('mouseleave', () => { paused = false; });
+            });
         })();
     </script>
 </body>
