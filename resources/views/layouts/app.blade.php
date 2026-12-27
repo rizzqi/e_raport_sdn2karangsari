@@ -326,7 +326,8 @@
                         </div>
                     </a>
 
-                    <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Keluar dari aplikasi E-Raport sekarang?')">
+                    <form action="{{ route('logout') }}" method="POST"
+                          onsubmit="return window.confirmFormSubmit(event, { title: 'Keluar dari Aplikasi?', message: 'Pastikan seluruh perubahan nilai atau absensi sudah tersimpan sebelum keluar.', confirmText: 'Ya, Keluar', tone: 'danger', icon: 'fa-arrow-right-from-bracket' })">
                         @csrf
                         <button type="submit" title="Keluar dari Aplikasi" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white transition-all duration-150 flex items-center justify-center border border-rose-500/20 shadow-2xs hover:scale-105 cursor-pointer">
                             <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
@@ -370,7 +371,8 @@
                         </span>
                     </div>
                 </a>
-                <form action="{{ route('logout') }}" method="POST" class="shrink-0" onsubmit="return confirm('Keluar dari aplikasi E-Raport sekarang?')">
+                <form action="{{ route('logout') }}" method="POST" class="shrink-0"
+                      onsubmit="return window.confirmFormSubmit(event, { title: 'Keluar dari Aplikasi?', message: 'Pastikan seluruh perubahan nilai atau absensi sudah tersimpan sebelum keluar.', confirmText: 'Ya, Keluar', tone: 'danger', icon: 'fa-arrow-right-from-bracket' })">
                     @csrf
                     <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white transition text-[11px] font-bold border border-rose-500/30 flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i>
@@ -712,7 +714,146 @@
         </div>
     </nav>
 
+    <!-- Global Modern Confirmation Modal (Pengganti confirm() bawaan browser) -->
+    <div id="appConfirmModal"
+         class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs no-print"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="appConfirmTitle">
+        <div id="appConfirmCard" class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden transition-all duration-200 scale-95 opacity-0">
+            <div class="p-6">
+                <div class="flex items-start gap-4">
+                    <div id="appConfirmIconWrap" class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-lg shadow-xs">
+                        <i id="appConfirmIcon" class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 id="appConfirmTitle" class="text-base font-bold text-slate-900 leading-snug">Konfirmasi Tindakan</h3>
+                        <p id="appConfirmMessage" class="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button" id="appConfirmCancelBtn"
+                        class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" id="appConfirmOkBtn"
+                        class="px-4 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer">
+                    <i id="appConfirmOkIcon" class="fa-solid fa-check text-[11px]"></i>
+                    <span id="appConfirmOkText">Ya, Lanjutkan</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        (function () {
+            let pendingForm = null;
+            const modal = document.getElementById('appConfirmModal');
+            const card = document.getElementById('appConfirmCard');
+            const titleEl = document.getElementById('appConfirmTitle');
+            const msgEl = document.getElementById('appConfirmMessage');
+            const iconWrap = document.getElementById('appConfirmIconWrap');
+            const iconEl = document.getElementById('appConfirmIcon');
+            const okBtn = document.getElementById('appConfirmOkBtn');
+            const okIcon = document.getElementById('appConfirmOkIcon');
+            const okText = document.getElementById('appConfirmOkText');
+            const cancelBtn = document.getElementById('appConfirmCancelBtn');
+
+            const tonePresets = {
+                danger: {
+                    iconBg: 'bg-rose-100 text-rose-600',
+                    btn: 'bg-rose-600 hover:bg-rose-700 text-white',
+                    icon: 'fa-triangle-exclamation',
+                },
+                warning: {
+                    iconBg: 'bg-amber-100 text-amber-700',
+                    btn: 'bg-amber-600 hover:bg-amber-700 text-white',
+                    icon: 'fa-triangle-exclamation',
+                },
+                primary: {
+                    iconBg: 'bg-emerald-100 text-emerald-700',
+                    btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    icon: 'fa-circle-check',
+                },
+            };
+
+            function closeConfirmModal() {
+                if (!modal || !card) {
+                    return;
+                }
+                card.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    pendingForm = null;
+                }, 160);
+            }
+
+            window.confirmFormSubmit = function (event, options = {}) {
+                const form = event?.target;
+                if (!form || !modal || !card) {
+                    return true;
+                }
+                if (form.dataset.confirmed === '1') {
+                    delete form.dataset.confirmed;
+                    return true;
+                }
+
+                event.preventDefault();
+                pendingForm = form;
+
+                const tone = tonePresets[options.tone || 'warning'] || tonePresets.warning;
+                const iconClass = options.icon || tone.icon;
+
+                titleEl.textContent = options.title || 'Konfirmasi Tindakan';
+                msgEl.textContent = options.message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?';
+                iconWrap.className = `w-12 h-12 rounded-2xl ${tone.iconBg} flex items-center justify-center shrink-0 text-lg shadow-xs`;
+                iconEl.className = `fa-solid ${iconClass}`;
+                okBtn.className = `px-4 py-2.5 rounded-xl text-xs font-bold ${tone.btn} shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer`;
+                okIcon.className = `fa-solid ${iconClass} text-[11px]`;
+                okText.textContent = options.confirmText || 'Ya, Lanjutkan';
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                requestAnimationFrame(() => {
+                    card.classList.remove('scale-95', 'opacity-0');
+                    okBtn.focus();
+                });
+
+                return false;
+            };
+
+            if (okBtn) {
+                okBtn.addEventListener('click', () => {
+                    const formToSubmit = pendingForm;
+                    closeConfirmModal();
+                    if (formToSubmit) {
+                        formToSubmit.dataset.confirmed = '1';
+                        formToSubmit.submit();
+                    }
+                });
+            }
+
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', closeConfirmModal);
+            }
+
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        closeConfirmModal();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                    closeConfirmModal();
+                }
+            });
+        })();
+
         window.showAppToast = function (message, type = 'warning', durationMs = 6000) {
             const container = document.getElementById('appToastContainer');
             if (!container) {

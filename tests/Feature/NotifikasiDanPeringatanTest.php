@@ -90,4 +90,25 @@ class NotifikasiDanPeringatanTest extends TestCase
         $mapelResponse->assertSee('Nonaktifkan aspek pembiasaan', false);
         $mapelResponse->assertSee('Nonaktifkan ekstrakurikuler', false);
     }
+
+    public function test_logout_uses_modern_confirm_modal_and_shows_floating_toast_on_login_page(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        $dashboard = $this->actingAs($admin)->get(route('dashboard'));
+        $dashboard->assertOk();
+        $dashboard->assertSee('id="appConfirmModal"', false);
+        $dashboard->assertSee('window.confirmFormSubmit', false);
+        $dashboard->assertSee('Keluar dari Aplikasi?', false);
+
+        $afterLogout = $this->actingAs($admin)
+            ->followingRedirects()
+            ->post(route('logout'));
+
+        $afterLogout->assertOk();
+        $afterLogout->assertSee('id="loginToastContainer"', false);
+        $afterLogout->assertSee('Berhasil Keluar');
+        $afterLogout->assertSee('Anda telah berhasil keluar dari sistem.');
+        $afterLogout->assertSee('data-toast-progress', false);
+    }
 }

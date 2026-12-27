@@ -44,6 +44,97 @@
 </head>
 <body class="min-h-screen w-full overflow-x-hidden bg-slate-50 font-sans text-slate-900 antialiased selection:bg-amber-300 selection:text-slate-950">
 
+    {{-- Floating Toast Notification (Pojok Kanan Atas — Progress Bar, Auto-Dismiss, Pause saat Hover) --}}
+    @php
+        $loginToasts = [];
+        if (session('success')) {
+            $sMsg = (string) session('success');
+            $isLogoutMsg = (bool) preg_match('/keluar|logout/i', $sMsg);
+            $loginToasts[] = [
+                'type' => 'success',
+                'role' => 'status',
+                'duration' => 5500,
+                'title' => $isLogoutMsg ? 'Berhasil Keluar' : 'Berhasil',
+                'message' => $sMsg,
+                'icon' => $isLogoutMsg ? 'fa-arrow-right-from-bracket' : 'fa-circle-check',
+                'border' => 'border-emerald-200',
+                'iconBg' => 'bg-emerald-100 text-emerald-700',
+                'titleCls' => 'text-slate-900',
+                'bar' => 'bg-emerald-500',
+            ];
+        }
+        if (session('info')) {
+            $loginToasts[] = [
+                'type' => 'info',
+                'role' => 'status',
+                'duration' => 5500,
+                'title' => 'Informasi',
+                'message' => (string) session('info'),
+                'icon' => 'fa-circle-info',
+                'border' => 'border-blue-200',
+                'iconBg' => 'bg-blue-100 text-blue-600',
+                'titleCls' => 'text-blue-900',
+                'bar' => 'bg-blue-500',
+            ];
+        }
+        if (session('warning')) {
+            $loginToasts[] = [
+                'type' => 'warning',
+                'role' => 'alert',
+                'duration' => 7500,
+                'title' => 'Peringatan',
+                'message' => (string) session('warning'),
+                'icon' => 'fa-triangle-exclamation',
+                'border' => 'border-amber-200',
+                'iconBg' => 'bg-amber-100 text-amber-600',
+                'titleCls' => 'text-amber-900',
+                'bar' => 'bg-amber-500',
+            ];
+        }
+        if (session('error')) {
+            $loginToasts[] = [
+                'type' => 'error',
+                'role' => 'alert',
+                'duration' => 7500,
+                'title' => 'Terjadi Kesalahan',
+                'message' => (string) session('error'),
+                'icon' => 'fa-circle-xmark',
+                'border' => 'border-rose-200',
+                'iconBg' => 'bg-rose-100 text-rose-600',
+                'titleCls' => 'text-rose-900',
+                'bar' => 'bg-rose-500',
+            ];
+        }
+    @endphp
+
+    @if(count($loginToasts) > 0)
+        <div id="loginToastContainer" class="fixed top-5 left-4 right-4 sm:left-auto sm:right-6 z-50 flex flex-col gap-3 sm:max-w-sm sm:w-full pointer-events-none">
+            @foreach($loginToasts as $toast)
+                <div role="{{ $toast['role'] }}"
+                     data-auto-dismiss="{{ $toast['duration'] }}"
+                     class="pointer-events-auto bg-white rounded-2xl shadow-xl shadow-slate-900/15 border {{ $toast['border'] }} overflow-hidden transition-all duration-300">
+                    <div class="p-4 flex items-start gap-3">
+                        <div class="size-9 rounded-xl {{ $toast['iconBg'] }} flex items-center justify-center shrink-0 text-sm shadow-2xs">
+                            <i class="fa-solid {{ $toast['icon'] }}"></i>
+                        </div>
+                        <div class="flex-1 min-w-0 pt-0.5">
+                            <p class="text-xs font-bold {{ $toast['titleCls'] }}">{{ $toast['title'] }}</p>
+                            <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">{{ $toast['message'] }}</p>
+                        </div>
+                        <button type="button" onclick="this.closest('[data-auto-dismiss]').remove()"
+                                class="text-slate-400 hover:text-slate-600 transition p-1 -mr-1 -mt-1 rounded-lg cursor-pointer"
+                                aria-label="Tutup notifikasi">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                    <div class="h-1 bg-slate-100 w-full">
+                        <div data-toast-progress class="h-full {{ $toast['bar'] }} transition-all duration-100 ease-linear" style="width: 100%"></div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
     <div class="min-h-screen w-full flex flex-col lg:flex-row">
 
         {{-- PANEL KIRI (DESKTOP) / HEADER ATAS (HP): NAVY-INDIGO RESMI SELURUH APLIKASI + POLA HALUS --}}
@@ -136,54 +227,19 @@
                         </p>
                     </div>
 
-                    {{-- Notifikasi & Alert dengan Ikon Status (Otomatis Hilang Sendiri & Berhenti Saat Hover) --}}
-                    @if(session('success'))
-                        <div role="status" data-auto-dismiss="5500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-check text-emerald-600 text-sm mt-0.5 shrink-0"></i>
-                            <div class="flex-1 font-medium leading-relaxed">{{ session('success') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 hover:text-emerald-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                    @endif
-
-                    @if(session('info'))
-                        <div role="status" data-auto-dismiss="5500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900 transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-info text-blue-600 text-sm mt-0.5 shrink-0"></i>
-                            <div class="flex-1 font-medium leading-relaxed">{{ session('info') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-blue-600 hover:text-blue-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                    @endif
-
-                    @if(session('warning'))
-                        <div role="alert" data-auto-dismiss="7500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 transition-opacity duration-300">
-                            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0"></i>
-                            <div class="flex-1 font-medium leading-relaxed">{{ session('warning') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-amber-600 hover:text-amber-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                    @endif
-
-                    @if(session('error'))
-                        <div role="alert" data-auto-dismiss="7500" class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
-                            <div class="flex-1 font-medium leading-relaxed">{{ session('error') }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                    @endif
-
+                    {{-- Alert Error Validasi Form (Otomatis Hilang Sendiri & Pause saat Hover) --}}
                     @if($hasLoginError)
-                        <div role="alert" data-auto-dismiss="8000" class="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
-                            <div class="flex-1 font-medium leading-relaxed">{{ $errors->first() }}</div>
-                            <button type="button" onclick="this.parentElement.remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
+                        <div role="alert" data-auto-dismiss="8000" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 overflow-hidden transition-all duration-300">
+                            <div class="flex items-start gap-2.5 p-3.5 text-xs text-rose-900">
+                                <i class="fa-solid fa-circle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
+                                <div class="flex-1 font-medium leading-relaxed">{{ $errors->first() }}</div>
+                                <button type="button" onclick="this.closest('[data-auto-dismiss]').remove()" class="text-rose-600 hover:text-rose-800 shrink-0 cursor-pointer" aria-label="Tutup notifikasi">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="h-1 bg-rose-100 w-full">
+                                <div data-toast-progress class="h-full bg-rose-500 transition-all duration-100 ease-linear" style="width: 100%"></div>
+                            </div>
                         </div>
                     @endif
 
@@ -368,6 +424,7 @@
 
             document.querySelectorAll('[data-auto-dismiss]').forEach((el) => {
                 const duration = parseInt(el.getAttribute('data-auto-dismiss') || '6000', 10);
+                const bar = el.querySelector('[data-toast-progress]');
                 let remaining = duration;
                 let paused = false;
                 const timer = setInterval(() => {
@@ -378,9 +435,12 @@
                         return;
                     }
                     remaining -= 100;
+                    if (bar) {
+                        bar.style.width = Math.max(0, (remaining / duration) * 100) + '%';
+                    }
                     if (remaining <= 0) {
                         clearInterval(timer);
-                        el.classList.add('opacity-0');
+                        el.classList.add('opacity-0', 'scale-95');
                         setTimeout(() => el.remove(), 300);
                     }
                 }, 100);

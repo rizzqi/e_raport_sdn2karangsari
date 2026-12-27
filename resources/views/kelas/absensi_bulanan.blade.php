@@ -30,7 +30,7 @@
                 <i class="fa-solid fa-print mr-1.5"></i> Cetak Lembar {{ $namaBulan }}
             </a>
             <form action="{{ route('kelas.absensi.sync', $kelas->id) }}" method="POST" class="inline"
-                  onsubmit="return confirm('Hitung ulang dan sinkronkan total kehadiran bulanan tahun {{ $tahun }} ke rekap kehadiran (SIA) rapor STS & SAS?')">
+                  onsubmit="return window.confirmFormSubmit(event, { title: 'Sinkronkan Absensi ke Rapor?', message: 'Total kehadiran bulanan tahun {{ $tahun }} akan dihitung ulang dan disinkronkan ke rekap SIA rapor STS & SAS.', confirmText: 'Ya, Sinkronkan', tone: 'primary', icon: 'fa-rotate' })">
                 @csrf
                 <input type="hidden" name="tahun" value="{{ $tahun }}">
                 <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center shadow-sm cursor-pointer"

@@ -81,7 +81,7 @@
 
                             <div class="flex items-center justify-end space-x-1.5 shrink-0 sm:ml-2 pl-9 sm:pl-0">
                                 <form action="{{ route('mapel.toggle-status', $m->id) }}" method="POST" class="inline"
-                                      onsubmit="return confirm({{ json_encode($m->aktif ? 'Nonaktifkan mata pelajaran "' . $m->nama . '"? Mata pelajaran ini akan disembunyikan dari form penilaian dan cetak raport.' : 'Aktifkan kembali mata pelajaran "' . $m->nama . '"?') }})">
+                                      onsubmit="return window.confirmFormSubmit(event, { title: {{ json_encode(($m->aktif ? 'Nonaktifkan' : 'Aktifkan') . ' Mata Pelajaran?') }}, message: {{ json_encode($m->aktif ? 'Nonaktifkan mata pelajaran "' . $m->nama . '"? Mata pelajaran ini akan disembunyikan dari form penilaian dan cetak raport.' : 'Aktifkan kembali mata pelajaran "' . $m->nama . '"?') }}, confirmText: {{ json_encode($m->aktif ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan') }}, tone: {{ json_encode($m->aktif ? 'warning' : 'primary') }}, icon: {{ json_encode($m->aktif ? 'fa-power-off' : 'fa-check') }} })">
                                     @csrf
                                     @if($m->aktif)
                                         <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition" title="Klik untuk menonaktifkan mapel ini">
@@ -152,7 +152,7 @@
 
                             <div class="flex items-center justify-end space-x-1.5 shrink-0 sm:ml-2 pl-9 sm:pl-0">
                                 <form action="{{ route('pembiasaan.toggle-status', $p->id) }}" method="POST" class="inline"
-                                      onsubmit="return confirm({{ json_encode($p->aktif ? 'Nonaktifkan aspek pembiasaan "' . $p->nama . '"? Aspek ini tidak akan tampil pada input pembiasaan dan raport.' : 'Aktifkan kembali aspek pembiasaan "' . $p->nama . '"?') }})">
+                                      onsubmit="return window.confirmFormSubmit(event, { title: {{ json_encode(($p->aktif ? 'Nonaktifkan' : 'Aktifkan') . ' Aspek Pembiasaan?') }}, message: {{ json_encode($p->aktif ? 'Nonaktifkan aspek pembiasaan "' . $p->nama . '"? Aspek ini tidak akan tampil pada input pembiasaan dan raport.' : 'Aktifkan kembali aspek pembiasaan "' . $p->nama . '"?') }}, confirmText: {{ json_encode($p->aktif ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan') }}, tone: {{ json_encode($p->aktif ? 'warning' : 'primary') }}, icon: {{ json_encode($p->aktif ? 'fa-power-off' : 'fa-check') }} })">
                                     @csrf
                                     @if($p->aktif)
                                         <button type="submit" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition" title="Nonaktifkan aspek ini">
@@ -224,7 +224,7 @@
 
                     <div class="flex items-center space-x-1.5 shrink-0 ml-2">
                         <form action="{{ route('ekstrakurikuler.toggle-status', $eks->id) }}" method="POST" class="inline"
-                              onsubmit="return confirm({{ json_encode($eks->aktif ? 'Nonaktifkan ekstrakurikuler "' . $eks->nama . '"? Kegiatan ini tidak akan muncul di pilihan input ekstrakurikuler.' : 'Aktifkan kembali ekstrakurikuler "' . $eks->nama . '"?') }})">
+                              onsubmit="return window.confirmFormSubmit(event, { title: {{ json_encode(($eks->aktif ? 'Nonaktifkan' : 'Aktifkan') . ' Ekstrakurikuler?') }}, message: {{ json_encode($eks->aktif ? 'Nonaktifkan ekstrakurikuler "' . $eks->nama . '"? Kegiatan ini tidak akan muncul di pilihan input ekstrakurikuler.' : 'Aktifkan kembali ekstrakurikuler "' . $eks->nama . '"?') }}, confirmText: {{ json_encode($eks->aktif ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan') }}, tone: {{ json_encode($eks->aktif ? 'warning' : 'primary') }}, icon: {{ json_encode($eks->aktif ? 'fa-power-off' : 'fa-check') }} })">
                             @csrf
                             @if($eks->aktif)
                                 <button type="submit" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition" title="Nonaktifkan ekstrakurikuler ini">
