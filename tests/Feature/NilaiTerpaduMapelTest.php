@@ -158,7 +158,7 @@ class NilaiTerpaduMapelTest extends TestCase
 
         $response = $this->actingAs($wali)->get(route('input-nilai'));
 
-        $response->assertRedirect(route('kelas.input-nilai', $kelas->id));
+        $response->assertRedirect(route('kelas.input-nilai', $kelas));
     }
 
     public function test_tombol_input_nilai_mengarahkan_admin_ke_kelas_pertama(): void
@@ -168,7 +168,7 @@ class NilaiTerpaduMapelTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('input-nilai'));
 
-        $response->assertRedirect(route('kelas.input-nilai', $kelas->id));
+        $response->assertRedirect(route('kelas.input-nilai', $kelas));
     }
 
     public function test_halaman_input_nilai_menampilkan_status_kelengkapan_dan_filter_belum_lengkap(): void

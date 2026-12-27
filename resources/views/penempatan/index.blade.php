@@ -10,7 +10,7 @@
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mb-1">
                 <a href="{{ route('kelas.index') }}" class="hover:underline">Kelas</a>
                 <span>&bull;</span>
-                <a href="{{ route('kelas.show', $kelas->id) }}" class="hover:underline">{{ $kelas->nama }}</a>
+                <a href="{{ route('kelas.show', $kelas) }}" class="hover:underline">{{ $kelas->nama }}</a>
                 <span>&bull;</span>
                 <span class="text-slate-800 font-bold">Penempatan Siswa</span>
             </div>
@@ -27,7 +27,7 @@
             <a href="{{ route('siswa.index', ['open_import' => 1, 'kelas_id' => $kelas->id]) }}" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-xs transition flex items-center shadow-sm" title="Impor file Excel langsung ke kelas ini">
                 <i class="fa-solid fa-file-excel mr-1.5 text-emerald-600"></i> Impor Excel ke {{ $kelas->nama }}
             </a>
-            <a href="{{ route('kelas.show', $kelas->id) }}" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition flex items-center">
+            <a href="{{ route('kelas.show', $kelas) }}" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition flex items-center">
                 <i class="fa-solid fa-arrow-left mr-1.5"></i> Kembali ke Kelas
             </a>
         </div>

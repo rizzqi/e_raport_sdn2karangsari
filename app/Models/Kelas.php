@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class Kelas extends Model
 {
@@ -17,6 +18,7 @@ class Kelas extends Model
 
     protected $fillable = [
         'nama',
+        'slug',
         'fase',
         'sekolah_id',
         'tahun_ajaran_id',
@@ -26,6 +28,95 @@ class Kelas extends Model
         'tanggal_raport_sts',
         'tanggal_raport_sas',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $kelas): void {
+            $shouldGenerateSlug = empty($kelas->slug)
+                || ($kelas->isDirty(['nama', 'tahun_ajaran_id']) && ! $kelas->isDirty('slug'));
+
+            if ($shouldGenerateSlug) {
+                $kelas->slug = self::generateUniqueSlug(
+                    (string) $kelas->nama,
+                    $kelas->tahun_ajaran_id ? (int) $kelas->tahun_ajaran_id : null,
+                    $kelas->exists ? (int) $kelas->id : null
+                );
+            }
+        });
+    }
+
+    /**
+     * Gunakan slug pada URL rute kelas agar ramah dibaca (misal: /kelas/kelas-3).
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * Dukung route model binding baik lewat slug (utama) maupun ID numerik lama (kompatibilitas).
+     */
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        if ($field !== null) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (ctype_digit($raw)) {
+            return $this->newQuery()->where('id', (int) $raw)->first()
+                ?? $this->newQuery()->where('slug', $raw)->first();
+        }
+
+        return $this->newQuery()->where('slug', $raw)->first();
+    }
+
+    /**
+     * Hasilkan slug unik untuk rombel berdasarkan nama kelas dan periode tahun ajaran.
+     */
+    public static function generateUniqueSlug(string $nama, ?int $tahunAjaranId = null, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($nama);
+        if ($base === '' || ctype_digit($base)) {
+            $base = 'kelas-'.($base !== '' ? $base : 'rombel');
+        }
+
+        $exists = static function (string $slug) use ($ignoreId): bool {
+            return self::query()
+                ->where('slug', $slug)
+                ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+        };
+
+        if (! $exists($base)) {
+            return $base;
+        }
+
+        $candidate = $base;
+        if ($tahunAjaranId !== null) {
+            $ta = TahunAjaran::find($tahunAjaranId);
+            if ($ta) {
+                $taSuffix = Str::slug(str_replace('/', '-', $ta->tahun.'-'.$ta->semester));
+                if ($taSuffix !== '') {
+                    $candidate = $base.'-'.$taSuffix;
+                    if (! $exists($candidate)) {
+                        return $candidate;
+                    }
+                }
+            }
+        }
+
+        $counter = 2;
+        while ($exists($candidate.'-'.$counter)) {
+            $counter++;
+        }
+
+        return $candidate.'-'.$counter;
+    }
 
     /**
      * Get the attributes that should be cast.

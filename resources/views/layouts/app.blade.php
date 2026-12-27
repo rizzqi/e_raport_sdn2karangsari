@@ -143,6 +143,20 @@
 <body class="bg-[#f8fafc] text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
     <!-- Top Navigation Bar (Elegan & Modern) -->
+    @php
+        $isNavInputNilai = request()->routeIs('input-nilai')
+            || request()->routeIs('kelas.input-nilai')
+            || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif');
+        $isNavAbsensi = request()->routeIs('absensi-harian.*')
+            || request()->routeIs('kelas.absensi-harian.*')
+            || request()->routeIs('kelas.kartu-peserta')
+            || request()->routeIs('kelas.daftar-hadir')
+            || request()->routeIs('kelas.daftar-hadir.*');
+        $isNavRombel = (request()->routeIs('kelas.*') || request()->routeIs('nilai.*'))
+            && ! $isNavAbsensi
+            && ! $isNavInputNilai;
+        $isNavDataSekolah = $isNavRombel || request()->routeIs('siswa.*');
+    @endphp
     <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg shadow-slate-950/25 sticky top-0 z-40 no-print border-b border-indigo-500/20 backdrop-blur-md" x-data="{ mobileMenuOpen: false }" @toggle-mobile-menu.window="mobileMenuOpen = !mobileMenuOpen" @keydown.escape.window="mobileMenuOpen = false">
         <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 gap-2">
@@ -172,22 +186,22 @@
                     </a>
 
                     <!-- 2. Tombol Cepat: Input Nilai Langsung Sesuai Kelas Wali yang Login -->
-                    <a href="{{ route('input-nilai') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-600 text-white font-black shadow-md border border-emerald-400/40 ring-1 ring-emerald-300/30' : 'text-emerald-300 hover:text-white hover:bg-white/10 font-bold' }}" title="Langsung Buka Lembar Nilai Rapor Kelas Saya">
-                        <i class="fa-solid fa-pen-to-square w-4 text-center {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-white' : 'text-emerald-400' }}"></i>
+                    <a href="{{ route('input-nilai') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ $isNavInputNilai ? 'bg-emerald-600 text-white font-black shadow-md border border-emerald-400/40 ring-1 ring-emerald-300/30' : 'text-emerald-300 hover:text-white hover:bg-white/10 font-bold' }}" title="Langsung Buka Lembar Nilai Rapor Kelas Saya">
+                        <i class="fa-solid fa-pen-to-square w-4 text-center {{ $isNavInputNilai ? 'text-white' : 'text-emerald-400' }}"></i>
                         <span>Input Nilai</span>
                     </a>
 
                     <!-- 3. Absensi Harian -->
-                    <a href="{{ route('absensi-harian.index') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
-                        <i class="fa-solid fa-calendar-check w-4 text-center {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
+                    <a href="{{ route('absensi-harian.index') }}" class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 {{ $isNavAbsensi ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                        <i class="fa-solid fa-calendar-check w-4 text-center {{ $isNavAbsensi ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                         <span>Absensi Harian</span>
                     </a>
 
                     <!-- 4. Dropdown Data Sekolah (Gabungan Kelas & Data Siswa) -->
                     <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                         <button @click="open = !open" type="button"
-                            class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 focus:outline-none select-none {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
-                            <i class="fa-solid fa-school w-4 text-center {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-emerald-400' : 'text-slate-400' }}"></i>
+                            class="px-2.5 lg:px-3.5 py-2 rounded-xl whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 lg:gap-2 focus:outline-none select-none {{ $isNavDataSekolah ? 'bg-white/15 text-white font-bold shadow-xs border border-white/20 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-white/10' }}">
+                            <i class="fa-solid fa-school w-4 text-center {{ $isNavDataSekolah ? 'text-emerald-400' : 'text-slate-400' }}"></i>
                             <span>Data Sekolah</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-75 transition-transform duration-200" :class="{ 'rotate-180': open }"></i>
                         </button>
@@ -202,7 +216,7 @@
                              style="display: none;">
                             <div class="py-1">
                                 <a href="{{ route('kelas.index') }}" @click="open = false"
-                                   class="flex items-center px-4 py-2.5 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 transition font-medium {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-50/70 text-emerald-800 font-bold' : '' }}">
+                                   class="flex items-center px-4 py-2.5 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 transition font-medium {{ $isNavRombel ? 'bg-emerald-50/70 text-emerald-800 font-bold' : '' }}">
                                     <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mr-3 shrink-0 shadow-xs">
                                         <i class="fa-solid fa-chalkboard-user text-sm"></i>
                                     </div>
@@ -373,14 +387,14 @@
                 </a>
 
                 <!-- 2. Input Nilai Langsung Sesuai Kelas Wali -->
-                <a href="{{ route('input-nilai') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2.5 rounded-xl transition {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'text-emerald-300 hover:bg-white/10 font-bold' }}">
+                <a href="{{ route('input-nilai') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2.5 rounded-xl transition {{ $isNavInputNilai ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'text-emerald-300 hover:bg-white/10 font-bold' }}">
                     <i class="fa-solid fa-pen-to-square w-6 text-center mr-2 text-sm text-emerald-400"></i>
                     <span>Input Nilai (Kelas Saya)</span>
                 </a>
 
                 <!-- 3. Absensi Harian -->
-                <a href="{{ route('absensi-harian.index') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2.5 rounded-xl transition {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'bg-amber-500 text-white font-bold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}">
-                    <i class="fa-solid fa-calendar-check w-6 text-center mr-2 text-sm {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'text-white' : 'text-amber-400' }}"></i>
+                <a href="{{ route('absensi-harian.index') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2.5 rounded-xl transition {{ $isNavAbsensi ? 'bg-amber-500 text-white font-bold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}">
+                    <i class="fa-solid fa-calendar-check w-6 text-center mr-2 text-sm {{ $isNavAbsensi ? 'text-white' : 'text-amber-400' }}"></i>
                     <span>Absensi Harian</span>
                 </a>
 
@@ -391,7 +405,7 @@
                         <span>Data Sekolah</span>
                     </p>
                     <div class="pl-2 space-y-1 border-l-2 border-emerald-500/30 ml-3">
-                        <a href="{{ route('kelas.index') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2 rounded-xl transition {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}">
+                        <a href="{{ route('kelas.index') }}" @click="mobileMenuOpen = false" class="flex items-center px-3 py-2 rounded-xl transition {{ $isNavRombel ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'text-slate-200 hover:bg-white/10' }}">
                             <i class="fa-solid fa-chalkboard-user w-5 text-center mr-2 text-xs text-emerald-400"></i>
                             <span>Rombel (Kelas)</span>
                         </a>
@@ -640,8 +654,8 @@
             </a>
 
             <!-- 2. Input Nilai Langsung -->
-            <a href="{{ route('input-nilai') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
-                <i class="fa-solid fa-pen-to-square text-base {{ request()->routeIs('input-nilai') || request()->routeIs('kelas.input-nilai') || (request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'scale-110 text-emerald-400' : '' }}"></i>
+            <a href="{{ route('input-nilai') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ $isNavInputNilai ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
+                <i class="fa-solid fa-pen-to-square text-base {{ $isNavInputNilai ? 'scale-110 text-emerald-400' : '' }}"></i>
                 <span class="text-[9.5px] mt-1 tracking-tight">Input Nilai</span>
             </a>
 
@@ -650,12 +664,12 @@
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/35 ring-4 ring-slate-900 group-active:scale-95 transition-transform duration-150 font-black">
                     <i class="fa-solid fa-calendar-check text-lg text-slate-950"></i>
                 </div>
-                <span class="text-[9.5px] font-extrabold mt-1 {{ request()->routeIs('absensi-harian.*') || request()->routeIs('kelas.absensi-harian.*') ? 'text-amber-400' : 'text-slate-300' }}">Absensi</span>
+                <span class="text-[9.5px] font-extrabold mt-1 {{ $isNavAbsensi ? 'text-amber-400' : 'text-slate-300' }}">Absensi</span>
             </a>
 
             <!-- 4. Data Sekolah (Gabungan Kelas & Siswa) -->
-            <a href="{{ route('kelas.index') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
-                <i class="fa-solid fa-school text-base {{ (request()->routeIs('kelas.*') || request()->routeIs('nilai.*') || request()->routeIs('siswa.*')) && !request()->routeIs('kelas.absensi-harian.*') && !request()->routeIs('kelas.input-nilai') && !request()->routeIs('input-nilai') && !(request()->routeIs('kelas.mapel.nilai') && request('tab', 'mapel') !== 'formatif') ? 'scale-110 text-emerald-400' : '' }}"></i>
+            <a href="{{ route('kelas.index') }}" class="flex flex-col items-center justify-center py-1 transition duration-150 {{ $isNavDataSekolah ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200' }}">
+                <i class="fa-solid fa-school text-base {{ $isNavDataSekolah ? 'scale-110 text-emerald-400' : '' }}"></i>
                 <span class="text-[9.5px] mt-1 tracking-tight">Data Sekolah</span>
             </a>
 

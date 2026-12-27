@@ -9,7 +9,12 @@
     <div class="no-print space-y-4">
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center space-x-3">
-                <a href="{{ route('kelas.show', $kelas->id) }}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Kembali ke Detail Kelas">
+                @php
+                    $kembaliKeKelas = request('dari') === 'kelas';
+                    $backUrl = $kembaliKeKelas ? route('kelas.show', $kelas) : route('absensi-harian.index');
+                    $backTitle = $kembaliKeKelas ? 'Kembali ke Detail Kelas' : 'Kembali ke Absensi Harian';
+                @endphp
+                <a href="{{ $backUrl }}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="{{ $backTitle }}">
                     <i class="fa-solid fa-arrow-left text-sm"></i>
                 </a>
                 <div>
@@ -24,7 +29,7 @@
 
             @php
                 $sharedParams = array_filter([
-                    'kelas' => $kelas->id,
+                    'kelas' => $kelas,
                     'mapel' => $mapel,
                     'ruang' => $ruang,
                     'tanggal' => $tanggal,
@@ -35,6 +40,7 @@
                     'sampai_1' => $sampai1 ?? null,
                     'dari_2' => $dari2 ?? null,
                     'sampai_2' => $sampai2 ?? null,
+                    'dari' => request('dari'),
                 ], fn ($v) => $v !== null && $v !== '');
             @endphp
 
@@ -52,7 +58,7 @@
                 </div>
 
                 <!-- Pintasan ke Kartu Peserta Ujian -->
-                <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas->id, 'periode' => $periode, 'ruang' => $ruang])) }}"
+                <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas, 'periode' => $periode, 'ruang' => $ruang, 'dari' => request('dari')])) }}"
                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition shadow-2xs">
                     <i class="fa-solid fa-id-card mr-1.5 text-indigo-600"></i> Kartu Peserta
                 </a>

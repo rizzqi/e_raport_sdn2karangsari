@@ -283,7 +283,17 @@ class KelasController extends Controller
             }
         }
 
+        $oldSlug = $kelas->slug;
+
         $kelas->update($data);
+
+        if ($oldSlug && $kelas->slug !== $oldSlug) {
+            $previousPath = (string) parse_url(url()->previous(), PHP_URL_PATH);
+            $oldShowPath = (string) parse_url(route('kelas.show', $oldSlug), PHP_URL_PATH);
+            if ($previousPath === $oldShowPath) {
+                return redirect()->route('kelas.show', $kelas)->with('success', 'Data kelas berhasil diperbarui.');
+            }
+        }
 
         return redirect()->back()->with('success', 'Data kelas berhasil diperbarui.');
     }

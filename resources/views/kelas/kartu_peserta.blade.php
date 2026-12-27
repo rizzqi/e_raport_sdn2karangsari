@@ -9,7 +9,12 @@
     <div class="no-print space-y-4">
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center space-x-3">
-                <a href="{{ route('kelas.show', $kelas->id) }}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Kembali ke Detail Kelas">
+                @php
+                    $kembaliKeKelas = request('dari') === 'kelas';
+                    $backUrl = $kembaliKeKelas ? route('kelas.show', $kelas) : route('absensi-harian.index');
+                    $backTitle = $kembaliKeKelas ? 'Kembali ke Detail Kelas' : 'Kembali ke Absensi Harian';
+                @endphp
+                <a href="{{ $backUrl }}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="{{ $backTitle }}">
                     <i class="fa-solid fa-arrow-left text-sm"></i>
                 </a>
                 <div>
@@ -25,18 +30,18 @@
             <div class="flex flex-wrap items-center gap-2">
                 <!-- Pilihan Periode Ujian -->
                 <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold border border-slate-200">
-                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $kelas->id, 'periode' => 'sts', 'ruang' => $ruang, 'prefix' => $prefix, 'tanggal' => $tanggal, 'tampil_foto' => $tampilFoto ? '1' : '0']) }}"
+                    <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas, 'periode' => 'sts', 'ruang' => $ruang, 'prefix' => $prefix, 'tanggal' => $tanggal, 'tampil_foto' => $tampilFoto ? '1' : '0', 'dari' => request('dari')])) }}"
                        class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sts' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700' }}">
                         STS (Tengah Semester)
                     </a>
-                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $kelas->id, 'periode' => 'sas', 'ruang' => $ruang, 'prefix' => $prefix, 'tanggal' => $tanggal, 'tampil_foto' => $tampilFoto ? '1' : '0']) }}"
+                    <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas, 'periode' => 'sas', 'ruang' => $ruang, 'prefix' => $prefix, 'tanggal' => $tanggal, 'tampil_foto' => $tampilFoto ? '1' : '0', 'dari' => request('dari')])) }}"
                        class="px-3 py-1.5 rounded-lg transition {{ $periode === 'sas' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700' }}">
                         SAS (Akhir Semester)
                     </a>
                 </div>
 
                 <!-- Pintasan ke Daftar Hadir Ujian -->
-                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas->id, 'periode' => $periode, 'ruang' => $ruang]) }}"
+                <a href="{{ route('kelas.daftar-hadir', array_filter(['kelas' => $kelas, 'periode' => $periode, 'ruang' => $ruang, 'dari' => request('dari')])) }}"
                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition shadow-2xs">
                     <i class="fa-solid fa-clipboard-user mr-1.5 text-emerald-600"></i> Absen Ujian
                 </a>
@@ -61,8 +66,11 @@
                 <span class="text-[11px] text-slate-400">6 kartu per lembar A4 &bull; Dilengkapi garis potong</span>
             </div>
 
-            <form method="GET" action="{{ route('kelas.kartu-peserta', $kelas->id) }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+            <form method="GET" action="{{ route('kelas.kartu-peserta', $kelas) }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
                 <input type="hidden" name="periode" value="{{ $periode }}">
+                @if(request('dari'))
+                    <input type="hidden" name="dari" value="{{ request('dari') }}">
+                @endif
 
                 <!-- Ruang Ujian -->
                 <div>
@@ -126,7 +134,7 @@
                     <button type="submit" class="flex-1 inline-flex items-center justify-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
                         <i class="fa-solid fa-check mr-1.5"></i> Terapkan
                     </button>
-                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $kelas->id, 'periode' => $periode]) }}" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-200" title="Reset Pengaturan">
+                    <a href="{{ route('kelas.kartu-peserta', array_filter(['kelas' => $kelas, 'periode' => $periode, 'dari' => request('dari')])) }}" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-200" title="Reset Pengaturan">
                         <i class="fa-solid fa-rotate-left"></i>
                     </a>
                 </div>

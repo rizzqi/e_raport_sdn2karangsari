@@ -337,7 +337,7 @@ class SalinRombelSemesterTest extends TestCase
         // Tombol cepat Input Nilai mengarahkan Wali Kelas 1 ke Kelas 1 Semester Genap (bukan Ganjil)
         $this->actingAs($wali1)
             ->get(route('input-nilai'))
-            ->assertRedirect(route('kelas.input-nilai', $kelas1Genap->id));
+            ->assertRedirect(route('kelas.input-nilai', $kelas1Genap));
 
         // Hub Absensi Harian hanya menampilkan rombel semester aktif (tidak dobel)
         $absensiResponse = $this->actingAs($admin)->get(route('absensi-harian.index'));

@@ -11,7 +11,7 @@
             <div class="flex items-center space-x-2 text-xs text-slate-500 mb-1">
                 <a href="{{ route('kelas.index') }}" class="hover:text-emerald-600">Daftar Kelas</a>
                 <span>/</span>
-                <a href="{{ route('kelas.show', $kelas->id) }}" class="hover:text-emerald-600">{{ $kelas->nama }}</a>
+                <a href="{{ route('kelas.show', $kelas) }}" class="hover:text-emerald-600">{{ $kelas->nama }}</a>
                 <span>/</span>
                 <span class="text-slate-700 font-semibold">Absensi Bulanan</span>
             </div>
@@ -37,7 +37,7 @@
                     <i class="fa-solid fa-rotate mr-1.5"></i> Sinkronkan ke Rapor
                 </button>
             </form>
-            <a href="{{ route('kelas.show', $kelas->id) }}"
+            <a href="{{ route('kelas.show', $kelas) }}"
                 class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center">
                 <i class="fa-solid fa-arrow-left mr-1.5"></i> Kembali ke Kelas
             </a>

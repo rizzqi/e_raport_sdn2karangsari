@@ -79,6 +79,7 @@
 
                 $kelasPayload = [
                     'id' => $kelas->id,
+                    'slug' => $kelas->slug,
                     'nama' => $kelas->nama,
                     'fase' => $kelas->fase,
                     'tahun_ajaran_id' => $kelas->tahun_ajaran_id,
@@ -127,7 +128,7 @@
                                 </span>
                             </div>
                             <h2 class="text-xl font-black text-slate-900 group-hover:text-emerald-700 transition truncate">
-                                <a href="{{ route('kelas.show', $kelas->id) }}">
+                                <a href="{{ route('kelas.show', $kelas) }}">
                                     {{ $kelas->nama }}
                                 </a>
                             </h2>
@@ -217,7 +218,7 @@
                             <span class="text-slate-400 flex items-center gap-1.5">
                                 <i class="fa-solid fa-sliders text-slate-400"></i> KKM / KKTP:
                             </span>
-                            <a href="{{ route('kelas.show', $kelas->id) }}" class="inline-flex items-center gap-1 font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2.5 py-0.5 rounded-full text-[11px] border border-purple-200 transition shadow-2xs" title="Lihat dan atur KKM mandiri untuk kelas ini">
+                            <a href="{{ route('kelas.show', $kelas) }}" class="inline-flex items-center gap-1 font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2.5 py-0.5 rounded-full text-[11px] border border-purple-200 transition shadow-2xs" title="Lihat dan atur KKM mandiri untuk kelas ini">
                                 <span>KKM Rombel</span>
                                 <i class="fa-solid fa-arrow-right text-[9px]"></i>
                             </a>
@@ -229,26 +230,26 @@
                 <div class="p-4 bg-slate-50/90 border-t border-slate-100 rounded-b-2xl text-xs">
                     <div class="flex items-center gap-2">
                         @if($canInputNilai)
-                            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+                            <a href="{{ route('kelas.input-nilai', $kelas) }}"
                                class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm hover:shadow whitespace-nowrap">
                                 <i class="fa-solid fa-pen-to-square"></i>
                                 <span>Input Nilai</span>
                             </a>
                         @elseif($isKepsek)
-                            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+                            <a href="{{ route('kelas.input-nilai', $kelas) }}"
                                class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm whitespace-nowrap">
                                 <i class="fa-solid fa-eye"></i>
                                 <span>Pantau Nilai</span>
                             </a>
                         @else
-                            <a href="{{ route('rekap.kelas', $kelas->id) }}"
+                            <a href="{{ route('rekap.kelas', $kelas) }}"
                                class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-sm whitespace-nowrap">
                                 <i class="fa-solid fa-chart-column"></i>
                                 <span>Lihat Rekap</span>
                             </a>
                         @endif
 
-                        <a href="{{ route('kelas.show', $kelas->id) }}"
+                        <a href="{{ route('kelas.show', $kelas) }}"
                            class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-50 text-center transition inline-flex items-center justify-center gap-1.5 font-bold shadow-2xs shrink-0 whitespace-nowrap">
                             <i class="fa-solid fa-users text-slate-400"></i>
                             <span>Siswa</span>
@@ -276,7 +277,7 @@
                                  x-transition:leave-end="opacity-0 scale-95"
                                  class="absolute right-0 bottom-full mb-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left z-40"
                                  style="display: none;">
-                                <a href="{{ route('rekap.kelas', $kelas->id) }}"
+                                <a href="{{ route('rekap.kelas', $kelas) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-blue-50 hover:text-blue-800 font-semibold transition">
                                     <i class="fa-solid fa-chart-column w-4 text-center text-blue-600"></i>
                                     <span>Rekap &amp; Leger Nilai</span>
@@ -287,29 +288,29 @@
                                     Cetak &amp; Unduh Rapor
                                 </div>
 
-                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas, 'periode' => 'sts']) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
                                     <i class="fa-solid fa-print w-4 text-center text-slate-600"></i>
                                     <span>Cetak Rapor STS</span>
                                 </a>
-                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas, 'periode' => 'sts']) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-rose-50 hover:text-rose-800 font-semibold transition">
                                     <i class="fa-solid fa-file-pdf w-4 text-center text-rose-600"></i>
                                     <span>Unduh PDF STS</span>
                                 </a>
-                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas->id, 'periode' => 'sas']) }}"
+                                <a href="{{ route('raport.cetak.kelas', ['kelas' => $kelas, 'periode' => 'sas']) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
                                     <i class="fa-solid fa-print w-4 text-center text-slate-600"></i>
                                     <span>Cetak Rapor SAS</span>
                                 </a>
-                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas->id, 'periode' => 'sas']) }}"
+                                <a href="{{ route('raport.download.kelas.pdf', ['kelas' => $kelas, 'periode' => 'sas']) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-rose-50 hover:text-rose-800 font-semibold transition">
                                     <i class="fa-solid fa-file-pdf w-4 text-center text-rose-600"></i>
                                     <span>Unduh PDF SAS</span>
                                 </a>
 
                                 <div class="border-t border-slate-100 my-1"></div>
-                                <a href="{{ route('raport.download.kelas.docx', ['kelas' => $kelas->id, 'periode' => 'sts']) }}"
+                                <a href="{{ route('raport.download.kelas.docx', ['kelas' => $kelas, 'periode' => 'sts']) }}"
                                    class="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-950 font-semibold transition">
                                     <i class="fa-solid fa-file-word w-4 text-center text-indigo-600"></i>
                                     <span>Unduh Word (.docx)</span>
@@ -631,7 +632,7 @@
     function editKelasModal(kelas) {
         currentKelasToEdit = kelas;
         const form = document.getElementById('formEditKelas');
-        form.action = '/kelas/' + kelas.id;
+        form.action = '/kelas/' + (kelas.slug || kelas.id);
 
         document.getElementById('edit_kelas_nama').value = kelas.nama || '';
 
@@ -680,7 +681,7 @@
         }
         if (confirm(msg)) {
             const formHapus = document.getElementById('formHapusKelas');
-            formHapus.action = '/kelas/' + currentKelasToEdit.id;
+            formHapus.action = '/kelas/' + (currentKelasToEdit.slug || currentKelasToEdit.id);
             formHapus.submit();
         }
     }
@@ -704,7 +705,7 @@
     }
 
     function editWaliModal(kelas) {
-        document.getElementById('formEditWaliKelas').action = '/kelas/' + kelas.id + '/wali';
+        document.getElementById('formEditWaliKelas').action = '/kelas/' + (kelas.slug || kelas.id) + '/wali';
         document.getElementById('modal_wali_kelas_title').textContent = kelas.nama;
         document.getElementById('modal_wali_nama').value = kelas.wali_nama || (kelas.wali ? kelas.wali.name : '');
         document.getElementById('modal_wali_nip').value = (kelas.wali_nip && kelas.wali_nip !== '-') ? kelas.wali_nip : '';

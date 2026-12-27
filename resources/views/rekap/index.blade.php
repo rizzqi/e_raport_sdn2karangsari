@@ -110,7 +110,7 @@
                 <div class="flex items-center gap-1.5 text-[11px] text-slate-400 mb-0.5">
                     <a href="{{ route('kelas.index') }}" class="hover:text-slate-600 transition">Kelas</a>
                     <span>/</span>
-                    <a href="{{ route('kelas.show', $kelas->id) }}" class="hover:text-slate-600 transition">{{ $kelas->nama }}</a>
+                    <a href="{{ route('kelas.show', $kelas) }}" class="hover:text-slate-600 transition">{{ $kelas->nama }}</a>
                     <span>/</span>
                     <span class="text-slate-600 font-semibold">Rekapitulasi</span>
                 </div>
@@ -1201,7 +1201,7 @@
                         <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4 leading-relaxed">
                             Grafik performa mata pelajaran, distribusi capaian, dan peringkat akan otomatis muncul begitu nilai siswa pada periode <strong>{{ strtoupper($periode) }}</strong> mulai diinputkan.
                         </p>
-                        <a href="{{ route('kelas.show', $kelas->id) }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
+                        <a href="{{ route('kelas.show', $kelas) }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
                             <i class="fa-solid fa-pen-to-square"></i>
                             <span>Buka Menu Input Nilai</span>
                         </a>

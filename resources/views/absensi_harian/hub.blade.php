@@ -316,14 +316,14 @@
                         <div class="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-slate-100">
                             {{-- Tombol Wali --}}
                             @if($canWali)
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs text-center"
                                    title="Input Presensi Wali {{ $namaKelasLabel }}">
                                     <i class="fa-solid fa-chalkboard-user text-xs mb-0.5"></i>
                                     <span>Wali</span>
                                 </a>
                             @elseif($user->isKepsek())
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'wali']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
                                    title="Pantau Presensi Wali {{ $namaKelasLabel }} (Read-Only)">
                                     <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
@@ -340,14 +340,14 @@
 
                             {{-- Tombol Agama --}}
                             @if($canAgama)
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-bold text-xs transition text-center"
                                    title="Input Presensi Agama {{ $namaKelasLabel }}">
                                     <i class="fa-solid fa-book-quran text-xs mb-0.5 text-emerald-600"></i>
                                     <span>Agama</span>
                                 </a>
                             @elseif($user->isKepsek())
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'agama']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
                                    title="Pantau Presensi Agama {{ $namaKelasLabel }} (Read-Only)">
                                     <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
@@ -364,14 +364,14 @@
 
                             {{-- Tombol PJOK --}}
                             @if($canPjok)
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-bold text-xs transition text-center"
                                    title="Input Presensi PJOK {{ $namaKelasLabel }}">
                                     <i class="fa-solid fa-person-running text-xs mb-0.5 text-emerald-600"></i>
                                     <span>PJOK</span>
                                 </a>
                             @elseif($user->isKepsek())
-                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k->id, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
+                                <a href="{{ route('kelas.absensi-harian.index', ['kelas' => $k, 'tanggal' => $tanggal, 'tipe' => 'pjok']) }}"
                                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition text-center"
                                    title="Pantau Presensi PJOK {{ $namaKelasLabel }} (Read-Only)">
                                     <i class="fa-solid fa-eye text-xs mb-0.5 text-indigo-600"></i>
@@ -392,11 +392,11 @@
                                 $defaultCetakTipe = $canWali ? 'wali' : ($canAgama ? 'agama' : 'pjok');
                             @endphp
                             <div class="flex items-center justify-between text-xs text-slate-600 pt-1">
-                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'harian', 'tipe' => $defaultCetakTipe]) }}"
+                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k, 'tanggal' => $tanggal, 'mode' => 'harian', 'tipe' => $defaultCetakTipe]) }}"
                                    target="_blank" class="hover:text-slate-950 inline-flex items-center gap-1.5 font-semibold transition">
                                     <i class="fa-solid fa-print text-slate-500"></i> Cetak Harian
                                 </a>
-                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k->id, 'tanggal' => $tanggal, 'mode' => 'bulanan', 'tipe' => $defaultCetakTipe]) }}"
+                                <a href="{{ route('kelas.absensi-harian.cetak', ['kelas' => $k, 'tanggal' => $tanggal, 'mode' => 'bulanan', 'tipe' => $defaultCetakTipe]) }}"
                                    target="_blank" class="hover:text-slate-950 inline-flex items-center gap-1.5 font-semibold transition">
                                     <i class="fa-solid fa-calendar-days text-slate-500"></i> Rekap Bulan (F4)
                                 </a>
@@ -405,16 +405,16 @@
                             <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div class="flex items-center gap-1.5">
                                     <span class="text-slate-600 font-semibold">Absen Ujian:</span>
-                                    <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
+                                    <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k, 'periode' => 'sts']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">STS</a>
-                                    <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
+                                    <a href="{{ route('kelas.daftar-hadir', ['kelas' => $k, 'periode' => 'sas']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">SAS</a>
                                 </div>
                                 <div class="flex items-center gap-1.5">
                                     <span class="text-slate-600 font-semibold">Kartu:</span>
-                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sts']) }}" target="_blank"
+                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k, 'periode' => 'sts']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">STS</a>
-                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k->id, 'periode' => 'sas']) }}" target="_blank"
+                                    <a href="{{ route('kelas.kartu-peserta', ['kelas' => $k, 'periode' => 'sas']) }}" target="_blank"
                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition">SAS</a>
                                 </div>
                             </div>

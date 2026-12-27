@@ -11,7 +11,7 @@
             <div class="flex items-center space-x-2 text-xs text-slate-500 mb-1">
                 <a href="{{ route('kelas.index') }}" class="hover:underline">Kelas</a>
                 <span>&bull;</span>
-                <a href="{{ route('kelas.show', $kelas->id) }}" class="hover:underline">{{ $kelas->nama }}</a>
+                <a href="{{ route('kelas.show', $kelas) }}" class="hover:underline">{{ $kelas->nama }}</a>
                 <span>&bull;</span>
                 <span class="text-slate-800 font-bold">Input Nilai Siswa</span>
             </div>

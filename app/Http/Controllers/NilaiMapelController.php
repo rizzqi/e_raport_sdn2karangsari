@@ -52,7 +52,7 @@ class NilaiMapelController extends Controller
                 return redirect()->route('kelas.index')->with('warning', 'Anda belum ditugaskan sebagai wali kelas pada rombel mana pun.');
             }
 
-            return redirect()->route('kelas.input-nilai', $kelas->id);
+            return redirect()->route('kelas.input-nilai', $kelas);
         }
 
         // 2. Jika user adalah Guru Mapel, hanya arahkan ke kelas yang memiliki penugasan (via user_id atau nama)
@@ -75,7 +75,7 @@ class NilaiMapelController extends Controller
                 return redirect()->route('kelas.index')->with('warning', 'Anda belum memiliki penugasan kelas untuk menginput nilai.');
             }
 
-            return redirect()->route('kelas.input-nilai', $kelas->id);
+            return redirect()->route('kelas.input-nilai', $kelas);
         }
 
         // 3. Jika Admin atau Kepala Sekolah, ambil kelas aktif pertama
@@ -91,7 +91,7 @@ class NilaiMapelController extends Controller
             return redirect()->route('kelas.index')->with('warning', 'Belum ada rombel kelas yang terdaftar.');
         }
 
-        return redirect()->route('kelas.input-nilai', $kelas->id);
+        return redirect()->route('kelas.input-nilai', $kelas);
     }
 
     /**

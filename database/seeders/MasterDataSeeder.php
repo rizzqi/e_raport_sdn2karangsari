@@ -23,8 +23,6 @@ class MasterDataSeeder extends Seeder
         // 1. Users Awal (Admin & Kepsek)
         $this->firstOrCreateSeededUser('admin@sdn2karangsari.sch.id', 'Administrator Sekolah', 'admin');
         $this->firstOrCreateSeededUser('kepsek@sdn2karangsari.sch.id', 'Hj. Siti Aminah, S.Pd., M.Pd.', 'kepsek');
-        $wali1 = $this->firstOrCreateSeededUser('wali1@sdn2karangsari.sch.id', 'Dewi Lestari, S.Pd.', 'wali');
-        $wali4 = $this->firstOrCreateSeededUser('wali4@sdn2karangsari.sch.id', 'Budi Santoso, S.Pd.', 'wali');
 
         // 2. Profil Sekolah
         $sekolah = Sekolah::firstOrCreate(
@@ -96,35 +94,18 @@ class MasterDataSeeder extends Seeder
             );
         }
 
-        // 6. Rombongan Belajar (Kelas 1 & 4)
-        $kelas1 = Kelas::firstOrCreate(
-            ['nama' => 'Kelas 1', 'tahun_ajaran_id' => $tahunAjaran->id],
-            [
-                'fase' => 'Fase A',
-                'sekolah_id' => $sekolah->id,
-                'wali_id' => $wali1->id,
-                'wali_nama' => 'Dewi Lestari, S.Pd.',
-                'wali_nip' => '19880315 201101 2 008',
-            ]
-        );
+        // 6. Seluruh Rombongan Belajar & Akun Wali Kelas (Kelas 1 - 6 secara berurutan agar ID & slug sejajar)
+        $this->call(WaliKelasSeeder::class);
 
-        $kelas4 = Kelas::firstOrCreate(
-            ['nama' => 'Kelas 4', 'tahun_ajaran_id' => $tahunAjaran->id],
-            [
-                'fase' => 'Fase B',
-                'sekolah_id' => $sekolah->id,
-                'wali_id' => $wali4->id,
-                'wali_nama' => 'Budi Santoso, S.Pd.',
-                'wali_nip' => '19820720 200902 1 003',
-            ]
-        );
+        $kelas1 = Kelas::where('nama', 'Kelas 1')->where('tahun_ajaran_id', $tahunAjaran->id)->first();
+        $kelas4 = Kelas::where('nama', 'Kelas 4')->where('tahun_ajaran_id', $tahunAjaran->id)->first();
 
-        // 6b. Guru Pengampu Non-Wali (3 Guru Mapel per Kelas)
+        // 6b. Guru Pengampu Non-Wali (3 Guru Mapel per Kelas contoh)
         $mapelPai = MataPelajaran::where('nama', 'like', '%Agama%')->first();
         $mapelPjok = MataPelajaran::where('nama', 'like', '%PJOK%')->orWhere('nama', 'like', '%Jasmani%')->first();
         $mapelInggris = MataPelajaran::where('nama', 'like', '%Inggris%')->orWhere('nama', 'like', '%Jawa%')->first();
 
-        foreach ([$kelas1, $kelas4] as $k) {
+        foreach (array_filter([$kelas1, $kelas4]) as $k) {
             KelasGuru::firstOrCreate([
                 'kelas_id' => $k->id,
                 'urutan' => 1,
@@ -153,10 +134,7 @@ class MasterDataSeeder extends Seeder
             ]);
         }
 
-        // 7. Seluruh Akun Wali Kelas (Kelas 1 - 6) terhubung ke rombel
-        $this->call(WaliKelasSeeder::class);
-
-        // 8. Akun Guru Mapel (Agama & PJOK) dan penugasan kelas terkonfigurasi
+        // 7. Akun Guru Mapel (Agama & PJOK) dan penugasan kelas terkonfigurasi
         $this->call(PenugasanGuruSeeder::class);
     }
 }

@@ -144,7 +144,7 @@ class AbsensiHarianController extends Controller
 
             if ($fallbackTipe) {
                 return redirect()->route('kelas.absensi-harian.index', [
-                    'kelas' => $kelas->id,
+                    'kelas' => $kelas,
                     'tanggal' => $tanggal,
                     'tipe' => $fallbackTipe,
                 ])->with('warning', 'Anda dialihkan ke formulir absensi '.strtoupper($fallbackTipe).' karena Anda tidak memiliki penugasan untuk tipe '.strtoupper($tipe)." di Kelas {$kelas->nama}.");

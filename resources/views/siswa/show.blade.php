@@ -159,7 +159,7 @@
                                         <span class="text-[10px] text-slate-400 capitalize">Semester {{ $k->tahunAjaran->semester ?? 'Ganjil' }}</span>
                                     </td>
                                     <td class="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">
-                                        <a href="{{ route('kelas.show', $k->id) }}" class="hover:text-emerald-700 transition flex items-center gap-1 group">
+                                        <a href="{{ route('kelas.show', $k) }}" class="hover:text-emerald-700 transition flex items-center gap-1 group">
                                             <span>{{ $k->nama }}</span>
                                             <i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-slate-400 opacity-0 group-hover:opacity-100 transition"></i>
                                         </a>

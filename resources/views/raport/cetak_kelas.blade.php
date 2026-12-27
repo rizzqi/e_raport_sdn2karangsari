@@ -63,7 +63,7 @@
     <!-- Action Toolbar (No-Print) -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('kelas.show', $kelas->id) }}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+            <a href="{{ route('kelas.show', $kelas) }}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Kelas
             </a>
             <div class="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 text-xs font-bold">

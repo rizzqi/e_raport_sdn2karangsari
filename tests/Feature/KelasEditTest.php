@@ -222,4 +222,72 @@ class KelasEditTest extends TestCase
         $this->assertSame('-', Kelas::formatNip(null));
         $this->assertSame('-', Kelas::formatNip(' - '));
     }
+
+    public function test_seeded_kelas_have_matching_slug_urls_and_support_slug_and_id_binding(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        for ($i = 1; $i <= 6; $i++) {
+            $kelas = Kelas::where('nama', "Kelas {$i}")->firstOrFail();
+            $this->assertSame("kelas-{$i}", $kelas->slug);
+            $this->assertSame($i, $kelas->id);
+        }
+
+        $kelas3 = Kelas::where('nama', 'Kelas 3')->firstOrFail();
+        $expectedUrl = route('kelas.show', $kelas3);
+        $this->assertStringEndsWith('/kelas/kelas-3', $expectedUrl);
+
+        // Halaman daftar kelas menautkan Kelas 3 menggunakan slug /kelas/kelas-3
+        $indexResponse = $this->actingAs($admin)->get(route('kelas.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('href="'.$expectedUrl.'"', false);
+
+        // Route binding via slug berjalan normal
+        $slugResponse = $this->actingAs($admin)->get('/kelas/kelas-3');
+        $slugResponse->assertStatus(200);
+        $slugResponse->assertSee('Kelas 3');
+
+        // Route binding via ID numerik lama tetap didukung untuk kompatibilitas
+        $idResponse = $this->actingAs($admin)->get('/kelas/'.$kelas3->id);
+        $idResponse->assertStatus(200);
+        $idResponse->assertSee('Kelas 3');
+    }
+
+    public function test_kelas_slug_is_unique_across_tahun_ajaran_and_updates_safely_on_rename(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas3 = Kelas::where('nama', 'Kelas 3')->firstOrFail();
+
+        $taGenap = TahunAjaran::create([
+            'tahun' => '2026/2027',
+            'semester' => 'genap',
+            'aktif' => false,
+        ]);
+
+        $kelas3Genap = Kelas::create([
+            'nama' => 'Kelas 3',
+            'fase' => 'Fase B',
+            'sekolah_id' => $kelas3->sekolah_id,
+            'tahun_ajaran_id' => $taGenap->id,
+            'wali_nama' => 'Wali Kelas 3 Genap',
+        ]);
+
+        $this->assertSame('kelas-3-2026-2027-genap', $kelas3Genap->slug);
+
+        // Rename Kelas 3 dari halaman detail kelas harus memperbarui slug dan redirect ke slug baru
+        $oldUrl = route('kelas.show', $kelas3);
+        $response = $this->actingAs($admin)
+            ->from($oldUrl)
+            ->put(route('kelas.update', $kelas3), [
+                'nama' => 'Kelas 3A',
+                'fase' => 'Fase B',
+                'tahun_ajaran_id' => $kelas3->tahun_ajaran_id,
+                'wali_nama' => $kelas3->wali_nama,
+                'wali_nip' => $kelas3->wali_nip,
+            ]);
+
+        $kelas3->refresh();
+        $this->assertSame('kelas-3a', $kelas3->slug);
+        $response->assertRedirect(route('kelas.show', $kelas3));
+    }
 }

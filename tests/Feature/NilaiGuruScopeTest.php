@@ -202,7 +202,7 @@ class NilaiGuruScopeTest extends TestCase
 
         $this->actingAs($guru)
             ->get(route('input-nilai'))
-            ->assertRedirect(route('kelas.input-nilai', $kelas->id));
+            ->assertRedirect(route('kelas.input-nilai', $kelas));
 
         $this->actingAs($guru)->get(route('kelas.mapel.nilai', [
             'kelas' => $kelas->id,
@@ -469,7 +469,7 @@ class NilaiGuruScopeTest extends TestCase
 
         $this->actingAs($guruSatuKelas)
             ->get(route('input-nilai'))
-            ->assertRedirect(route('kelas.input-nilai', $kelas4->id));
+            ->assertRedirect(route('kelas.input-nilai', $kelas4));
 
         $respSatu = $this->actingAs($guruSatuKelas)->get(route('kelas.mapel.nilai', [
             'kelas' => $kelas4->id,

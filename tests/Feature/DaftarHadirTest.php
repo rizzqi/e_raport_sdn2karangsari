@@ -186,4 +186,40 @@ class DaftarHadirTest extends TestCase
         $response->assertSee('05-002');
         $response->assertSee('Ruang 06');
     }
+
+    public function test_kartu_peserta_dan_daftar_hadir_keep_absensi_nav_active_and_back_link_appropriate(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $kelas3 = Kelas::where('nama', 'Kelas 3')->firstOrFail();
+
+        $kartuUrl = route('kelas.kartu-peserta', ['kelas' => $kelas3, 'periode' => 'sts']);
+        $this->assertStringContainsString('/kelas/kelas-3/kartu-peserta', $kartuUrl);
+
+        $response = $this->actingAs($admin)->get($kartuUrl);
+        $response->assertStatus(200);
+        $response->assertSee('href="'.route('absensi-harian.index').'"', false);
+        $response->assertSee('title="Kembali ke Absensi Harian"', false);
+        $response->assertDontSee('title="Kembali ke Detail Kelas"', false);
+
+        // Pastikan navbar menyorot Absensi Harian, bukan Rombel (Kelas) di Data Sekolah
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression(
+            '/<a href="[^"]*\/absensi-harian"[^>]*bg-white\/15 text-white font-bold/',
+            $html
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/<a href="[^"]*\/kelas"[^>]*bg-emerald-50\/70 text-emerald-800 font-bold/',
+            $html
+        );
+
+        // Jika dibuka dengan parameter dari=kelas, tombol kembali mengarah ke detail kelas
+        $fromKelasResponse = $this->actingAs($admin)->get(route('kelas.daftar-hadir', [
+            'kelas' => $kelas3,
+            'periode' => 'sts',
+            'dari' => 'kelas',
+        ]));
+        $fromKelasResponse->assertStatus(200);
+        $fromKelasResponse->assertSee('href="'.route('kelas.show', $kelas3).'"', false);
+        $fromKelasResponse->assertSee('title="Kembali ke Detail Kelas"', false);
+    }
 }

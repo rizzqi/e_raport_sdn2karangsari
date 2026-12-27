@@ -71,14 +71,14 @@
         <!-- Toolbar Aksi Utama Rombel (Diringkas Menjadi 4 Kontrol Bersih & Ergonomis) -->
         <div class="flex flex-wrap items-center gap-2 relative">
             <!-- 1. Tombol Utama: Input Nilai (Paling Sering Digunakan) -->
-            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+            <a href="{{ route('kelas.input-nilai', $kelas) }}"
                class="px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/20 hover:shadow-lg transition-all flex items-center gap-1.5">
                 <i class="fa-solid fa-pen-to-square"></i>
                 <span>Input Nilai</span>
             </a>
 
             <!-- 2. Presensi Harian -->
-            <a href="{{ route('kelas.absensi-harian.index', $kelas->id) }}"
+            <a href="{{ route('kelas.absensi-harian.index', $kelas) }}"
                class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs flex items-center gap-1.5"
                title="Absensi Harian Rombel (Wali Kelas, Guru Agama, Guru PJOK)">
                 <i class="fa-solid fa-calendar-check text-amber-600"></i>
@@ -188,20 +188,20 @@
                         <div class="px-4 py-1 text-[10px] font-black uppercase text-slate-400 bg-slate-50 tracking-wider">
                             Data &amp; Administrasi
                         </div>
-                        <a href="{{ route('kelas.absensi.index', $kelas->id) }}"
+                        <a href="{{ route('kelas.absensi.index', $kelas) }}"
                            class="flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                             <i class="fa-regular fa-calendar-check w-5 text-slate-500 mr-2 text-center"></i> Absensi Bulanan
                         </a>
-                        <a href="{{ route('kelas.sia-pembiasaan.index', $kelas->id) }}"
+                        <a href="{{ route('kelas.sia-pembiasaan.index', $kelas) }}"
                            class="flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                             <i class="fa-solid fa-heart-pulse w-5 text-rose-500 mr-2 text-center"></i> SIA &amp; Pembiasaan
                         </a>
-                        <a href="{{ route('kelas.ekstrakurikuler.index', $kelas->id) }}"
+                        <a href="{{ route('kelas.ekstrakurikuler.index', $kelas) }}"
                            class="flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                             <i class="fa-solid fa-campground w-5 text-teal-600 mr-2 text-center"></i> Ekstrakurikuler
                         </a>
                         @if(auth()->user()->isAdmin())
-                            <a href="{{ route('penempatan.index', $kelas->id) }}"
+                            <a href="{{ route('penempatan.index', $kelas) }}"
                                class="flex items-center px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
                                 <i class="fa-solid fa-user-plus w-5 text-indigo-500 mr-2 text-center"></i> Penempatan Siswa
                             </a>
@@ -235,11 +235,11 @@
         $firstMapel = $mapelList->first();
         $canEditKelasSettings = auth()->user()->isAdmin() || (auth()->user()->isWali() && auth()->user()->id === $kelas->wali_id);
         $pembiasaanUrl = $firstMapel
-            ? route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $firstMapel->id, 'tab' => 'pembiasaan', 'tahun' => $kesiapanRapor['tahun']])
-            : route('kelas.sia-pembiasaan.index', $kelas->id);
+            ? route('kelas.mapel.nilai', ['kelas' => $kelas, 'mapel' => $firstMapel->id, 'tab' => 'pembiasaan', 'tahun' => $kesiapanRapor['tahun']])
+            : route('kelas.sia-pembiasaan.index', $kelas);
         $ekskulUrl = $firstMapel
-            ? route('kelas.mapel.nilai', ['kelas' => $kelas->id, 'mapel' => $firstMapel->id, 'tab' => 'ekstrakurikuler', 'tahun' => $kesiapanRapor['tahun']])
-            : route('kelas.ekstrakurikuler.index', $kelas->id);
+            ? route('kelas.mapel.nilai', ['kelas' => $kelas, 'mapel' => $firstMapel->id, 'tab' => 'ekstrakurikuler', 'tahun' => $kesiapanRapor['tahun']])
+            : route('kelas.ekstrakurikuler.index', $kelas);
         $semuaLangkahSiap = $kesiapanRapor['langkah_siap'] >= $kesiapanRapor['total_langkah'];
     @endphp
     <div data-checklist-rapor class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3.5">
@@ -271,7 +271,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
             <!-- Langkah 1: Nilai Semua Mapel -->
-            <a href="{{ route('kelas.input-nilai', $kelas->id) }}"
+            <a href="{{ route('kelas.input-nilai', $kelas) }}"
                class="p-3 rounded-xl border transition flex items-start gap-2.5 {{ $kesiapanRapor['nilai_siap'] ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300 hover:bg-white' }}">
                 <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $kesiapanRapor['nilai_siap'] ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 font-black' }}">
                     @if($kesiapanRapor['nilai_siap'])
@@ -1389,7 +1389,7 @@
                                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center gap-1">
                                     <i class="fa-solid fa-file-pdf"></i> PDF Sekelas
                                 </a>
-                                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas->id, 'periode' => 'sts']) }}" target="_blank"
+                                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas, 'periode' => 'sts', 'dari' => 'kelas']) }}" target="_blank"
                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1">
                                     <i class="fa-solid fa-clipboard-user"></i> Absen Ujian
                                 </a>
@@ -1498,7 +1498,7 @@
                                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center gap-1">
                                     <i class="fa-solid fa-file-pdf"></i> PDF Sekelas
                                 </a>
-                                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas->id, 'periode' => 'sas']) }}" target="_blank"
+                                <a href="{{ route('kelas.daftar-hadir', ['kelas' => $kelas, 'periode' => 'sas', 'dari' => 'kelas']) }}" target="_blank"
                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1">
                                     <i class="fa-solid fa-clipboard-user"></i> Absen Ujian
                                 </a>
